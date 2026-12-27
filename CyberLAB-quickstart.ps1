@@ -10,7 +10,7 @@
 #                                                  #
 ####################################################
 #                                                  #
-#  CyberLAB Toolbox v2.3.0 (2026-12-27)            #
+#  CyberLAB Toolbox v2.3.1 (2026-12-28)            #
 #  github.com/Exclusive-Networks-CyberLAB/         #
 #             WIN-CyberLAB-Tools                   #
 #                                                  #
@@ -156,8 +156,8 @@ param(
 #   12 forcing Remote Desktop on
 
 # ---- constants ------------------------------------------------------------------------------------------
-$script:ToolboxVersion = '2.3.0'
-$script:ToolboxDate    = '2026-12-27'
+$script:ToolboxVersion = '2.3.1'
+$script:ToolboxDate    = '2026-12-28'
 $script:CLRepoUrl  = 'https://github.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools'
 $script:CLRawUrl   = 'https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1'
 $script:CLAdLabUrl = 'https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/AD-Demolition/refs/heads/main/'   # Domain > AD Lab-prep: a tool of its own
@@ -187,7 +187,7 @@ if ($UpdateUrl) { $script:CLUpdateUrl = $UpdateUrl }
 # CLUpdateCheck: the background update check (Start-/Receive-/Stop-CLUpdateCheck). CLLogMemory: log lines
 # kept in memory instead of on disk (UI test mode or $script:CLLogDisabled).
 $script:CLUpdateCheck = $null
-$script:CLLogMemory = New-Object System.Collections.ArrayList
+$script:CLLogMemory = [System.Collections.ArrayList]::new()
 
 # =====================================================================================================================
 # src/10-ui.ps1 - CyberLAB Toolbox UI engine
@@ -310,7 +310,7 @@ foreach ($clVarName in @('CLKeyQueue', 'CLKeyPending', 'CLTestSize', 'CLFrames',
         'CLGuardLog', 'CLNeedClear', 'CLStartNote', 'CLTermNative', 'CLTranscriptOn', 'CLLastKey',
         # worker runspaces, the time-limited questions, the own screen
         'CLSysOrphans', 'CLTimedWorker', 'CLTimedStuck', 'CLTimedOpen', 'CLTimedNextId', 'CLTimedSkipLogAt',
-        'CLTimedCoolUntil', 'CLTimedNotice', 'CLTimedTest', 'CLInLongTask', 'CLOwnScreenOff', 'CLOwnScreenNative',
+        'CLTimedCoolUntil', 'CLTimedNotice', 'CLTimedTest', 'CLTimedWarm', 'CLInLongTask', 'CLOwnScreenOff', 'CLOwnScreenNative',
         # directory search, saved changes, country and time zone, what runs out soon, Remote Desktop
         'CLDirCredential', 'CLDirContextCache', 'CLDirAbandoned', 'CLChgRoot', 'CLChgMoved', 'CLGeoTableCache', 'CLDueCheck',
         'CLRdpAbandoned')) {
@@ -599,7 +599,7 @@ function Format-CLWrap {
     param([string]$Text, [int]$Width, [int]$HangIndent = -1, [switch]$KeepWords)
     if ($Width -lt 1) { $Width = 1 }
     $brkChars = [char[]]'/-._?&='
-    $out = New-Object 'System.Collections.Generic.List[string]'
+    $out = [System.Collections.Generic.List[string]]::new()
     if ($null -eq $Text) { $Text = '' }
     $paras = $Text.Replace("`r`n", "`n").Replace("`r", "`n").Split([char]10)
     foreach ($p in $paras) {
@@ -654,7 +654,7 @@ function ConvertTo-CLTextLines {
     # Flattens message input - a string, an array, nested arrays or lists ($null skipped) - into one list of strings,
     # so @('Reason', '') + @(Format-CLSteps ...) style input can never end up joined on one line.
     param($Lines)
-    $out = New-Object System.Collections.ArrayList
+    $out = [System.Collections.ArrayList]::new()
     if ($null -eq $Lines) { return ,$out }
     if ($Lines -is [string]) { [void]$out.Add($Lines); return ,$out }
     foreach ($v in $Lines) {
@@ -706,12 +706,12 @@ function Get-CLArtLines {
         $map = @{ '#' = [string][char]0x2588; '=' = [string][char]0x2550; '|' = [string][char]0x2551
             '[' = [string][char]0x2554; ']' = [string][char]0x2557; '{' = [string][char]0x255A; '}' = [string][char]0x255D }
     }
-    $rows = New-Object System.Collections.ArrayList
+    $rows = [System.Collections.ArrayList]::new()
     for ($r = 0; $r -lt $script:CLArtRows.Count; $r++) {
         $src = $script:CLArtRows[$r]
         if ($r -lt 3) { $blockFg = $t.ArtTopFg } else { $blockFg = $t.ArtBottomFg }
-        $segs = New-Object System.Collections.ArrayList
-        $sb = New-Object System.Text.StringBuilder
+        $segs = [System.Collections.ArrayList]::new()
+        $sb = [System.Text.StringBuilder]::new()
         $cur = $null
         foreach ($c in $src.ToCharArray()) {
             $s = [string]$c
@@ -872,7 +872,7 @@ function Get-CLStatusSegments {
         elseif ($kind -eq 'available') { $ut = 'Update available' }
         elseif ($kind -eq 'unknown') { $ut = 'Update status unknown' }
     }
-    $segs = New-Object System.Collections.ArrayList
+    $segs = [System.Collections.ArrayList]::new()
     [void]$segs.Add(@{ Id = 'name'; Text = $name; Fg = $t.StatusFg; Bg = $t.StatusBg })
     [void]$segs.Add(@{ Id = 'domain'; Text = $dom; Fg = $t.StatusFg; Bg = $t.StatusBg })
     if ($ipText) { [void]$segs.Add(@{ Id = 'ip'; Text = $ipText; Fg = $t.StatusFg; Bg = $t.StatusBg; All = $ips }) }
@@ -998,7 +998,7 @@ function Get-CLHintFit {
     # even the short action words fit together, as many as fit show, from the left.
     # -> array of @(key, text) in the caller's order.
     param($Hints, [int]$Width)
-    $items = New-Object System.Collections.ArrayList
+    $items = [System.Collections.ArrayList]::new()
     foreach ($h in @($Hints)) {
         if ($null -eq $h) { continue }
         $k = [string]$h[0]
@@ -1153,7 +1153,7 @@ function ConvertTo-CLMenuItems {
     # Normalises menu items (hashtables, ordered dictionaries, objects or plain strings) to hashtables with every key.
     # Short: an optional shorter label for a window too narrow for the whole one (Add-CLMenuList).
     param($Items)
-    $list = New-Object System.Collections.ArrayList
+    $list = [System.Collections.ArrayList]::new()
     foreach ($it in @($Items)) {
         if ($null -eq $it) { continue }
         $h = @{ Label = ''; Short = ''; Hotkey = ''; Description = ''; Disabled = $false; DisabledReason = ''; Tag = $null; Source = $it }
@@ -1280,7 +1280,7 @@ function Get-CLItemHelpLines {
     # The help text of a menu item as @{ Text; Fg; Bg } rows wrapped to $Width.
     param($Item, [int]$Width, [string]$Notice)
     $t = $script:CLTheme
-    $rows = New-Object System.Collections.ArrayList
+    $rows = [System.Collections.ArrayList]::new()
     if ($null -eq $Item -or $Item.IsSeparator) { return ,$rows }
     if ($Item.Description) {
         foreach ($l in @(Format-CLWrap -Text $Item.Description -Width $Width)) { [void]$rows.Add(@{ Text = $l; Fg = $t.HelpFg; Bg = $null }) }
@@ -1362,7 +1362,7 @@ function New-CLMainCanvas {
         $hx = $hr.X + 1
         $yEnd = $hr.Y + $hr.H
         if ($footLines.Count -gt 0) {
-            $fl = New-Object System.Collections.ArrayList
+            $fl = [System.Collections.ArrayList]::new()
             foreach ($p in $footLines) { foreach ($fln in @(Format-CLWrap -Text $p -Width $hw)) { [void]$fl.Add($fln) } }
             $maxFoot = [Math]::Max(1, $hr.H - 6)
             if ($fl.Count -gt $maxFoot) { $fl = $fl.GetRange(0, $maxFoot); $fl[$maxFoot - 1] = Get-CLShortText -Text ($fl[$maxFoot - 1] + '...') -Max $hw }
@@ -1398,9 +1398,9 @@ function New-CLMainCanvas {
     $inner = $fr.H - 2
     $iw = $fr.W - 2
     $dw = [Math]::Max(1, $iw - 2)
-    $help = New-Object System.Collections.ArrayList
+    $help = [System.Collections.ArrayList]::new()
     if ($null -ne $selItem) { foreach ($r in (Get-CLItemHelpLines -Item $selItem -Width $dw -Notice $Notice)) { [void]$help.Add($r) } }
-    $foot = New-Object System.Collections.ArrayList
+    $foot = [System.Collections.ArrayList]::new()
     foreach ($p in $footLines) {
         foreach ($fln in @(Format-CLWrap -Text $p -Width $dw)) { [void]$foot.Add(@{ Text = $fln; Fg = $t.HelpNoteFg; Bg = $null; End = $false }) }
         if ($foot.Count -gt 0) { $foot[$foot.Count - 1].End = $true }
@@ -1418,7 +1418,7 @@ function New-CLMainCanvas {
     # the bottom rows (USB state, current time zone, what runs out soon, update note): as many as the whole description
     # and a blank row leave free, but at least its first line - then the description is cut above it, with ' ... (F1)' on
     # its last shown line (never a row that is only '...'). F1 shows both whole.
-    $desc = New-Object System.Collections.ArrayList
+    $desc = [System.Collections.ArrayList]::new()
     $need = $help.Count + $foot.Count
     if ($help.Count -gt 0 -and $foot.Count -gt 0) { $need++ }
     if ($need -le $descRows) {
@@ -1426,7 +1426,7 @@ function New-CLMainCanvas {
         if ($help.Count -gt 0 -and $foot.Count -gt 0) { [void]$desc.Add(@{ Text = ''; Fg = $t.HelpFg; Bg = $null }) }
         foreach ($r in $foot) { [void]$desc.Add($r) }
     } else {
-        $footShow = New-Object System.Collections.ArrayList
+        $footShow = [System.Collections.ArrayList]::new()
         if ($foot.Count -gt 0 -and ($descRows -ge 2 -or $help.Count -eq 0)) {
             $footRows = $descRows
             if ($help.Count -gt 0) { $footRows = $descRows - $help.Count - 1 }
@@ -1540,7 +1540,7 @@ function Get-CLButtonRows {
     # gap of 1; else no inner padding ('[Restart now] [Not now]'); else one button per row (a label wider than the
     # dialog is the only thing still cut). -> @(@{ Text; Index; Offset } rows), one array per row.
     param([string[]]$Labels, [int]$Width)
-    $rows = New-Object System.Collections.ArrayList
+    $rows = [System.Collections.ArrayList]::new()
     if ($Labels.Count -eq 0) { return ,$rows }
     foreach ($try in @(@(' ', 3), @(' ', 1), @('', 1))) {
         $pad = $try[0]; $gap = $try[1]
@@ -1549,7 +1549,7 @@ function Get-CLButtonRows {
         foreach ($tx in $texts) { $total += $tx.Length }
         $total += $gap * ($texts.Count - 1)
         if ($total -le $Width) {
-            $row = New-Object System.Collections.ArrayList
+            $row = [System.Collections.ArrayList]::new()
             $off = [int][Math]::Floor(($Width - $total) / 2)
             for ($i = 0; $i -lt $texts.Count; $i++) {
                 [void]$row.Add(@{ Text = $texts[$i]; Index = $i; Offset = $off })
@@ -1625,12 +1625,12 @@ function Add-CLDialog {
     if ($dw -lt 16) { $dw = [Math]::Max(4, $W - 2) }
     $iw = [Math]::Max(1, $dw - 4)
     $col = Get-CLDialogColors -Kind $d.Kind
-    $msg = New-Object System.Collections.ArrayList
+    $msg = [System.Collections.ArrayList]::new()
     foreach ($line in @($d.Lines)) { foreach ($l in @(Format-CLWrap -Text ([string]$line) -Width $iw)) { [void]$msg.Add($l) } }
     while ($msg.Count -gt 0 -and $msg[$msg.Count - 1] -eq '') { $msg.RemoveAt($msg.Count - 1) }
     $fields = @($d.Fields)
     $fRows = 0
-    $fBlocks = New-Object System.Collections.ArrayList
+    $fBlocks = [System.Collections.ArrayList]::new()
     foreach ($f in $fields) {
         $lab = @()
         if ($f.Label) { $lab = @(Format-CLWrap -Text $f.Label -Width $iw) }
@@ -1759,7 +1759,7 @@ function Get-CLDialogHints {
     # (there Up/Down move between the fields). A 'Scroll' hint in the list is left out: it is replaced by this one.
     param($Dialog)
     $g = $script:CLGlyphs
-    $out = New-Object System.Collections.ArrayList
+    $out = [System.Collections.ArrayList]::new()
     if ([int]$Dialog.MsgTotal -gt [int]$Dialog.MsgRows) {
         $mk = [string]$g.UpDown
         if (@($Dialog.Fields).Count -gt 0) { $mk = 'PgUp/PgDn' }
@@ -1775,7 +1775,7 @@ function Get-CLDialogHints {
 
 function New-CLDialogState {
     param([string]$Title, [string]$Kind = 'Info', $Lines, $Fields, $Buttons, [int]$Button = 0, $Hints)
-    $fl = New-Object System.Collections.ArrayList
+    $fl = [System.Collections.ArrayList]::new()
     foreach ($f in @($Fields)) { if ($null -ne $f) { [void]$fl.Add($f) } }
     return @{ Title = $Title; Kind = $Kind; Lines = (ConvertTo-CLTextLines $Lines).ToArray(); Fields = $fl; Focus = 0; Buttons = @($Buttons); Button = $Button
         Error = $null; Scroll = 0; MsgRows = 0; MsgTotal = 0; Hints = $Hints }
@@ -1893,8 +1893,8 @@ function New-CLTextCanvas {
             if ($uiOldRows -gt 0 -and $uiOldN -gt $uiOldRows -and $Viewer.Top -ge $uiOldN - $uiOldRows) { $uiAtEnd = $true }
             if ($null -ne $Viewer.WrappedSrc -and $Viewer.Top -ge 0 -and $Viewer.Top -lt $Viewer.WrappedSrc.Count) { $uiSrcTop = [int]$Viewer.WrappedSrc[$Viewer.Top] }
         }
-        $uiWl = New-Object System.Collections.ArrayList
-        $uiWs = New-Object System.Collections.ArrayList
+        $uiWl = [System.Collections.ArrayList]::new()
+        $uiWs = [System.Collections.ArrayList]::new()
         $uiSrc = 0
         foreach ($uiLine in @($Viewer.Lines)) {
             foreach ($uiPart in @(Format-CLWrap -Text ([string]$uiLine) -Width $uiTw)) { [void]$uiWl.Add($uiPart); [void]$uiWs.Add($uiSrc) }
@@ -1976,7 +1976,7 @@ function New-CLPanelCanvas {
     if ($uiSt.Scroll -lt 0) { $uiSt.Scroll = 0 }
     $uiSt.MaxScroll = $uiMaxScroll
     $uiSt.PageRows = [Math]::Max(1, $uiR.H)
-    $uiHints = New-Object System.Collections.ArrayList
+    $uiHints = [System.Collections.ArrayList]::new()
     if ($uiMaxScroll -gt 0) { [void]$uiHints.Add(@($g.UpDown, 'Scroll')) }
     foreach ($uiH in @($Panel.KeyHints)) { if ($null -ne $uiH) { [void]$uiHints.Add($uiH) } }
     [void]$uiHints.Add(@((Get-CLArrowKeyName 'Esc'), 'Back'))
@@ -2031,7 +2031,7 @@ function Initialize-CLUi {
         if ($ForceClassic) { $script:CLMode = 'classic' } else { $script:CLMode = 'tui' }
         $script:CLGlyphs = Get-CLGlyphSet -Ascii:$Ascii
         if ($null -eq $script:CLTestSize) { $script:CLTestSize = @{ W = 100; H = 34 } }
-        $script:CLFrames = New-Object System.Collections.ArrayList
+        $script:CLFrames = [System.Collections.ArrayList]::new()
         $script:CLKeyPending = New-Object 'System.Collections.Generic.List[char]'
         $script:CLLastFrame = $null; $script:CLLastCanvas = $null
         return
@@ -2534,7 +2534,7 @@ function Get-CLPaintRuns {
     $cb = New-Object 'char[]' ($W * 4)
     $rows = New-Object 'string[]' $H
     $sigs = New-Object 'string[]' $H
-    $runs = New-Object System.Collections.ArrayList
+    $runs = [System.Collections.ArrayList]::new()
     $usePrev = (-not $Full) -and ($null -ne $Prev) -and ($Prev.W -eq $W) -and ($Prev.H -eq $H) -and ($null -ne $Prev.Rows)
     $ord = [StringComparison]::Ordinal
     for ($y = 0; $y -lt $H; $y++) {
@@ -2588,7 +2588,7 @@ function Write-CLCanvas {
     if ($null -eq $Canvas) { return }
     if (Test-CLTestMode) {
         $rows = [string[]]@(Get-CLCanvasText -Canvas $Canvas)
-        if ($null -eq $script:CLFrames) { $script:CLFrames = New-Object System.Collections.ArrayList }
+        if ($null -eq $script:CLFrames) { $script:CLFrames = [System.Collections.ArrayList]::new() }
         [void]$script:CLFrames.Add($rows)
         while ($script:CLFrames.Count -gt 120) { $script:CLFrames.RemoveAt(0) }
         $script:CLLastFrame = $rows
@@ -2809,6 +2809,9 @@ function Read-CLKey {
                     $rkSame = 0
                 }
             }
+            # no key for a quarter of a second: one step of the warm-up (the worker loads a Windows module that the pages
+            # will ask through; this loop does not wait for it), until every module is loaded
+            if ($rkTick -ge 5 -and ($null -eq $script:CLTimedWarm -or $true -ne $script:CLTimedWarm.Done)) { $null = Step-CLTimedWarmUp }
             if (($rkTick % 10) -eq 0) {
                 # the background checks: a newer toolbox, and what runs out soon (idea 2, only while its check runs)
                 $rkCh = Update-CLStatusFromCheck
@@ -3017,7 +3020,7 @@ function Show-CLHelpOverlay {
     # them - they come first.
     param($Item, [switch]$Main, [string]$Context = 'menu', $PanelKeys, [string]$Footer)
     $g = $script:CLGlyphs
-    $lines = New-Object System.Collections.ArrayList
+    $lines = [System.Collections.ArrayList]::new()
     if ($null -ne $Item -and -not $Item.IsSeparator) {
         [void]$lines.Add($Item.Label)
         if ($Item.Description) { [void]$lines.Add($Item.Description) }
@@ -3560,7 +3563,7 @@ function Get-CLPanelKeyHints {
     # The key-hint pairs for a panel's -Keys: an [ordered] table keeps the caller's order (most important first);
     # a plain hashtable has no order, so its keys are sorted.
     param($Keys)
-    $out = New-Object System.Collections.ArrayList
+    $out = [System.Collections.ArrayList]::new()
     if ($null -eq $Keys) { return ,$out }
     $known = @{ R = 'Refresh'; C = 'Copy'; F5 = 'Refresh'; D = 'Details'; O = 'Open' }
     $order = @($Keys.Keys)
@@ -3662,7 +3665,7 @@ function Get-CLLongTaskHeader {
     $g = $script:CLGlyphs
     $w = [Math]::Max(20, $Width)
     $iw = $w - 4
-    $out = New-Object System.Collections.ArrayList
+    $out = [System.Collections.ArrayList]::new()
     [void]$out.Add($g.DTL + ($g.DH * ($w - 2)) + $g.DTR)
     foreach ($l in @(Format-CLWrap -Text $Title -Width $iw)) { [void]$out.Add($g.DV + ' ' + $l.PadRight($iw) + ' ' + $g.DV) }
     $notes = @($Note | Where-Object { $null -ne $_ })
@@ -3744,7 +3747,7 @@ function Invoke-CLLongTask {
     if (-not $ltTest) { $ltSz = Get-CLWindowSize; $ltW = [Math]::Max(30, [Math]::Min(76, $ltSz.W - 2)) }
     $ltHead = Get-CLLongTaskHeader -Title $Title -Note $Note -Width $ltW
     if ($ltTest) {
-        if ($null -eq $script:CLLongTaskLog) { $script:CLLongTaskLog = New-Object System.Collections.ArrayList }
+        if ($null -eq $script:CLLongTaskLog) { $script:CLLongTaskLog = [System.Collections.ArrayList]::new() }
         [void]$script:CLLongTaskLog.Add(@{ Title = $Title; Header = $ltHead.ToArray() })
     } else {
         if ($ltTui) { Suspend-CLUi }
@@ -3768,10 +3771,10 @@ function Invoke-CLLongTask {
         Write-Host ''
     }
     Write-CLUiLog -Message ('Long task started: ' + $Title)
-    $ltOut = New-Object System.Collections.ArrayList
-    $ltErrs = New-Object System.Collections.ArrayList
-    $ltErrLines = New-Object System.Collections.ArrayList
-    $ltNative = New-Object System.Collections.ArrayList
+    $ltOut = [System.Collections.ArrayList]::new()
+    $ltErrs = [System.Collections.ArrayList]::new()
+    $ltErrLines = [System.Collections.ArrayList]::new()
+    $ltNative = [System.Collections.ArrayList]::new()
     $ltShown = 0
     $ltMaxShown = 20
     # Local to this call (the block runs in a child scope, so it sees it): a non-terminating error never stops the work.
@@ -3833,7 +3836,7 @@ function Invoke-CLLongTask {
     $ErrorActionPreference = $ltEap
     if ($ltTrPaused) { Start-CLTranscript }
     # Errors the work handled or silenced itself: logged only.
-    $ltHidden = New-Object System.Collections.ArrayList
+    $ltHidden = [System.Collections.ArrayList]::new()
     try {
         $ltCaught = $ltRes.ErrorRecord
         $ltCaughtEx = $null
@@ -3928,8 +3931,8 @@ function Invoke-CLGuarded {
     # Lines [string[]] (the lines printed after a terminating error) }.
     param([scriptblock]$ScriptBlock, [switch]$WaitOnError)
     $gdRes = @{ Ok = $true; Result = $null; ErrorText = $null; ErrorRecord = $null; Errors = [string[]]@(); Lines = [string[]]@() }
-    $gdOut = New-Object System.Collections.ArrayList
-    $gdErr = New-Object System.Collections.ArrayList
+    $gdOut = [System.Collections.ArrayList]::new()
+    $gdErr = [System.Collections.ArrayList]::new()
     try {
         if ($null -ne $ScriptBlock) {
             & $ScriptBlock 2>&1 | ForEach-Object {
@@ -3957,7 +3960,7 @@ function Invoke-CLGuarded {
         $gdStack = (@($gdFrames | Select-Object -First 5)) -join ' < '
         Write-CLUiLog -Message ('The toolbox stopped after an unexpected error: ' + $gdText + ' [' + [string]$gdRes.ErrorRecord.FullyQualifiedErrorId + '] ' + $gdStack) -Level 'ERROR'
         try { Restore-CLConsole } catch { }
-        $gdLines = New-Object System.Collections.Generic.List[string]
+        $gdLines = [System.Collections.Generic.List[string]]::new()
         $gdLines.Add('')
         $gdLines.Add('The CyberLAB Toolbox stopped because of an unexpected problem:')
         $gdLines.Add('  ' + $gdText)
@@ -3976,7 +3979,7 @@ function Invoke-CLGuarded {
         } catch { }
         $gdRes.Lines = $gdLines.ToArray()
         if (Test-CLTestMode) {
-            if ($null -eq $script:CLGuardLog) { $script:CLGuardLog = New-Object System.Collections.ArrayList }
+            if ($null -eq $script:CLGuardLog) { $script:CLGuardLog = [System.Collections.ArrayList]::new() }
             foreach ($gdL in $gdLines) { [void]$script:CLGuardLog.Add($gdL) }
         } else {
             for ($gdI = 0; $gdI -lt $gdLines.Count; $gdI++) {
@@ -3999,7 +4002,7 @@ function Format-CLSteps {
     # Numbers the steps; lines that start with spaces continue the step above (not numbered). The lines are
     # written to the pipeline (wrap the call in @()).
     param($Steps)
-    $out = New-Object System.Collections.ArrayList
+    $out = [System.Collections.ArrayList]::new()
     $n = 0
     foreach ($s in @($Steps)) {
         if ($null -eq $s) { continue }
@@ -4020,7 +4023,7 @@ function Request-CLRestart {
     # No: marks the restart as pending in the status line and returns $false. A second or held Y from the question
     # before never answers this one: it is asked only once the keyboard is quiet, and not at all while keys keep coming.
     param([string]$Reason, $Steps, [switch]$DefaultYes)
-    $rrLines = New-Object System.Collections.ArrayList
+    $rrLines = [System.Collections.ArrayList]::new()
     if ($Reason) { [void]$rrLines.Add($Reason) }
     $rrSteps = @(Format-CLSteps -Steps $Steps)
     if ($rrSteps.Count -gt 0) {
@@ -4047,7 +4050,7 @@ function Request-CLRestart {
     Restore-CLConsole
     Write-Host ('Restarting {0} now...' -f $rrName)
     if (Test-CLTestMode) {
-        if ($null -eq $script:CLTestRestarts) { $script:CLTestRestarts = New-Object System.Collections.ArrayList }
+        if ($null -eq $script:CLTestRestarts) { $script:CLTestRestarts = [System.Collections.ArrayList]::new() }
         [void]$script:CLTestRestarts.Add($Reason)
     } else {
         try { Restart-Computer -Force -ErrorAction Stop }
@@ -4111,7 +4114,7 @@ function ConvertTo-CLPickItems {
     # dropped, and a Heading item becomes the Group of the lines under it: it shows only while one of them does.
     # Label, Group and Note are made one line each; the Tag stays exactly as it was given.
     param($Items, [switch]$Multi)
-    $pickOut = New-Object System.Collections.ArrayList
+    $pickOut = [System.Collections.ArrayList]::new()
     $pickSeen = New-Object -TypeName 'System.Collections.Generic.HashSet[string]' -ArgumentList ([System.StringComparer]::Ordinal)
     $pickNames = @('Label', 'KeepEnd', 'Tag', 'Description', 'Search', 'Group', 'Note', 'Selected', 'Disabled', 'DisabledReason', 'Heading', 'IsSeparator')
     $pickHead = ''
@@ -4244,7 +4247,7 @@ function Update-CLPickView {
     if ($null -ne $pickCur) { $pickOld = $pickCur.Tag }
     $pickWords = [string[]]@()
     if ($State.TickedOnly) {
-        $pickSrc = New-Object System.Collections.ArrayList
+        $pickSrc = [System.Collections.ArrayList]::new()
         foreach ($pickTag in $State.Ticked.Keys) { [void]$pickSrc.Add($State.TickedItems[$pickTag]) }
         $State.Source = $pickSrc.ToArray()
     } else {
@@ -4255,7 +4258,7 @@ function Update-CLPickView {
         }
     }
     $pickAll = $State.Source
-    $pickView = New-Object 'System.Collections.Generic.List[int]'
+    $pickView = [System.Collections.Generic.List[int]]::new()
     $pickHeads = @{}
     $pickGroup = ''
     $pickFirst = -1
@@ -4309,9 +4312,9 @@ function Set-CLPickTicks {
     # Pure. Ticks and unticks items as one step. A disabled one is left out; when the ticks would pass MaxPick nothing
     # changes at all and the status row says so. -> $true when it was done.
     param($State, $Add, $Remove)
-    $pickNew = New-Object System.Collections.ArrayList
+    $pickNew = [System.Collections.ArrayList]::new()
     foreach ($pickIt in $Add) { if ($null -ne $pickIt -and -not $pickIt.Disabled -and -not $State.Ticked.Contains($pickIt.Tag)) { [void]$pickNew.Add($pickIt) } }
-    $pickGone = New-Object System.Collections.ArrayList
+    $pickGone = [System.Collections.ArrayList]::new()
     foreach ($pickIt in $Remove) { if ($null -ne $pickIt -and $State.Ticked.Contains($pickIt.Tag)) { [void]$pickGone.Add($pickIt.Tag) } }
     if ($State.MaxPick -gt 0 -and $pickNew.Count -gt 0 -and $State.Ticked.Count - $pickGone.Count + $pickNew.Count -gt $State.MaxPick) {
         $State.Status = 'You can tick at most {0} here.' -f $State.MaxPick
@@ -4343,7 +4346,7 @@ function Set-CLPickReason {
 function Get-CLPickShown {
     # Pure. The items of the lines shown now (the Find text's matches, or the ticked ones after F3).
     param($State)
-    $pickOut = New-Object System.Collections.ArrayList
+    $pickOut = [System.Collections.ArrayList]::new()
     foreach ($pickI in $State.View) { [void]$pickOut.Add($State.Source[$pickI]) }
     return , $pickOut.ToArray()
 }
@@ -4500,8 +4503,8 @@ function Get-CLPickMenuRows {
     # Headings are blank disabled rows with their text in Heading; Add-CLPickList draws it.
     # -> @{ Rows [object[]]; HeadingAt [int[]]; Selected [int] = the highlighted row, -1 when none }
     param($State, [int]$Width)
-    $pickRows = New-Object System.Collections.ArrayList
-    $pickAt = New-Object 'System.Collections.Generic.List[int]'
+    $pickRows = [System.Collections.ArrayList]::new()
+    $pickAt = [System.Collections.Generic.List[int]]::new()
     $pickSelRow = -1
     $pickRoom = [Math]::Max(1, $Width - 6)
     for ($pickI = 0; $pickI -lt $State.View.Count; $pickI++) {
@@ -4563,9 +4566,9 @@ function Get-CLPickItemHelp {
     param($State, [int]$Width, [string]$LayoutName = 'L', [int]$Rows = 0)
     $pickT = $script:CLTheme
     $pickCur = Get-CLPickCurrent -State $State
-    $pickBody = New-Object System.Collections.ArrayList
-    $pickHead = New-Object System.Collections.ArrayList
-    $pickTail = New-Object System.Collections.ArrayList
+    $pickBody = [System.Collections.ArrayList]::new()
+    $pickHead = [System.Collections.ArrayList]::new()
+    $pickTail = [System.Collections.ArrayList]::new()
     if ($null -ne $pickCur) {
         $pickWhy = ''
         if ($pickCur.Disabled) { $pickWhy = $pickCur.DisabledReason; if (-not $pickWhy) { $pickWhy = 'This is not available here.' } }
@@ -4610,7 +4613,7 @@ function Get-CLPickItemHelp {
         }
         if ($LayoutName -ne 'L') { while ($pickBody.Count + $pickTail.Count -lt $Rows) { [void]$pickBody.Add(@{ Text = ''; Fg = $pickT.HelpFg; Bg = $null }) } }
     }
-    $pickOut = New-Object System.Collections.ArrayList
+    $pickOut = [System.Collections.ArrayList]::new()
     foreach ($pickSet in @($pickHead, $pickBody, $pickTail)) { foreach ($pickR in $pickSet) { [void]$pickOut.Add($pickR) } }
     return , $pickOut.ToArray()
 }
@@ -4618,7 +4621,7 @@ function Get-CLPickItemHelp {
 function Get-CLPickHelpLines {
     # Pure. The F1 text: the highlighted line in full, then the keys of this list (one pick, ticks, search mode).
     param($State)
-    $pickOut = New-Object 'System.Collections.Generic.List[string]'
+    $pickOut = [System.Collections.Generic.List[string]]::new()
     $pickCur = Get-CLPickCurrent -State $State
     if ($null -ne $pickCur) {
         $pickOut.Add($pickCur.Label)
@@ -4675,7 +4678,7 @@ function Get-CLPickHints {
     $pickMove = @($pickG.UpDown, 'Move')
     $pickF1 = @('F1', 'Help')
     $pickDue = Test-CLPickSearchDue -State $State
-    $pickList = New-Object System.Collections.ArrayList
+    $pickList = [System.Collections.ArrayList]::new()
     if ($State.Multi) {
         if ($pickDue) { [void]$pickList.Add(@('Enter', 'Search')) }
         if ($State.TickedOnly) { [void]$pickList.Add(@('Space', 'Untick')) } else { [void]$pickList.Add(@((Get-CLArrowKeyName 'Space'), 'Tick')) }
@@ -4892,7 +4895,7 @@ function ConvertFrom-CLPickAnswer {
     elseif ($pickA -match '^\d+$') { $pickOut.Kind = 'pick'; if ($Multi) { $pickOut.Kind = 'toggle' }; $pickNums = $pickA }
     elseif ($Multi -and $pickA -match '^\d+(\s*-\s*\d+)?([\s,;]+\d+(\s*-\s*\d+)?)*[\s,;]*$') { $pickOut.Kind = 'toggle'; $pickNums = $pickA }
     if ($null -eq $pickNums) { $pickOut.Kind = 'text'; $pickOut.Text = $pickA; return $pickOut }
-    $pickList = New-Object 'System.Collections.Generic.List[int]'
+    $pickList = [System.Collections.Generic.List[int]]::new()
     foreach ($pickM in [regex]::Matches($pickNums, '(\d+)(?:\s*-\s*(\d+))?')) {
         $pickEnds = @($pickM.Groups[1].Value)
         if ($pickM.Groups[2].Success) { $pickEnds += $pickM.Groups[2].Value }
@@ -4921,7 +4924,7 @@ function Get-CLPickClassicPage {
     $pickP = [Math]::Max(0, [Math]::Min($pickPages - 1, $Page))
     $pickFrom = $pickP * 20
     $pickTo = [Math]::Min($pickN, $pickFrom + 20) - 1
-    $pickLines = New-Object System.Collections.ArrayList
+    $pickLines = [System.Collections.ArrayList]::new()
     $pickCol = 7
     if ($State.Multi) { $pickCol = 11 }
     for ($pickI = $pickFrom; $pickI -le $pickTo; $pickI++) {
@@ -4965,7 +4968,7 @@ function Get-CLPickTickedText {
     # Pure. 'Ticked: 2 (Pick User 0001, Pick User 0003).' - the first six names, without the account name in brackets.
     param($State)
     if ($State.Ticked.Count -eq 0) { return 'Ticked: 0.' }
-    $pickNames = New-Object System.Collections.ArrayList
+    $pickNames = [System.Collections.ArrayList]::new()
     foreach ($pickTag in $State.Ticked.Keys) {
         if ($pickNames.Count -ge 6) { break }
         [void]$pickNames.Add([regex]::Replace($State.TickedItems[$pickTag].Label, '(?<=\S) \([^()]*\)$', ''))
@@ -5001,8 +5004,8 @@ function Get-CLPickPutBackItems {
     # narrow window cuts the end of a line. A change that is put back already, or that was
     # recorded for information only, shows but cannot be chosen. Tag = the record's Id. -ByFeature: grouped by feature.
     param($Records, [switch]$ByFeature)
-    $pickOut = New-Object System.Collections.ArrayList
-    $pickGroups = New-Object 'System.Collections.Generic.List[string]'
+    $pickOut = [System.Collections.ArrayList]::new()
+    $pickGroups = [System.Collections.Generic.List[string]]::new()
     foreach ($pickRec in @($Records)) {
         $pickId = [string](Get-CLPickValue -InputObject $pickRec -Name 'Id')
         if (-not $pickId) { continue }
@@ -5054,7 +5057,7 @@ function Get-CLPickPutBackItems {
     }
     if (-not $ByFeature) { return , $pickOut.ToArray() }
     # one block per feature, the feature with the newest change first; inside a block the order stays newest first
-    $pickSorted = New-Object System.Collections.ArrayList
+    $pickSorted = [System.Collections.ArrayList]::new()
     foreach ($pickG in $pickGroups) { foreach ($pickIt in $pickOut) { if ($pickIt.Group -eq $pickG) { [void]$pickSorted.Add($pickIt) } } }
     return , $pickSorted.ToArray()
 }
@@ -5090,7 +5093,7 @@ function ConvertTo-CLPickDirItems {
     # at 80 columns; the Windows word finds it too); a computer stays 'disabled', it could be taken for one that is not on. The words are every text the server compares (first and last name too): a line that it found must not
     # disappear when the next letter is typed. Entry keeps the R2 item for the help pane.
     param($Entries, $Context, [switch]$Both)
-    $pdeOut = New-Object System.Collections.ArrayList
+    $pdeOut = [System.Collections.ArrayList]::new()
     foreach ($pdeE in $Entries) {
         if ($null -eq $pdeE) { continue }
         $pdeKind = [string]$pdeE.Kind
@@ -5131,7 +5134,7 @@ function ConvertTo-CLPickDirItems {
 function Get-CLPickDirHelp {
     # Pure. The help pane's facts about one R2 item: account, sign-in name, where it lives, state, description, group type.
     param($Entry)
-    $pdeOut = New-Object 'System.Collections.Generic.List[string]'
+    $pdeOut = [System.Collections.Generic.List[string]]::new()
     if ($null -eq $Entry) { return , $pdeOut.ToArray() }
     $pdeKind = [string]$Entry.Kind
     if ($Entry.Account) { $pdeOut.Add('Account   ' + $Entry.Account) }
@@ -5196,7 +5199,7 @@ function Get-CLPickDirFixed {
     # Pure. The places every domain has, offered with the OUs: the whole domain, CN=Users and CN=Computers. With
     # -SearchBase only that OU itself (-Place: its name) - the caller wants nothing from outside it.
     param($Context, [string]$SearchBase, [string]$Place)
-    $pdeOut = New-Object System.Collections.ArrayList
+    $pdeOut = [System.Collections.ArrayList]::new()
     $pdeDn = [string]$Context.DomainDn
     if (-not $pdeDn) { return , $pdeOut.ToArray() }
     $pdeList = @(@(('The whole domain (' + $Context.DomainDns + ')'), $pdeDn), @('Users (built-in container)', ('CN=Users,' + $pdeDn)), @('Computers (built-in container)', ('CN=Computers,' + $pdeDn)))
@@ -5535,7 +5538,7 @@ function Invoke-CLPickDirFind {
     $Search.Note = ''
     $pdeSay = @()
     $pdeHave = @()
-    $pdeAll = New-Object System.Collections.ArrayList
+    $pdeAll = [System.Collections.ArrayList]::new()
     $pdeEach = [Math]::Max(1, [Math]::Min(200, [int]$Search.Max))
     if ($Search.Scope -eq 'Both') { $pdeEach = [Math]::Min(100, $pdeEach) }
     foreach ($pdeF in $Search.Fixed) {
@@ -5629,7 +5632,7 @@ function Invoke-CLPickDirSearch {
                 -OnSearch { param($pcbText, $pcbState) Invoke-CLPickDirFind -Text $pcbText -Search $pcbState } `
                 -Describe { param($pcbItem) Get-CLPickDirHelp -Entry $pcbItem.Source.Entry } | Where-Object { $null -ne $_ })
         if ($pdeTags.Count -eq 0) { continue }
-        $pdeFound = New-Object System.Collections.ArrayList
+        $pdeFound = [System.Collections.ArrayList]::new()
         foreach ($pdeTag in $pdeTags) { if ($null -ne $pdeSearch.Map[[string]$pdeTag]) { [void]$pdeFound.Add($pdeSearch.Map[[string]$pdeTag]) } }
         if ($pdeFound.Count -gt 0) { return $pdeFound.ToArray() }
     }
@@ -6171,7 +6174,7 @@ function Get-CLDomStaticDns {
 function ConvertTo-CLDomLdapFilterValue {
     # RFC 4515 escaping for a value inside an LDAP filter.
     param([AllowEmptyString()][string]$Value)
-    $sb = New-Object -TypeName System.Text.StringBuilder
+    $sb = [System.Text.StringBuilder]::new()
     foreach ($ch in ([string]$Value).ToCharArray()) {
         $code = [int]$ch
         if ($code -eq 92) { $null = $sb.Append('\5c') }
@@ -6209,7 +6212,7 @@ function Get-CLDomErrorInfo {
     param($ErrorObject)
     $ex = $ErrorObject
     if ($ex -is [System.Management.Automation.ErrorRecord]) { $ex = $ex.Exception }
-    $chain = New-Object System.Collections.Generic.List[object]
+    $chain = [System.Collections.Generic.List[object]]::new()
     $guard = 0
     while ($null -ne $ex -and $ex -is [System.Exception] -and $guard -lt 12) {
         $chain.Add($ex)
@@ -6395,8 +6398,8 @@ function ConvertTo-CLDomDcLookup {
     }
     $list = @(@($Attempts) | Where-Object { $null -ne $_ })
     $res.Attempts = $list.Count
-    $reasons = New-Object System.Collections.Generic.List[string]
-    $raws = New-Object System.Collections.Generic.List[string]
+    $reasons = [System.Collections.Generic.List[string]]::new()
+    $raws = [System.Collections.Generic.List[string]]::new()
     foreach ($a in $list) {
         $r = Get-CLDomSrvAttemptReason -Attempt $a -Domain $Domain -Server $Server
         if ($r -eq 'found') {
@@ -6466,7 +6469,7 @@ function ConvertFrom-CLDomNetlogonName {
     # the bytes are malformed.
     param([AllowNull()][byte[]]$Bytes, [int]$Offset)
     if ($null -eq $Bytes) { return $null }
-    $labels = New-Object System.Collections.Generic.List[string]
+    $labels = [System.Collections.Generic.List[string]]::new()
     $pos = $Offset
     $next = -1
     $jumps = 0
@@ -6536,7 +6539,7 @@ function Get-CLDomRootDse {
     param([string]$Server, [int]$TimeoutSeconds = 5)
     $names = @('defaultNamingContext', 'dnsHostName', 'rootDomainNamingContext', 'configurationNamingContext', 'domainFunctionality', 'forestFunctionality', 'serverName')
     $values = @{}
-    $errors = New-Object System.Collections.Generic.List[string]
+    $errors = [System.Collections.Generic.List[string]]::new()
     $entry = $null
     try {
         Add-Type -AssemblyName System.DirectoryServices -ErrorAction Stop
@@ -6658,7 +6661,7 @@ function Get-CLDomDcAddressList {
         [AllowNull()][AllowEmptyCollection()][int[]]$GatewayIndexes,
         [switch]$GatewayUnknown
     )
-    $rows = New-Object System.Collections.Generic.List[object]
+    $rows = [System.Collections.Generic.List[object]]::new()
     $seen = @{}
     $gateways = @(@($GatewayIndexes) | Where-Object { $null -ne $_ })
     foreach ($rec in @($Records)) {
@@ -6784,10 +6787,10 @@ function ConvertFrom-CLDomReplSummary {
     # Parses 'repadmin /replsummary' output. -> @{ Ok ($true, $false or $null = could not tell); Fails; Total;
     # Rows [@{ Section; Dsa; LargestDelta; Fails; Total; Percent; Error }]; OperationalErrors [bool]; Summary; Lines }
     param([AllowEmptyCollection()][string[]]$Lines)
-    $rows = New-Object System.Collections.Generic.List[object]
+    $rows = [System.Collections.Generic.List[object]]::new()
     $section = ''
     $operational = $false
-    $kept = New-Object System.Collections.Generic.List[string]
+    $kept = [System.Collections.Generic.List[string]]::new()
     foreach ($line in @($Lines)) {
         $l = ([string]$line).TrimEnd()
         if ($l.Trim()) { $kept.Add($l) }
@@ -6897,7 +6900,7 @@ function Get-CLDomHealthProblems {
     # The problems found by a DC health check, one plain sentence each (missing reverse zones are suggestions,
     # not problems). Pure: works on the object Get-CLDcHealth builds.
     param($Health)
-    $list = New-Object System.Collections.Generic.List[string]
+    $list = [System.Collections.Generic.List[string]]::new()
     foreach ($s in @($Health.Services | Where-Object { $null -ne $_ })) {
         if (-not $s.Ok) {
             if ([string]$s.Name -eq 'ADWS') { $list.Add((Get-CLDomAdwsNote)) }
@@ -6945,7 +6948,7 @@ function Format-CLDcHealthLines {
     # The DC health report as plain ASCII lines for Show-CLText (which wraps long lines). Pure: works on the object
     # Get-CLDcHealth builds; properties an older object does not have are left out of the report.
     param($Health)
-    $L = New-Object System.Collections.Generic.List[string]
+    $L = [System.Collections.Generic.List[string]]::new()
     $props = $Health.PSObject.Properties
     $when = ''
     if ($Health.CheckedAt -is [datetime]) { $when = $Health.CheckedAt.ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture) }
@@ -7212,7 +7215,7 @@ function Get-CLDomainState {
         }
     }
     $restart = ($pendingRename -or $pendingJoin -or $promotionPending)
-    $reasons = New-Object System.Collections.Generic.List[string]
+    $reasons = [System.Collections.Generic.List[string]]::new()
     if (Get-Command -Name 'Get-CLPendingRestart' -CommandType Function -ErrorAction SilentlyContinue) {
         try {
             $pr = Get-CLPendingRestart
@@ -7289,7 +7292,7 @@ function Find-CLDomainController {
     if (-not $bad) { $bad = Test-CLIPv4 -Address $s }
     if ($bad) { return (ConvertTo-CLDomDcLookup -Domain $d -Server $s -Attempts @() -BadInput $bad) }
     $query = '_ldap._tcp.dc._msdcs.' + $d
-    $attempts = New-Object System.Collections.Generic.List[object]
+    $attempts = [System.Collections.Generic.List[object]]::new()
     $portOpen = $null
     $first = Invoke-CLDomSrvQuery -Name $query -Server $s
     $attempts.Add($first)
@@ -8425,7 +8428,7 @@ function Get-CLDcHealth {
         DcGatewayError = $null; DcListed = $null; MsdcsZone = $false
     }
 
-    $services = New-Object System.Collections.Generic.List[object]
+    $services = [System.Collections.Generic.List[object]]::new()
     foreach ($def in @('NTDS|Active Directory Domain Services', 'DNS|DNS Server', 'Netlogon|Netlogon', 'ADWS|Active Directory Web Services',
             'Kdc|Kerberos Key Distribution Center', 'DFSR|DFS Replication (SYSVOL)')) {
         $pair = $def.Split('|')
@@ -8436,7 +8439,7 @@ function Get-CLDcHealth {
     $h.Services = [object[]]$services.ToArray()
     $h.AdwsRunning = [bool](@($services | Where-Object { $_.Name -eq 'ADWS' -and $_.Ok }).Count -gt 0)
 
-    $shares = New-Object System.Collections.Generic.List[object]
+    $shares = [System.Collections.Generic.List[object]]::new()
     $notes = New-Object System.Collections.Generic.List[string]              # what could not be checked for want of an answer
     foreach ($shareName in @('SYSVOL', 'NETLOGON')) {
         $present = $false
@@ -8480,8 +8483,8 @@ function Get-CLDcHealth {
         $h.DomainSidError = ConvertTo-CLDomOneLine ([string]$_.Exception.Message)
     }
 
-    $zones = New-Object System.Collections.Generic.List[object]
-    $missing = New-Object System.Collections.Generic.List[object]
+    $zones = [System.Collections.Generic.List[object]]::new()
+    $missing = [System.Collections.Generic.List[object]]::new()
     $zoneObjects = $null
     $zoneQ = Invoke-CLTimedCommand -Command 'Get-DnsServerZone' -Parameters @{ WarningAction = 'SilentlyContinue' }
     if ($zoneQ.Ok) { $zoneObjects = @($zoneQ.Items) }
@@ -8534,7 +8537,7 @@ function Get-CLDcHealth {
         if (((@($rrQ.Errors) -join ' ') + ' ' + $why) -match '(?i)\b9714\b|does not exist|not found|ObjectNotFound') { $records = @() } else { $h.DcAddressesError = $why }
     } else {
         try {
-            $list = New-Object System.Collections.Generic.List[string]
+            $list = [System.Collections.Generic.List[string]]::new()
             foreach ($r in @($rrQ.Items)) {
                 $ipObj = $null
                 if ($null -ne $r.RecordData -and $r.RecordData.PSObject.Properties['IPv4Address']) { $ipObj = $r.RecordData.IPv4Address }
@@ -8565,7 +8568,7 @@ function Get-CLDcHealth {
     $h.DcListed = Get-CLDomDcListed -Domain $domain -ForestRoot $h.ForestRoot -DcHostName $h.DcHostName -MsdcsZone:$h.MsdcsZone
     if ($null -eq $h.DcListed -and $h.DcHostName) { $notes.Add('Whether DNS lists this server as a domain controller could not be checked.') }
 
-    $details = New-Object System.Collections.Generic.List[object]
+    $details = [System.Collections.Generic.List[object]]::new()
     try {
         Add-Type -AssemblyName System.DirectoryServices -ErrorAction Stop
         $adDomain = [System.DirectoryServices.ActiveDirectory.Domain]::GetComputerDomain()
@@ -8822,7 +8825,8 @@ function ConvertTo-CLFriendlyError {
 # Script state ($script:CLTimed*, declared by the 10-ui list; made on first use when this file is loaded without
 # it): CLTimedWorker (the warm worker runspace), CLTimedStuck (given-up workers), CLTimedOpen (Id -> non-blocking
 # question), CLTimedNextId, CLTimedSkipLogAt, CLTimedCoolUntil (UTC end of the cool-off), CLTimedNotice (the
-# notice callback), CLTimedTest (the test hook; Start-CLToolbox clears it, so a real run never simulates).
+# notice callback), CLTimedTest (the test hook; Start-CLToolbox clears it, so a real run never simulates),
+# CLTimedWarm (the warm-up: which Windows modules are still to be loaded into the warm worker ahead of time).
 # =========================================================================================================
 
 # ---- private helpers --------------------------------------------------------------------------------------
@@ -8845,10 +8849,10 @@ function Initialize-CLTimedState {
     # under Set-StrictMode -Version Latest) and that the two lists are there. Never throws.
     try {
         foreach ($tqVar in @('CLTimedWorker', 'CLTimedStuck', 'CLTimedOpen', 'CLTimedNextId', 'CLTimedSkipLogAt',
-                'CLTimedCoolUntil', 'CLTimedNotice', 'CLTimedTest')) {
+                'CLTimedCoolUntil', 'CLTimedNotice', 'CLTimedTest', 'CLTimedWarm')) {
             if (-not (Test-Path ('variable:script:' + $tqVar))) { Set-Variable -Name $tqVar -Scope Script -Value $null }
         }
-        if ($null -eq $script:CLTimedStuck) { $script:CLTimedStuck = New-Object System.Collections.ArrayList }
+        if ($null -eq $script:CLTimedStuck) { $script:CLTimedStuck = [System.Collections.ArrayList]::new() }
         if ($null -eq $script:CLTimedOpen) { $script:CLTimedOpen = @{} }
         if ($null -eq $script:CLTimedNextId) { $script:CLTimedNextId = 0 }
     } catch { }
@@ -9245,6 +9249,104 @@ function Import-CLTimedModule {
     }
 }
 
+function Get-CLTimedWarmNames {
+    # Pure. One command of each Windows module the pages ask through, the modules most pages need first. The warm-up
+    # loads the module of each into the warm worker (Step-CLTimedWarmUp).
+    return @('Get-NetFirewallRule', 'Get-NetConnectionProfile', 'Get-NetAdapter', 'Get-NetTCPConnection', 'Resolve-DnsName', 'Get-SmbShare', 'Get-MpPreference')
+}
+
+function Get-CLTimedWarmScript {
+    # Pure. What one warm-up step runs in the warm worker: it finds the module of a command and loads it, as the first
+    # question with that command would. It asks Windows (WMI) nothing and writes nothing.
+    return @'
+param($TqName)
+$ProgressPreference = 'SilentlyContinue'
+$WarningPreference = 'SilentlyContinue'
+try {
+    $TqFound = @(Get-Command -Name $TqName -CommandType Function, Cmdlet -ErrorAction Ignore) | Select-Object -First 1
+    if ($null -ne $TqFound -and [string]$TqFound.ModuleName -and $null -eq (Get-Module -Name ([string]$TqFound.ModuleName) -ErrorAction Ignore)) {
+        Import-Module -Name ([string]$TqFound.ModuleName) -ErrorAction Stop -WarningAction SilentlyContinue -Verbose:$false
+    }
+} catch { }
+'@
+}
+
+function Step-CLTimedWarmUp {
+    # The warm-up, one step: the key loop calls it while nobody presses a key. It loads the Windows module of ONE command
+    # (Get-CLTimedWarmNames) into the warm worker and does not wait for it - the worker does the loading, the key loop
+    # goes on - so the first page that asks through that module does not pay for the loading (0.2 to 1 second each).
+    # Nothing is asked of Windows (WMI), so nothing here can hang on it. A step is no question: it does not count
+    # towards the stuck workers or the cool-off, and while a worker is stuck or the cool-off runs there is no warm-up.
+    # A question that comes while a step runs waits for that one module (Wait-CLTimedWarmUp) and is asked as always;
+    # a question that does not wait for its answer (Start-CLTimedQuery) has a runspace of its own and does not wait here.
+    # $script:CLTimedWarm: @{ Left (the commands still to do); Step (the running one, or $null); Loaded; Done }.
+    # Never throws. -> $true when a step was started
+    try {
+        Initialize-CLTimedState
+        $tqWarm = $script:CLTimedWarm
+        if ($null -eq $tqWarm) {
+            $tqWarm = @{ Left = [System.Collections.Queue]::new(); Step = $null; Loaded = 0; Done = $false }
+            foreach ($tqName in @(Get-CLTimedWarmNames)) { $tqWarm.Left.Enqueue($tqName) }
+            $script:CLTimedWarm = $tqWarm
+        }
+        if ($null -ne $tqWarm.Step) {
+            if (-not $tqWarm.Step.Async.IsCompleted) { return $false }
+            Wait-CLTimedWarmUp
+        }
+        if ($tqWarm.Left.Count -eq 0) { $tqWarm.Done = $true; return $false }
+        if ((Update-CLTimedStuck) -gt 0 -or $null -ne $script:CLTimedCoolUntil) { return $false }
+        $tqRs = $script:CLTimedWorker
+        if ($null -eq $tqRs) {
+            $tqRs = New-CLTimedRunspace
+            $script:CLTimedWorker = $tqRs
+        }
+        # a closed or busy worker is left to the next question (Start-CLTimedWorker)
+        if ([string]$tqRs.RunspaceStateInfo.State -ne 'Opened' -or [string]$tqRs.RunspaceAvailability -ne 'Available') { return $false }
+        $tqName = [string]$tqWarm.Left.Dequeue()
+        $tqPs = [System.Management.Automation.PowerShell]::Create()
+        try {
+            $tqPs.Runspace = $tqRs
+            $null = $tqPs.AddScript((Get-CLTimedWarmScript), $true)
+            $null = $tqPs.AddArgument($tqName)
+            $tqWarm.Step = @{ PowerShell = $tqPs; Async = $tqPs.BeginInvoke(); Name = $tqName; Runspace = $tqRs }
+        } catch {
+            try { $tqPs.Dispose() } catch { }
+            $tqWarm.Left.Clear()
+            return $false
+        }
+        return $true
+    } catch { return $false }
+}
+
+function Wait-CLTimedWarmUp {
+    # Before a question (and before the next step): a warm-up step that still runs is waited for, in 200 ms slices, so
+    # that the question gets the warm worker and not a cold runspace, and two runspaces never load a module at the
+    # same moment. It is one module: a second at most. A step that has not ended after -WaitMs is given up the way a
+    # stuck worker is (BeginStop + CloseAsync, the warm slot emptied), and there is no more warm-up in this run.
+    # Never throws.
+    param([int]$WaitMs = 10000)
+    try {
+        $tqWarm = Get-Variable -Name 'CLTimedWarm' -Scope Script -ValueOnly -ErrorAction Ignore
+        if ($null -eq $tqWarm -or $null -eq $tqWarm.Step) { return }
+        $tqStep = $tqWarm.Step
+        $tqClock = [System.Diagnostics.Stopwatch]::StartNew()
+        $tqDone = [bool]$tqStep.Async.IsCompleted
+        while (-not $tqDone -and $tqClock.ElapsedMilliseconds -lt $WaitMs) { $tqDone = [bool]$tqStep.Async.AsyncWaitHandle.WaitOne(200) }
+        $tqWarm.Step = $null
+        if ($tqDone) {
+            try { $null = $tqStep.PowerShell.EndInvoke($tqStep.Async) } catch { }
+            try { $tqStep.PowerShell.Dispose() } catch { }
+            $tqWarm.Loaded = [int]$tqWarm.Loaded + 1
+            return
+        }
+        try { $null = $tqStep.PowerShell.BeginStop($null, $null) } catch { }
+        try { $tqStep.Runspace.CloseAsync() } catch { }
+        try { if ([object]::ReferenceEquals($script:CLTimedWorker, $tqStep.Runspace)) { $script:CLTimedWorker = $null } } catch { }
+        $tqWarm.Left.Clear()
+        Write-CLTimedLog -Message ('Loading the Windows module of {0} ahead of time took longer than {1} s: given up, the pages load it themselves.' -f $tqStep.Name, [Math]::Max(1, [int][Math]::Round($WaitMs / 1000.0))) -Level 'WARN'
+    } catch { }
+}
+
 function Invoke-CLTimedNotice {
     # Calls the notice callback ($script:CLTimedNotice, registered by Initialize-CLUi) with -Text. A broken callback
     # never breaks a question; without the UI there is no callback and nothing happens.
@@ -9297,7 +9399,7 @@ function Stop-CLTimedWorker {
         try { $Handle.Runspace.Dispose() } catch { }
         return
     }
-    if ($null -eq $script:CLTimedStuck) { $script:CLTimedStuck = New-Object System.Collections.ArrayList }
+    if ($null -eq $script:CLTimedStuck) { $script:CLTimedStuck = [System.Collections.ArrayList]::new() }
     [void]$script:CLTimedStuck.Add($Handle)
     if ($Quiet) { return }
     $tqLabel = Get-CLTimedLabel -Name ([string]$Handle.Name) -Cim:([bool]$Handle.Cim) -Change:([bool]$Handle.Change)
@@ -9338,7 +9440,7 @@ function Get-CLTimedWorkerResult {
     # no error (NotFound); any other error -> Ok $false with the partial output kept. Disposes the PowerShell object
     # (and a runspace of its own); the warm worker stays open for the next question.
     param($Handle)
-    $tqRecords = New-Object System.Collections.ArrayList
+    $tqRecords = [System.Collections.ArrayList]::new()
     try {
         $null = $Handle.PowerShell.EndInvoke($Handle.Async)
     } catch {
@@ -9371,14 +9473,14 @@ function Get-CLTimedWorkerResult {
     $tqSeconds = $Handle.Watch.Elapsed.TotalSeconds
     $tqTimeout = $null
     $tqNotFound = 0
-    $tqOthers = New-Object System.Collections.ArrayList
+    $tqOthers = [System.Collections.ArrayList]::new()
     foreach ($tqRec in $tqRecords) {
         $tqKind = Get-CLTimedErrorKind -ErrorId ([string]$tqRec.FullyQualifiedErrorId) -Category $tqRec.CategoryInfo.Category
         if ($tqKind -eq 'timeout') { if ($null -eq $tqTimeout) { $tqTimeout = $tqRec } }
         elseif ($tqKind -eq 'notfound') { $tqNotFound++ }
         else { [void]$tqOthers.Add($tqRec) }
     }
-    $tqTexts = New-Object System.Collections.Generic.List[string]
+    $tqTexts = [System.Collections.Generic.List[string]]::new()
     if ($null -ne $tqTimeout) { $tqTexts.Add((Get-CLTimedErrorText -InputError $tqTimeout)) }
     foreach ($tqRec in $tqOthers) { $tqTexts.Add((Get-CLTimedErrorText -InputError $tqRec)) }
 
@@ -9421,6 +9523,7 @@ function Invoke-CLTimedRequest {
     $tqCall = Get-CLTimedCallParameters -Parameters $Parameters -Kind $tqKind -InnerTimeoutSec $tqInner
     $tqSim = Get-CLTimedSimulation -Name $Name -Settings $tqSet
     $tqHangMs = [int]([double]$tqSet['HangSec'] * 1000)
+    Wait-CLTimedWarmUp
     Import-CLTimedModule -Command $Command
     $tqHandle = $null
     try {
@@ -9696,7 +9799,7 @@ function Close-CLTimedWorkers {
     $ProgressPreference = 'SilentlyContinue'
     try {
         Initialize-CLTimedState
-        $tqAll = New-Object System.Collections.ArrayList
+        $tqAll = [System.Collections.ArrayList]::new()
         foreach ($tqHandle in @($script:CLTimedStuck)) { if ($null -ne $tqHandle) { [void]$tqAll.Add($tqHandle) } }
         foreach ($tqEntry in @($script:CLTimedOpen.Values)) { if ($null -ne $tqEntry -and $null -ne $tqEntry.Worker) { [void]$tqAll.Add($tqEntry.Worker) } }
         $tqLeft = 0
@@ -9712,6 +9815,14 @@ function Close-CLTimedWorkers {
                 try { $tqHandle.Runspace.CloseAsync() } catch { }
             }
         }
+        # a warm-up step: one that has ended is disposed, one that still loads is asked to stop (its worker is closed below)
+        $tqAhead = Get-Variable -Name 'CLTimedWarm' -Scope Script -ValueOnly -ErrorAction Ignore
+        if ($null -ne $tqAhead -and $null -ne $tqAhead.Step) {
+            $tqDone = $true
+            try { $tqDone = [bool]$tqAhead.Step.Async.IsCompleted } catch { $tqDone = $true }
+            if ($tqDone) { try { $tqAhead.Step.PowerShell.Dispose() } catch { } }
+            else { try { $null = $tqAhead.Step.PowerShell.BeginStop($null, $null) } catch { } }
+        }
         $tqWarm = $script:CLTimedWorker
         if ($null -ne $tqWarm) {
             if ([string]$tqWarm.RunspaceAvailability -eq 'Available') { try { $tqWarm.Dispose() } catch { } }
@@ -9726,6 +9837,7 @@ function Close-CLTimedWorkers {
     $script:CLTimedNextId = $null
     $script:CLTimedSkipLogAt = $null
     $script:CLTimedCoolUntil = $null
+    $script:CLTimedWarm = $null
 }
 
 # ==== 22-directory.ps1 - R2: the directory search core (v2.1) ======================================================
@@ -9839,7 +9951,7 @@ function ConvertTo-CLDirSearchFilter {
     $dirSplit = Split-CLDirSearchText -Text $Text
     $dirClause = ''
     if ($dirSplit.Words.Count -gt 0) {
-        $dirAnd = New-Object System.Text.StringBuilder
+        $dirAnd = [System.Text.StringBuilder]::new()
         foreach ($dirW in $dirSplit.Words) {
             $dirV = (ConvertTo-CLDomLdapFilterValue -Value $dirW) + '*'
             [void]$dirAnd.Append('(|' + (($dirWordF | ForEach-Object { '(' + $_ + '=' + $dirV + ')' }) -join '') + ')')
@@ -9886,7 +9998,7 @@ function Get-CLDirAttributes {
     }
     $dirAllow = @('accountExpires', 'pwdLastSet', 'msDS-UserPasswordExpiryTimeComputed', 'lastLogonTimestamp', 'lockoutTime',
         'whenCreated', 'whenChanged', 'mail', 'department', 'title', 'company', 'managedBy', 'operatingSystemVersion')
-    $dirOut = New-Object System.Collections.Generic.List[string]
+    $dirOut = [System.Collections.Generic.List[string]]::new()
     foreach ($dirA in $dirList) { $dirOut.Add($dirA) }
     foreach ($dirP in @($Properties | Where-Object { $_ })) {
         $dirHit = $null
@@ -9910,7 +10022,7 @@ function ConvertTo-CLDirDomainDn {
 function ConvertTo-CLDirDomainDns {
     # Pure. 'DC=lab,DC=local' -> 'lab.local' (the DC= parts only; '' when there are none).
     param([string]$DomainDn)
-    $dirOut = New-Object System.Collections.Generic.List[string]
+    $dirOut = [System.Collections.Generic.List[string]]::new()
     foreach ($dirR in (Split-CLDirDn -Dn $DomainDn)) { if ($dirR -match '^DC=(.+)$') { $dirOut.Add($Matches[1]) } }
     return ($dirOut.ToArray() -join '.')
 }
@@ -9919,9 +10031,9 @@ function Split-CLDirDn {
     # Pure. The RDNs of a DN, split at the commas that are not escaped ('\,' '\+' '\\' stay inside their RDN).
     # -> [string[]] (never $null; assign it, do not wrap it in @())
     param([string]$Dn)
-    $dirOut = New-Object System.Collections.Generic.List[string]
+    $dirOut = [System.Collections.Generic.List[string]]::new()
     if ($Dn) {
-        $dirSb = New-Object System.Text.StringBuilder
+        $dirSb = [System.Text.StringBuilder]::new()
         $dirI = 0
         while ($dirI -lt $Dn.Length) {
             $dirC = $Dn[$dirI]
@@ -9950,7 +10062,7 @@ function ConvertTo-CLDirFriendlyPath {
     # 'CN=Pick User 0003,OU=Big,OU=Lab,DC=...' -> 'Lab > Big'; 'CN=x,CN=Users,DC=...' -> 'Users'; an object
     # straight under the domain -> '(top of the domain)'. -Self: the object's own name is part of the path (an OU).
     param([string]$Dn, [string]$DomainDn, [switch]$Self)
-    $dirList = New-Object System.Collections.Generic.List[string]
+    $dirList = [System.Collections.Generic.List[string]]::new()
     foreach ($dirR in (Split-CLDirDn -Dn $Dn)) { $dirList.Add($dirR) }
     $dirDomCount = 0
     if ($DomainDn -and (Test-CLDirDnInDomain -Dn $Dn -DomainDn $DomainDn)) { $dirDomCount = (Split-CLDirDn -Dn $DomainDn).Count }
@@ -9961,7 +10073,7 @@ function ConvertTo-CLDirFriendlyPath {
     }
     if (-not $Self -and $dirList.Count -gt 0) { $dirList.RemoveAt(0) }
     if ($dirList.Count -eq 0) { return '(top of the domain)' }
-    $dirNames = New-Object System.Collections.Generic.List[string]
+    $dirNames = [System.Collections.Generic.List[string]]::new()
     for ($dirI = $dirList.Count - 1; $dirI -ge 0; $dirI--) {
         $dirR = $dirList[$dirI]
         $dirEq = $dirR.IndexOf('=')
@@ -10025,11 +10137,29 @@ function Get-CLDirServerParts {
     return @{ Host = $dirHost; Port = $dirPort }
 }
 
+function Test-CLDirServerBind {
+    # Pure. Does -Server name ONE computer (a domain controller's own name or an address), and not a domain? Then the
+    # sign-in gets the flag ServerBind, as Microsoft asks for a path with a server name: without it Windows first looks
+    # for a DOMAIN of that name, and on a member computer that takes 11 seconds whenever nothing asked in the last
+    # minute. The flag must not go with a domain's name or with no name at all, so: -Server is not empty and is none of
+    # the domain's own names (-DomainDns, the name in -DomainDn, -NetBios). A port (':3890') and a last dot do not count.
+    param([string]$Server, [string]$DomainDns, [string]$DomainDn, [string]$NetBios)
+    $dirHost = ([string](Get-CLDirServerParts -Server $Server).Host).Trim().TrimEnd('.')
+    if (-not $dirHost) { return $false }
+    $dirOwn = @($DomainDns, $NetBios)
+    if ($DomainDn) { $dirOwn += (ConvertTo-CLDirDomainDns -DomainDn $DomainDn) }
+    foreach ($dirName in $dirOwn) {
+        $dirOne = ([string]$dirName).Trim().TrimEnd('.')
+        if ($dirOne -and [string]::Equals($dirOne, $dirHost, [System.StringComparison]::OrdinalIgnoreCase)) { return $false }
+    }
+    return $true
+}
+
 function Get-CLDirAddress {
     # Seam. The addresses of a computer or domain name from DNS (at most 3 s); an address gives itself. Never throws.
     # -> [System.Net.IPAddress[]], empty when the name is not known
     param([string]$HostName, [int]$TimeoutMs = 3000)
-    $dirOut = New-Object System.Collections.ArrayList
+    $dirOut = [System.Collections.ArrayList]::new()
     try {
         $dirT = [System.Net.Dns]::GetHostAddressesAsync($HostName)
         if ($dirT.Wait($TimeoutMs)) { foreach ($dirA in $dirT.Result) { [void]$dirOut.Add($dirA) } }
@@ -10042,7 +10172,7 @@ function Test-CLDirPort {
     # one of them may be off: all addresses (at most 8) are tried at the same moment, and the first that opens is enough.
     # -> 'open' | 'closed' (nothing answered within -TimeoutMs) | 'no-address' (DNS does not know the name). Never throws.
     param([string]$HostName, [int]$Port = 389, [int]$TimeoutMs = 1500)
-    $dirTries = New-Object System.Collections.ArrayList
+    $dirTries = [System.Collections.ArrayList]::new()
     try {
         $dirAddrs = Get-CLDirAddress -HostName $HostName
         if ($dirAddrs.Count -eq 0) { return 'no-address' }
@@ -10100,6 +10230,7 @@ function New-CLDirRequest {
     # Pure. A complete Request for Invoke-CLDirQuery with every key set: PageSize
     # min(200, Max + 1), SizeLimit Max + 1, the server's own time limits, ClientTimeout = the op's limit, no referrals,
     # no client cache, signed and sealed binding, the op's hard limit, and the server split into Host / Port.
+    # ServerBind ($false here): the caller that knows the domain's names sets it (Test-CLDirServerBind).
     param([string]$Op, [string]$Server, $Credential, [string]$Base, [string]$Scope = 'Subtree', [string]$Filter,
         [string[]]$Attributes, [int]$Max = 100, [int]$TimeoutSec = 0)
     $dirParts = Get-CLDirServerParts -Server $Server
@@ -10109,7 +10240,7 @@ function New-CLDirRequest {
         PageSize = [Math]::Min(200, $Max + 1); SizeLimit = $Max + 1; ServerTimeLimitSec = 15; ServerPageTimeLimitSec = 10
         ClientTimeoutSec = $dirLimit; ReferralChasing = 'None'; CacheResults = $false; AuthFlags = 'Secure, Signing, Sealing'
         Credential = $Credential; TimeoutSec = $dirLimit; LocalKind = ''; Words = [string[]]@(); DomainDn = ''
-        SortBy = ''; Descending = $false; Guid = ''; Attribute = ''; SetBits = 0; ClearBits = 0; Value = 0 }
+        SortBy = ''; Descending = $false; Guid = ''; Attribute = ''; SetBits = 0; ClearBits = 0; Value = 0; ServerBind = $false }
 }
 
 function New-CLDirResult {
@@ -10408,7 +10539,7 @@ function Limit-CLDirResults {
         $dirIdx[$dirI] = $dirI
     }
     [Array]::Sort($dirKeys, $dirIdx, [System.StringComparer]::Ordinal)
-    $dirOut = New-Object System.Collections.ArrayList
+    $dirOut = [System.Collections.ArrayList]::new()
     foreach ($dirN in $dirIdx) {
         if ($dirOut.Count -ge $Max) { break }
         [void]$dirOut.Add($dirAll[$dirN])
@@ -10421,12 +10552,12 @@ function Select-CLDirLocalMatch {
     # of their words (case ignored). Stops at Max + 1 matches (More). No words: every row, up to Max.
     # -> @{ Rows [object[]]; More [bool] }
     param($Rows, [string[]]$Words, [int]$Max)
-    $dirKeep = New-Object System.Collections.ArrayList
+    $dirKeep = [System.Collections.ArrayList]::new()
     $dirMore = $false
     $dirWs = @($Words | Where-Object { $_ })
     foreach ($dirRow in @($Rows)) {
         if ($null -eq $dirRow) { continue }
-        $dirHay = New-Object System.Collections.Generic.List[string]
+        $dirHay = [System.Collections.Generic.List[string]]::new()
         foreach ($dirS in @([string]$dirRow['name'], [string]$dirRow['fullname'])) {
             if (-not $dirS) { continue }
             $dirHay.Add($dirS)
@@ -10452,7 +10583,7 @@ function Read-CLDirSearchRows {
     # only Count and Disabled (userAccountControl bit 0x2). -Raw: values as Search-CLDirectory gives them.
     # -> @{ Rows [object[]]; More; Count; Disabled; LimitCode }
     param($Results, [int]$Max, [string[]]$Attributes, [switch]$CountOnly, [switch]$Raw)
-    $dirRows = New-Object System.Collections.ArrayList
+    $dirRows = [System.Collections.ArrayList]::new()
     $dirCount = 0
     $dirDisabled = 0
     $dirMore = $false
@@ -10507,7 +10638,7 @@ function ConvertFrom-CLDirAdsValue {
     $dirInv = [System.Globalization.CultureInfo]::InvariantCulture
     $dirSrc = @($Values)
     if ($Values -is [byte[]]) { $dirSrc = @(, $Values) }
-    $dirList = New-Object System.Collections.ArrayList
+    $dirList = [System.Collections.ArrayList]::new()
     foreach ($dirV in $dirSrc) {
         if ($null -eq $dirV) { continue }
         $dirOut = $dirV
@@ -10570,7 +10701,7 @@ function Invoke-CLDirWorker {
         DomainDns = ''; NetBios = ''; Seconds = 0 }
     $dirUser = $null
     $dirPass = $null
-    $dirOpened = New-Object System.Collections.ArrayList
+    $dirOpened = [System.Collections.ArrayList]::new()
     $dirFound = $null
     $dirWrote = $false
     # the HRESULT and raw text of an error (the first COMException in the chain, else the innermost exception)
@@ -10628,7 +10759,7 @@ function Invoke-CLDirWorker {
             $dirKids = $dirMachine.psbase.Children
             [void]$dirKids.SchemaFilter.Add([string]$Request.LocalKind)
             $dirSeen = 0
-            $dirCand = New-Object System.Collections.ArrayList
+            $dirCand = [System.Collections.ArrayList]::new()
             foreach ($dirKid in $dirKids) {
                 [void]$dirOpened.Add($dirKid)
                 $dirSeen++
@@ -10638,7 +10769,7 @@ function Invoke-CLDirWorker {
                 [void]$dirCand.Add(@{ name = [string]$dirKid.psbase.Name; fullname = $dirFull; obj = $dirKid })
             }
             $dirSel = Select-CLDirLocalMatch -Rows $dirCand.ToArray() -Words ([string[]]@($Request.Words)) -Max ([int]$Request.Max)
-            $dirOut = New-Object System.Collections.ArrayList
+            $dirOut = [System.Collections.ArrayList]::new()
             foreach ($dirC in @($dirSel.Rows)) {
                 $dirObj = $dirC['obj']
                 $dirRow = @{ local = $true; name = $dirC['name']; fullname = $dirC['fullname']; description = ''; userflags = $null; locked = $null; objectsid = $null }
@@ -10669,19 +10800,29 @@ function Invoke-CLDirWorker {
                 '0x80070773', '0x80070569', '0x800705B4', '0x80072022', '0x80072023', '0x80072024')
             foreach ($dirFlags in $dirFlagsList) {
                 $dirAuth = [System.DirectoryServices.AuthenticationTypes]$dirFlags
+                # a path that names one server says so (ServerBind): Windows then does not look for a domain of that name
+                # first. $dirAuthAt is for the request's own server, $dirAuthHost for a name that is a server for certain.
+                $dirAuthHost = $dirAuth -bor [System.DirectoryServices.AuthenticationTypes]::ServerBind
+                $dirAuthAt = $dirAuth
+                if ($true -eq $Request.ServerBind -and $Request.Server) { $dirAuthAt = $dirAuthHost }
                 try {
                     if ($dirOp -eq 'Context') {
-                        $dirRootDse = & $dirNewEntry ($dirPrefix + 'RootDSE') $dirAuth
+                        $dirRootDse = & $dirNewEntry ($dirPrefix + 'RootDSE') $dirAuthAt
                         $dirRootDse.psbase.RefreshCache([string[]]@('dnsHostName', 'defaultNamingContext', 'configurationNamingContext'))
                         $dirRes.Server = [string]$dirRootDse.psbase.Properties['dnsHostName'].Value
+                        $dirNamed = [bool]$dirRes.Server
                         if (-not $dirRes.Server) { $dirRes.Server = [string]$Request.Server }
                         $dirRes.DomainDn = [string]$dirRootDse.psbase.Properties['defaultNamingContext'].Value
                         $dirCfg = [string]$dirRootDse.psbase.Properties['configurationNamingContext'].Value
                         if (-not $dirRes.DomainDn) { throw 'The domain controller did not say which domain it is for.' }
                         if ($dirCfg) {
+                            # a domain controller that has given its own name is a server for certain; without that name the
+                            # request's own server is asked again, with its own flags
                             $dirPin = 'LDAP://'
+                            $dirPinAuth = $dirAuthAt
                             if ($dirRes.Server) { $dirPin = 'LDAP://' + $dirRes.Server + '/' }
-                            $dirPart = & $dirNewEntry ($dirPin + 'CN=Partitions,' + $dirCfg) $dirAuth
+                            if ($dirNamed) { $dirPinAuth = $dirAuthHost }
+                            $dirPart = & $dirNewEntry ($dirPin + 'CN=Partitions,' + $dirCfg) $dirPinAuth
                             $dirEsc = $dirRes.DomainDn.Replace('\', '\5c').Replace('*', '\2a').Replace('(', '\28').Replace(')', '\29').Replace([string][char]0, '\00')
                             $dirAttrs = @('nETBIOSName', 'dnsRoot')
                             $dirS = & $dirNewSearcher $dirPart ('(&(objectClass=crossRef)(nCName=' + $dirEsc + '))') 'OneLevel' $dirAttrs 2 2
@@ -10699,7 +10840,7 @@ function Invoke-CLDirWorker {
                     } elseif ($dirOp -eq 'Write') {
                         $dirAttr = [string]$Request.Attribute
                         $dirKey = $dirAttr.ToLowerInvariant()
-                        $dirTarget = & $dirNewEntry ($dirPrefix + '<GUID=' + [string]$Request.Guid + '>') $dirAuth
+                        $dirTarget = & $dirNewEntry ($dirPrefix + '<GUID=' + [string]$Request.Guid + '>') $dirAuthAt
                         # the current value through a Base search: large integers come back as [long], not as COM objects
                         $dirS = & $dirNewSearcher $dirTarget '(objectClass=*)' 'Base' @($dirAttr) 2 2
                         $dirFound = $dirS.FindAll()
@@ -10728,7 +10869,7 @@ function Invoke-CLDirWorker {
                         $dirS.Dispose()
                         if (@($dirRead.Rows).Count -gt 0) { $dirRes.After = @($dirRead.Rows)[0][$dirKey] }
                     } else {
-                        $dirRoot = & $dirNewEntry ($dirPrefix + (& $dirInPath ([string]$Request.Base))) $dirAuth
+                        $dirRoot = & $dirNewEntry ($dirPrefix + (& $dirInPath ([string]$Request.Base))) $dirAuthAt
                         $dirS = & $dirNewSearcher $dirRoot ([string]$Request.Filter) ([string]$Request.Scope) ([string[]]@($Request.Attributes)) ([int]$Request.SizeLimit) ([int]$Request.PageSize)
                         if ($dirOp -eq 'Raw' -and $Request.SortBy) {
                             $dirDir = [System.DirectoryServices.SortDirection]::Ascending
@@ -10782,7 +10923,7 @@ function Invoke-CLDirWorker {
 function Get-CLDirWorkerScript {
     # The script the worker runspace runs (the pattern of Get-CLUpdateWorkerScript): 'param($Request)', the bodies of
     # the five self-contained worker functions, then the one call. A fresh runspace has no toolbox functions.
-    $dirParts = New-Object System.Collections.Generic.List[string]
+    $dirParts = [System.Collections.Generic.List[string]]::new()
     $dirParts.Add('param($Request)')
     foreach ($dirName in @('Invoke-CLDirWorker', 'New-CLDirEntry', 'Read-CLDirSearchRows', 'ConvertFrom-CLDirAdsValue', 'Select-CLDirLocalMatch')) {
         $dirBody = (Get-Command -Name $dirName -CommandType Function -ErrorAction Stop).ScriptBlock.ToString()
@@ -10796,7 +10937,7 @@ function Clear-CLDirAbandoned {
     # Ends and disposes every given-up worker that has finished by now (EndInvoke throws 'The pipeline has been
     # stopped' for them: caught). -> how many are still running
     if ($null -eq $script:CLDirAbandoned) { return 0 }
-    $dirKeep = New-Object System.Collections.ArrayList
+    $dirKeep = [System.Collections.ArrayList]::new()
     foreach ($dirH in @($script:CLDirAbandoned)) {
         if ($null -eq $dirH) { continue }
         $dirDone = $true
@@ -10850,7 +10991,7 @@ function Invoke-CLDirQuery {
         # done: collects the result; still running at the deadline: gives it up (BeginStop + CloseAsync)
         $dirW = Wait-CLSysRunspaceCommand -Handle $dirH -TimeoutMs 1
         if ($dirW.TimedOut) {
-            if ($null -eq $script:CLDirAbandoned) { $script:CLDirAbandoned = New-Object System.Collections.ArrayList }
+            if ($null -eq $script:CLDirAbandoned) { $script:CLDirAbandoned = [System.Collections.ArrayList]::new() }
             [void]$script:CLDirAbandoned.Add($dirH)
             $dirRes.TimedOut = $true
             $dirRes.ErrorCode = 'timeout'
@@ -11001,6 +11142,9 @@ function Get-CLDirContext {
         foreach ($dirAt in $dirAsk) {
             if ($dirByName -and $dirAt -eq '' -and -not (Test-CLDirAnyController -Domain $dirDomHint)) { $dirQ.ErrorCode = '0x8007054B'; $dirQ.ErrorText = ''; break }
             $dirReq = New-CLDirRequest -Op 'Context' -Server $dirAt -Credential $dirCred -Base 'RootDSE' -Scope 'Base' -Filter '(objectClass=*)' -Attributes @('dnsHostName', 'defaultNamingContext', 'configurationNamingContext') -Max 1
+            # the domain's own name must find any domain controller; a domain controller's name (-Server, or this one's own) is one
+            # server. Without a known domain name nobody can tell the two apart: then it stays as it was
+            $dirReq.ServerBind = ([bool]$dirDomHint -and (Test-CLDirServerBind -Server $dirAt -DomainDns $dirDomHint -DomainDn ([string]$dirCtx.DomainDn)))
             $dirQ = Invoke-CLDirQuery -Request $dirReq
             if (@('tcp', '0x8007203A', '0x8007054B') -notcontains [string]$dirQ.ErrorCode) { break }
         }
@@ -11074,6 +11218,11 @@ function Invoke-CLDirRequest {
     # pin is dropped once: Get-CLDirContext -Refresh (any domain controller of the domain), then the same request on the
     # one that answers then. -> the Invoke-CLDirQuery result
     param([hashtable]$Request, $Context, [System.Management.Automation.PSCredential]$Credential, [switch]$Pinned)
+    # the server of a request is a domain controller's own name here (the pinned one, or the one a page found), never the
+    # domain's: say so, or Windows looks for a domain of that name first (Test-CLDirServerBind)
+    if ($null -ne $Context -and $null -ne $Request) {
+        $Request.ServerBind = (Test-CLDirServerBind -Server ([string]$Request.Server) -DomainDns ([string]$Context.DomainDns) -DomainDn ([string]$Context.DomainDn) -NetBios ([string]$Context.NetBios))
+    }
     $dirQ = Invoke-CLDirQuery -Request $Request
     if ($true -ne $dirQ.Ok -and [string]$dirQ.ErrorCode -eq 'tcp' -and $Pinned -and $null -ne $Context -and [string]$Context.Role -eq 'Member') {
         $dirNew = Get-CLDirContext -Refresh -Credential $Credential
@@ -11082,6 +11231,7 @@ function Invoke-CLDirRequest {
             $Request.Server = [string]$dirNew.Server
             $Request.Host = $dirParts.Host
             $Request.Port = $dirParts.Port
+            $Request.ServerBind = (Test-CLDirServerBind -Server ([string]$Request.Server) -DomainDns ([string]$dirNew.DomainDns) -DomainDn ([string]$dirNew.DomainDn) -NetBios ([string]$dirNew.NetBios))
             $dirQ = Invoke-CLDirQuery -Request $Request
         }
     }
@@ -11108,7 +11258,7 @@ function Resolve-CLDirGroupRids {
     if (-not (Test-CLDirDnInDomain -Dn $GroupDn -DomainDn ([string]$Context.DomainDn))) { $dirOut.Message = ('That group is not in {0}.' -f $Context.DomainDns); return $dirOut }
     $dirSrv = $dirSp.Server
     $dirOwn = -1
-    $dirNested = New-Object System.Collections.Generic.List[int]
+    $dirNested = [System.Collections.Generic.List[int]]::new()
     $dirMore = $false
     foreach ($dirStep in @('group', 'nested')) {
         if ($dirStep -eq 'nested' -and $Direct) { break }
@@ -11151,7 +11301,7 @@ function Resolve-CLDirGroupRids {
             }
         }
     }
-    $dirRids = New-Object System.Collections.Generic.List[int]
+    $dirRids = [System.Collections.Generic.List[int]]::new()
     if ($dirOwn -ge 0) { $dirRids.Add($dirOwn) }
     for ($dirI = 0; $dirI -lt $dirNested.Count -and $dirI -lt 50; $dirI++) { $dirRids.Add($dirNested[$dirI]) }
     if ($dirNested.Count -gt 50) {
@@ -11243,7 +11393,7 @@ function Find-CLDirectoryEntry {
             }
             return $dirRes
         }
-        $dirItems = New-Object System.Collections.ArrayList
+        $dirItems = [System.Collections.ArrayList]::new()
         foreach ($dirRow in @($dirQ.Rows)) { [void]$dirItems.Add((ConvertFrom-CLDirSearchRow -Row $dirRow -Kind $dirKind -Context $dirCtx -Properties $Properties)) }
         $dirLim = Limit-CLDirResults -Items $dirItems.ToArray() -Max $Max -Text $Text
         $dirRes.Items = @($dirLim.Items)
@@ -11381,7 +11531,7 @@ function Find-CLDirLocalAccount {
             return $dirRes
         }
         $dirLocalCtx = @{ ComputerName = $dirComputer }
-        $dirItems = New-Object System.Collections.ArrayList
+        $dirItems = [System.Collections.ArrayList]::new()
         foreach ($dirRow in @($dirQ.Rows)) { [void]$dirItems.Add((ConvertFrom-CLDirSearchRow -Row $dirRow -Kind $dirKind -Context $dirLocalCtx)) }
         $dirLim = Limit-CLDirResults -Items $dirItems.ToArray() -Max $Max -Text $Text
         $dirRes.Items = @($dirLim.Items)
@@ -11717,15 +11867,15 @@ function ConvertTo-CLChgPlain {
     $chgPairs = $null
     $chgItems = $null
     if ($Value -is [System.Collections.IDictionary]) {
-        $chgPairs = New-Object System.Collections.ArrayList
+        $chgPairs = [System.Collections.ArrayList]::new()
         foreach ($chgE in $Value.GetEnumerator()) { [void]$chgPairs.Add([pscustomobject]@{ Key = $chgE.Key; Item = $chgE.Value }) }
     } elseif ($Value -is [System.Management.Automation.PSCustomObject]) {
-        $chgPairs = New-Object System.Collections.ArrayList
+        $chgPairs = [System.Collections.ArrayList]::new()
         foreach ($chgP in $Value.PSObject.Properties) {
             if ($chgP.MemberType -eq 'NoteProperty' -or $chgP.MemberType -eq 'Property') { [void]$chgPairs.Add([pscustomobject]@{ Key = $chgP.Name; Item = $chgP.Value }) }
         }
     } elseif ($Value -is [System.Collections.IList] -and -not ($Value -is [byte[]])) {
-        $chgItems = New-Object System.Collections.ArrayList
+        $chgItems = [System.Collections.ArrayList]::new()
     }
 
     # one value more (an empty list or table counts as one, so nothing is free)
@@ -11928,7 +12078,7 @@ function ConvertTo-CLChgRecord {
     param($Raw)
     $chgT = ConvertTo-CLChgTable -Value $Raw
     if (-not ($chgT['Schema'] -is [string]) -or -not $chgT['Schema']) { return $null }
-    $chgHistory = New-Object System.Collections.ArrayList
+    $chgHistory = [System.Collections.ArrayList]::new()
     foreach ($chgH in @($chgT['History'])) {
         if (-not ($chgH -is [System.Management.Automation.PSCustomObject])) { continue }
         $chgHt = ConvertTo-CLChgTable -Value $chgH
@@ -12240,7 +12390,7 @@ function Get-CLChangeRecord {
         if ($Id) { $chgLook = $Id + '.json' } elseif ($Feature) { $chgLook = $Feature + '-*.json' }
         $chgWant = ConvertTo-CLChgText -Text $Target -Max 200
         $chgOrder = @(@{ Expression = 'Ticks'; Descending = $true }, @{ Expression = 'Id'; Descending = $true })
-        $chgFound = New-Object System.Collections.ArrayList
+        $chgFound = [System.Collections.ArrayList]::new()
         foreach ($chgFile in [System.IO.Directory]::GetFiles($chgStore.Path, $chgLook)) {
             $chgName = [System.IO.Path]::GetFileNameWithoutExtension($chgFile)
             if (-not (Test-CLChgId -Id $chgName) -or -not $chgFile.EndsWith('.json', [System.StringComparison]::OrdinalIgnoreCase)) { continue }
@@ -12405,7 +12555,7 @@ function Get-CLChgRegKey {
     try {
         $chgOut.Exists = $true
         $chgOut.SubKeys = [int]$chgKey.SubKeyCount
-        $chgList = New-Object System.Collections.ArrayList
+        $chgList = [System.Collections.ArrayList]::new()
         foreach ($chgN in $chgKey.GetValueNames()) {
             if (-not $All) {
                 $chgWanted = $false
@@ -12499,7 +12649,7 @@ function ConvertFrom-CLChgRegData {
     if ($Kind -eq 'MultiString') {
         if ($Data -is [string]) { return , [string[]]@([string]$Data) }
         if (-not ($Data -is [System.Collections.IList])) { throw $chgBad }
-        $chgLines = New-Object 'System.Collections.Generic.List[string]'
+        $chgLines = [System.Collections.Generic.List[string]]::new()
         foreach ($chgLine in $Data) { if (-not ($chgLine -is [string])) { throw $chgBad }; $chgLines.Add([string]$chgLine) }
         return , $chgLines.ToArray()
     }
@@ -12555,8 +12705,8 @@ function Get-CLChgRegistryState {
     $chgAll = -not $PSBoundParameters.ContainsKey('Name')
     $chgStop = Test-CLChgRegTarget -Hive $Hive -Path $Path -View $View -KeyFloor $KeyFloor
     if ($chgStop) { throw $chgStop }
-    $chgValues = New-Object System.Collections.ArrayList
-    $chgMissing = New-Object System.Collections.ArrayList
+    $chgValues = [System.Collections.ArrayList]::new()
+    $chgMissing = [System.Collections.ArrayList]::new()
     $chgAt = Get-CLChgRegLabel -Hive $Hive -Path $Path
     try {
         $chgKey = Get-CLChgRegKey -Hive $Hive -Path $Path -View $View -Name $Name -All:$chgAll
@@ -12612,14 +12762,14 @@ function ConvertTo-CLChgRegState {
     $chgPath = [string]$chgT['Path']
     $chgFloor = [string]$chgT['KeyFloor']
     $chgIgnoreCase = [System.StringComparison]::OrdinalIgnoreCase
-    $chgMissing = New-Object System.Collections.ArrayList
+    $chgMissing = [System.Collections.ArrayList]::new()
     foreach ($chgM in @($chgT['MissingKeys'])) {
         if ($null -eq $chgM) { continue }
         $chgIn = $chgFloor -and $chgM -is [string] -and $chgM.StartsWith($chgFloor + '\', $chgIgnoreCase) -and ($chgPath + '\').StartsWith($chgM + '\', $chgIgnoreCase)
         if (-not $chgIn) { throw 'The saved registry state cannot be used: it names a key it may not remove.' }
         [void]$chgMissing.Add([string]$chgM)
     }
-    $chgValues = New-Object System.Collections.ArrayList
+    $chgValues = [System.Collections.ArrayList]::new()
     $chgSeen = New-Object 'System.Collections.Generic.HashSet[string]' ([System.StringComparer]::OrdinalIgnoreCase)
     foreach ($chgV in @($chgT['Values'])) {
         if ($null -eq $chgV) { continue }
@@ -12662,7 +12812,7 @@ function Set-CLChgRegistryValue {
     # -> @{ Ok; Message; CreatedKeys [string[]] (top down; also when it failed after making some) }. Never throws.
     param([string]$Hive, [string]$Path, [string]$Name, [string]$Kind, $Data, [string]$View = 'Registry64')
     $chgRes = [pscustomobject]@{ Ok = $false; Message = ''; CreatedKeys = [string[]]@() }
-    $chgMade = New-Object System.Collections.ArrayList
+    $chgMade = [System.Collections.ArrayList]::new()
     $chgAt = Get-CLChgRegLabel -Hive $Hive -Path $Path -Name $Name -Value
     try {
         $chgStop = Test-CLChgRegTarget -Hive $Hive -Path $Path -View $View -KeyFloor ''
@@ -12696,7 +12846,7 @@ function Restore-CLChgRegistryState {
     # The caller checks first that the state's path is one of its own.
     param($State)
     $chgRes = [pscustomobject]@{ Ok = $false; Message = ''; Changed = 0 }
-    $chgBad = New-Object System.Collections.ArrayList
+    $chgBad = [System.Collections.ArrayList]::new()
     $chgKept = $false
     try {
         $chgS = ConvertTo-CLChgRegState -State $State
@@ -12708,7 +12858,7 @@ function Restore-CLChgRegistryState {
 
         $chgKey = Get-CLChgRegKey @chgKeyArgs @chgRead
         if (-not $chgKey.Exists -and $chgS.KeyExisted) {
-            $chgMade = New-Object System.Collections.ArrayList
+            $chgMade = [System.Collections.ArrayList]::new()
             try { Add-CLChgRegKeyPath @chgKeyArgs -Made $chgMade } finally { $chgRes.Changed += $chgMade.Count }
         }
         $chgThere = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
@@ -12811,7 +12961,7 @@ function Compare-CLChgRegistryState {
     $chgB = ConvertTo-CLChgRegState -State $Before
     $chgA = ConvertTo-CLChgRegState -State $After
     if ($chgB.Hive -ne $chgA.Hive -or $chgB.Path -ne $chgA.Path -or $chgB.View -ne $chgA.View) { throw 'These are the states of two different registry keys.' }
-    $chgNames = New-Object System.Collections.ArrayList
+    $chgNames = [System.Collections.ArrayList]::new()
     $chgMaps = @()
     foreach ($chgS in @($chgB, $chgA)) {
         $chgMap = New-Object 'System.Collections.Generic.Dictionary[string,object]' ([System.StringComparer]::OrdinalIgnoreCase)
@@ -12909,10 +13059,10 @@ function Get-CLTlsStartTlsRequest {
     param([int]$MessageId = 1)
     if ($MessageId -lt 1) { throw 'An LDAP message number is 1 or more.' }
     $tlsOid = [System.Text.Encoding]::ASCII.GetBytes('1.3.6.1.4.1.1466.20037')
-    $tlsId = New-Object 'System.Collections.Generic.List[byte]'
+    $tlsId = [System.Collections.Generic.List[byte]]::new()
     for ($tlsRest = $MessageId; $tlsRest -gt 0; $tlsRest = $tlsRest -shr 8) { $tlsId.Insert(0, [byte]($tlsRest -band 255)) }
     if ($tlsId[0] -ge 128) { $tlsId.Insert(0, [byte]0) }        # a number, not a negative one
-    $tlsAll = New-Object 'System.Collections.Generic.List[byte]'
+    $tlsAll = [System.Collections.Generic.List[byte]]::new()
     $tlsAll.Add(0x30); $tlsAll.Add([byte](2 + $tlsId.Count + 4 + $tlsOid.Length))
     $tlsAll.Add(0x02); $tlsAll.Add([byte]$tlsId.Count); $tlsAll.AddRange($tlsId)
     $tlsAll.Add(0x77); $tlsAll.Add([byte](2 + $tlsOid.Length))
@@ -12996,7 +13146,7 @@ function ConvertTo-CLTlsPem {
     param([byte[]]$RawData)
     if ($null -eq $RawData -or $RawData.Length -eq 0) { throw 'There is no certificate to write down.' }
     $tlsBase = [System.Convert]::ToBase64String($RawData)
-    $tlsText = New-Object System.Text.StringBuilder
+    $tlsText = [System.Text.StringBuilder]::new()
     [void]$tlsText.Append("-----BEGIN CERTIFICATE-----`r`n")
     for ($tlsN = 0; $tlsN -lt $tlsBase.Length; $tlsN += 64) { [void]$tlsText.Append($tlsBase.Substring($tlsN, [Math]::Min(64, $tlsBase.Length - $tlsN))).Append("`r`n") }
     [void]$tlsText.Append("-----END CERTIFICATE-----`r`n")
@@ -13060,7 +13210,7 @@ function ConvertTo-CLTlsVerdict {
         NotSignatureValid = 'its signature is wrong'; Revoked = 'it was withdrawn'; NotValidForUsage = 'it is not made for servers'; ExplicitDistrust = 'this computer is told not to trust it'
         HasWeakSignature = 'its signature is too weak'; Cyclic = 'its chain runs in a circle'
     }
-    $tlsWhy = New-Object System.Collections.ArrayList
+    $tlsWhy = [System.Collections.ArrayList]::new()
     if (-not $tlsOut.ChainOk) {
         foreach ($tlsCode in @($ChainStatus | Where-Object { $_ -and $_ -ne 'NoError' } | Select-Object -Unique)) {
             if ($tlsWords.ContainsKey($tlsCode)) { [void]$tlsWhy.Add($tlsWords[$tlsCode]) } else { [void]$tlsWhy.Add($tlsCode) }
@@ -13224,7 +13374,7 @@ function Invoke-CLTlsHandshake {
             if ($null -ne $tlsCert) { $tlsSeen.Raw = $tlsCert.GetRawCertData() }
             if ($null -ne $tlsChain) {
                 $tlsSeen.ChainStatus = [string[]]@($tlsChain.ChainStatus | ForEach-Object { $_.Status.ToString() })
-                $tlsList = New-Object System.Collections.ArrayList
+                $tlsList = [System.Collections.ArrayList]::new()
                 foreach ($tlsLink in $tlsChain.ChainElements) { [void]$tlsList.Add($tlsLink.Certificate.RawData) }
                 $tlsSeen.Chain = $tlsList.ToArray()
             }
@@ -13630,7 +13780,7 @@ function Get-CLSysAdapters {
     # through .NET (fast, no CIM). Never throws.
     # -> [@{ Name; Description; InterfaceIndex; Addresses [@{ Address; PrefixLength }];
     #        Gateways [string[]]; Dns [string[]] }]   (adapters with a gateway first)
-    $list = New-Object System.Collections.Generic.List[object]
+    $list = [System.Collections.Generic.List[object]]::new()
     $nics = @()
     try {
         $nics = @([System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces())
@@ -13646,7 +13796,7 @@ function Get-CLSysAdapters {
             $props = $nic.GetIPProperties()
             $index = $null
             try { $index = [int]$props.GetIPv4Properties().Index } catch { $index = $null }
-            $addrs = New-Object System.Collections.Generic.List[object]
+            $addrs = [System.Collections.Generic.List[object]]::new()
             foreach ($u in $props.UnicastAddresses) {
                 if ($u.Address.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) { continue }
                 $addrs.Add([pscustomobject]@{
@@ -13654,13 +13804,13 @@ function Get-CLSysAdapters {
                         PrefixLength = (Get-CLSysPrefixLength -Unicast $u)
                     })
             }
-            $gws = New-Object System.Collections.Generic.List[string]
+            $gws = [System.Collections.Generic.List[string]]::new()
             foreach ($g in $props.GatewayAddresses) {
                 if ($g.Address.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) { continue }
                 $gText = $g.Address.IPAddressToString
                 if ($gText -ne '0.0.0.0' -and -not $gws.Contains($gText)) { $gws.Add($gText) }
             }
-            $dns = New-Object System.Collections.Generic.List[string]
+            $dns = [System.Collections.Generic.List[string]]::new()
             foreach ($d in $props.DnsAddresses) {
                 if ($d.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork) { continue }
                 $dText = $d.IPAddressToString
@@ -13825,7 +13975,7 @@ function Wait-CLSysRunspaceCommand {
         try { $null = $Handle.PowerShell.BeginStop($null, $null) } catch { }
         try { if ($null -ne $Handle.PSObject.Properties['Runspace'] -and $null -ne $Handle.Runspace) { $Handle.Runspace.CloseAsync() } } catch { }
         try {
-            if ($null -eq $script:CLSysOrphans) { $script:CLSysOrphans = New-Object System.Collections.ArrayList }
+            if ($null -eq $script:CLSysOrphans) { $script:CLSysOrphans = [System.Collections.ArrayList]::new() }
             [void]$script:CLSysOrphans.Add($Handle)
         } catch { }
         return [pscustomobject]@{ TimedOut = $true; Output = @(); Error = $null }
@@ -14027,7 +14177,7 @@ function Get-CLSysConnectivitySummary {
             $text += ', and no default gateway is set'
         }
     }
-    $domainProblems = New-Object System.Collections.Generic.List[string]
+    $domainProblems = [System.Collections.Generic.List[string]]::new()
     if ($seen['Domain controller'] -eq 'FAIL') { $domainProblems.Add('no domain controller answered') }
     if ($seen['Secure channel'] -eq 'FAIL') {
         if ($linkAsked) { $domainProblems.Add('the secure channel (trust) with the domain is broken') }
@@ -14236,7 +14386,7 @@ function Get-CLSysRecoveryBlocking {
         if ([int64]$p.Offset -le 0 -or [int64]$p.Size -le 0) { return $null }
     }
 
-    $run = New-Object System.Collections.Generic.List[object]
+    $run = [System.Collections.Generic.List[object]]::new()
     $run.Add($next)
     $cursor = [int64]$next.Offset + [int64]$next.Size
     foreach ($p in @($Top)) {
@@ -14258,7 +14408,7 @@ function Get-CLSysRecoveryBlocking {
     # to the end of that space): what it finds is a second recovery partition
     $grown = [pscustomobject]@{ Offset = [int64]$Target.Offset; Size = ([int64]$behind.Offset + [int64]$behind.Size - [int64]$Target.Offset); IsLogical = $false }
     $nextOne = Get-CLSysRecoveryBlocking -Top $Top -Gaps $Gaps -Target $grown -DiskNumber $DiskNumber -MinGap $MinGap
-    $later = New-Object System.Collections.Generic.List[int]
+    $later = [System.Collections.Generic.List[int]]::new()
     if ($null -ne $nextOne) {
         foreach ($n in (@($nextOne.RunPartitions) + @($nextOne.LaterPartitions))) { $later.Add([int]$n) }
     }
@@ -14274,7 +14424,7 @@ function Get-CLSysRecoveryBlocking {
             $isWinRe = ([int]$reDisk -eq $DiskNumber -and [int]$rePart -eq [int]$next.Number)
         }
     }
-    $numbers = New-Object System.Collections.Generic.List[int]
+    $numbers = [System.Collections.Generic.List[int]]::new()
     foreach ($p in $run) { $numbers.Add([int]$p.Number) }
     return [pscustomobject]@{
         PartitionNumber = [int]$next.Number
@@ -14403,7 +14553,7 @@ function ConvertTo-CLSysDiskLayout {
     if (-not $letter) { $letter = 'C' }
 
     # normalise the input
-    $items = New-Object System.Collections.Generic.List[object]
+    $items = [System.Collections.Generic.List[object]]::new()
     foreach ($p in @($Partitions)) {
         if ($null -eq $p) { continue }
         $mbr = $null
@@ -14453,7 +14603,7 @@ function ConvertTo-CLSysDiskLayout {
     $top = @($sorted | Where-Object { -not $_.IsLogical })
 
     # unallocated gaps between top-level partitions (inside a container does not count)
-    $gaps = New-Object System.Collections.Generic.List[object]
+    $gaps = [System.Collections.Generic.List[object]]::new()
     $cursor = [int64]0
     foreach ($p in $top) {
         $off = [int64]$p.Offset
@@ -14503,7 +14653,7 @@ function ConvertTo-CLSysDiskLayout {
     if ($null -ne $adjacent) { $notAdjacent = $totalFree - [int64]$adjacent.Size }
     if ($notAdjacent -lt $minGap) { $notAdjacent = [int64]0 }
 
-    $partOut = New-Object System.Collections.Generic.List[object]
+    $partOut = [System.Collections.Generic.List[object]]::new()
     $blocking = $null
     foreach ($p in $sorted) {
         $type = $p.RawType
@@ -14559,7 +14709,7 @@ function ConvertTo-CLSysDiskLayout {
                 Guid        = $p.Guid
             })
     }
-    $gapOut = New-Object System.Collections.Generic.List[object]
+    $gapOut = [System.Collections.Generic.List[object]]::new()
     foreach ($g in $gaps) {
         $gapOut.Add([pscustomobject]@{
                 OffsetGB   = (ConvertTo-CLSysGB -Bytes $g.Offset)
@@ -14799,8 +14949,8 @@ function ConvertTo-CLSysRecoveryContents {
         [int]$MaxNames = 50
     )
     $image = $null
-    $rest = New-Object System.Collections.Generic.List[string]
-    $unexpected = New-Object System.Collections.Generic.List[string]
+    $rest = [System.Collections.Generic.List[string]]::new()
+    $unexpected = [System.Collections.Generic.List[string]]::new()
     $skipped = 0
     $lists = @(
         @{ Names = $RootNames; Prefix = ''; Folder = 'Recovery' },
@@ -15280,7 +15430,7 @@ function Format-CLSysPartitionTable {
     if ($null -eq $Layout) { return 'disk layout not known' }
     $style = "$(Get-CLSysValue -Object $Layout -Name 'PartitionStyle')"
     $isGpt = ($style -eq 'GPT')
-    $bits = New-Object System.Collections.Generic.List[string]
+    $bits = [System.Collections.Generic.List[string]]::new()
     if ($style) { $bits.Add($style) }
     if ($isGpt) {
         if ($DiskGuid) { $bits.Add(('guid {0}' -f "$DiskGuid".Trim().Trim('{', '}').ToLowerInvariant())) }
@@ -15288,10 +15438,10 @@ function Format-CLSysPartitionTable {
         $bits.Add(('signature {0}' -f $DiskSignature))
     }
     $bits.Add(('{0} GB' -f (Get-CLSysValue -Object $Layout -Name 'DiskSizeGB')))
-    $rows = New-Object System.Collections.Generic.List[object]
+    $rows = [System.Collections.Generic.List[object]]::new()
     foreach ($p in @($Layout.Partitions)) {
         if ($null -eq $p) { continue }
-        $words = New-Object System.Collections.Generic.List[string]
+        $words = [System.Collections.Generic.List[string]]::new()
         $words.Add(('#{0} @{1} +{2}' -f $p.Number, (Get-CLSysValue -Object $p -Name 'OffsetBytes'), (Get-CLSysValue -Object $p -Name 'SizeBytes')))
         $mbr = Get-CLSysValue -Object $p -Name 'MbrType'
         $gpt = Get-CLSysValue -Object $p -Name 'GptType'
@@ -15348,7 +15498,7 @@ function Get-CLSysGonePartitions {
         if ($null -eq $a) { continue }
         $left[('{0}/{1}' -f [int64]$a.Offset, [int64]$a.Size)] = $true
     }
-    $gone = New-Object System.Collections.Generic.List[object]
+    $gone = [System.Collections.Generic.List[object]]::new()
     foreach ($b in @($Before)) {
         if ($null -eq $b) { continue }
         if (-not $left.ContainsKey(('{0}/{1}' -f [int64]$b.Offset, [int64]$b.Size))) { $gone.Add($b) }
@@ -15811,7 +15961,7 @@ function Resize-CLSysPartitionToMax {
             $res.Message = ('{0} is already as large as it can be ({1} GB): there is no unallocated space directly after it.' -f $Label, (ConvertTo-CLSysGB -Bytes $old))
             return $res
         }
-        $errorsSeen = New-Object System.Collections.Generic.List[string]
+        $errorsSeen = [System.Collections.Generic.List[string]]::new()
         try {
             $res.Tries = 1
             $null = Resize-Partition -DiskNumber $DiskNumber -PartitionNumber $PartitionNumber -Size $target -ErrorAction Stop
@@ -15998,7 +16148,7 @@ function Select-CLSysScanTargets {
     #    gateway, the first usable address.
     param([object[]]$Adapters, [hashtable]$RouteRank)
     if ($null -eq $RouteRank) { $RouteRank = @{} }
-    $cands = New-Object System.Collections.Generic.List[object]
+    $cands = [System.Collections.Generic.List[object]]::new()
     foreach ($a in @($Adapters)) {
         if ($null -eq $a) { continue }
         $gws = @(@($a.Gateways) | Where-Object { $_ })
@@ -16043,7 +16193,7 @@ function Select-CLSysScanTargets {
         $pick = $cands[0]
     }
     $ordered = @($pick) + @($cands.ToArray() | Where-Object { -not [object]::ReferenceEquals($_, $pick) })
-    $out = New-Object System.Collections.Generic.List[object]
+    $out = [System.Collections.Generic.List[object]]::new()
     $seen = @{}
     foreach ($c in $ordered) {
         $key = ('{0}|{1}|{2}' -f $c.Adapter.InterfaceIndex, $c.Adapter.Name, $c.Net.Target)
@@ -16124,8 +16274,8 @@ function Get-CLPendingRestart {
     # Defender / installers and clears with any restart.
     [CmdletBinding()]
     param()
-    $reasons = New-Object System.Collections.Generic.List[string]
-    $codes = New-Object System.Collections.Generic.List[string]
+    $reasons = [System.Collections.Generic.List[string]]::new()
+    $codes = [System.Collections.Generic.List[string]]::new()
 
     if ((Get-CLSysRegItem -Path 'SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending').KeyExists) {
         $codes.Add('CBS')
@@ -16400,8 +16550,8 @@ function ConvertTo-CLRestartCheck {
     $pendingSuffix = ''
     if ($suffixPending) { $pendingSuffix = "$(Get-CLSysValue -Object $Pending -Name 'PendingDnsSuffix')".Trim().TrimEnd('.') }
 
-    $found = New-Object System.Collections.ArrayList
-    $leftovers = New-Object System.Collections.Generic.List[string]
+    $found = [System.Collections.ArrayList]::new()
+    $leftovers = [System.Collections.Generic.List[string]]::new()
     # C1 a domain controller change is running now
     if ($dsKnown -and $dsState -eq 1) {
         [void]$found.Add([pscustomobject]@{ Class = 'DcChangeRunning'; Stage = 'Role'; Text = 'A domain controller change is running now.'; Signals = [string[]]@('DsRoleActive') })
@@ -16409,7 +16559,7 @@ function ConvertTo-CLRestartCheck {
     # C2 a promotion / removal waits: the next product type against the running one, and DsRole NeedReboot (with the
     # running type unknown, the next one says which of the two it is)
     $dcClass = ''
-    $dcSignals = New-Object System.Collections.Generic.List[string]
+    $dcSignals = [System.Collections.Generic.List[string]]::new()
     if ($nextType -eq 'LanmanNT' -and $runningType -eq 3) { $dcClass = 'Promotion'; $dcSignals.Add('ProductTypeNext') }
     elseif ($nextType -eq 'ServerNT' -and $runningType -eq 2) { $dcClass = 'Demotion'; $dcSignals.Add('ProductTypeNext') }
     if ($dsKnown -and $dsState -eq 2) {
@@ -16440,7 +16590,7 @@ function ConvertTo-CLRestartCheck {
     if ($dcStops) { $joinKey = $false; $avoidSpn = $false; $suffixPending = $false; $pendingSuffix = '' }
     # C4 a domain join: the Netlogon keys (AvoidSpnSet belongs to the rename when the NetBIOS name changes: a member
     # rename sets it), or (C4b) the DNS suffix follows a membership that already changed
-    $joinSignals = New-Object System.Collections.Generic.List[string]
+    $joinSignals = [System.Collections.Generic.List[string]]::new()
     $suffixUsed = $false
     if ($joinKey) { $joinSignals.Add('JoinDomainKey') }
     if ($avoidSpn -and -not $renamePending) { $joinSignals.Add('AvoidSpnSet') }
@@ -16482,9 +16632,9 @@ function ConvertTo-CLRestartCheck {
         [void]$found.Add([pscustomobject]@{ Class = 'DnsSuffix'; Stage = 'Name'; Text = ('The DNS suffix of this computer changes from {0} to {1} at the restart.' -f $fromText, $toText); Signals = [string[]]@('DnsSuffixChange') })
     }
     # C8 Windows updates (never a blocker) and C9 file renames (ignored)
-    $updateCodes = New-Object System.Collections.Generic.List[string]
-    $updateTexts = New-Object System.Collections.Generic.List[string]
-    $ignored = New-Object System.Collections.Generic.List[string]
+    $updateCodes = [System.Collections.Generic.List[string]]::new()
+    $updateTexts = [System.Collections.Generic.List[string]]::new()
+    $ignored = [System.Collections.Generic.List[string]]::new()
     for ($i = 0; $i -lt $codes.Count; $i++) {
         $one = $codes[$i]
         if ($one -eq 'CBS' -or $one -eq 'WindowsUpdate') {
@@ -16505,8 +16655,8 @@ function ConvertTo-CLRestartCheck {
     foreach ($one in $policyCodes) { if ($blocksOf.ContainsKey($one) -and $blocksOf[$one] -eq 'WhenNoAddsRole') { $updatesPolicy = 'WhenNoAddsRole' } }
 
     # last: a blocker whose signals are all 'Never' in the table only reports
-    $kept = New-Object System.Collections.ArrayList
-    $reportOnly = New-Object System.Collections.Generic.List[string]
+    $kept = [System.Collections.ArrayList]::new()
+    $reportOnly = [System.Collections.Generic.List[string]]::new()
     foreach ($blocker in $found) {
         $allNever = $true
         foreach ($signal in @($blocker.Signals)) {
@@ -16522,16 +16672,16 @@ function ConvertTo-CLRestartCheck {
             [void]$kept.Add($blocker)
         }
     }
-    $roleClasses = New-Object System.Collections.Generic.List[string]
-    $nameClasses = New-Object System.Collections.Generic.List[string]
+    $roleClasses = [System.Collections.Generic.List[string]]::new()
+    $nameClasses = [System.Collections.Generic.List[string]]::new()
     $isRunning = $false
-    $listed = New-Object System.Collections.Generic.List[string]
+    $listed = [System.Collections.Generic.List[string]]::new()
     foreach ($blocker in $kept) {
         if ($blocker.Stage -eq 'Role') { $roleClasses.Add([string]$blocker.Class) } else { $nameClasses.Add([string]$blocker.Class) }
         if ($blocker.Class -eq 'DcChangeRunning') { $isRunning = $true }
         $listed.Add(('{0}({1})' -f $blocker.Class, $blocker.Stage))
     }
-    $parts = New-Object System.Collections.Generic.List[string]
+    $parts = [System.Collections.Generic.List[string]]::new()
     foreach ($pair in @(@('blockers', $listed), @('updates', $updateCodes), @('ignored', $ignored), @('leftovers', $leftovers), @('report-only', $reportOnly))) {
         $items = @($pair[1])
         $text = 'none'
@@ -16622,8 +16772,8 @@ function Get-CLSystemSnapshot {
     # -RefreshLicence re-reads the (slow, 10-minute cached) licence state.
     [CmdletBinding()]
     param([switch]$RefreshLicence)
-    $errors = New-Object System.Collections.Generic.List[string]
-    $noAnswer = New-Object System.Collections.Generic.List[string]
+    $errors = [System.Collections.Generic.List[string]]::new()
+    $noAnswer = [System.Collections.Generic.List[string]]::new()
 
     $cs = $null
     $csQ = Get-CLCimItems -ClassName 'Win32_ComputerSystem' -Property @('Name', 'Domain', 'Workgroup', 'PartOfDomain', 'DomainRole', 'NumberOfLogicalProcessors')
@@ -16756,9 +16906,9 @@ function Get-CLSystemSnapshot {
     }
 
     # network adapters
-    $adapters = New-Object System.Collections.Generic.List[object]
+    $adapters = [System.Collections.Generic.List[object]]::new()
     foreach ($a in @(Get-CLSysAdapters)) {
-        $ipv4 = New-Object System.Collections.Generic.List[string]
+        $ipv4 = [System.Collections.Generic.List[string]]::new()
         foreach ($addr in @($a.Addresses)) { $ipv4.Add(('{0}/{1}' -f $addr.Address, $addr.PrefixLength)) }
         $gw = $null
         if (@($a.Gateways).Count -gt 0) { $gw = @($a.Gateways)[0] }
@@ -16774,7 +16924,7 @@ function Get-CLSystemSnapshot {
     }
 
     # fixed volumes
-    $volumes = New-Object System.Collections.Generic.List[object]
+    $volumes = [System.Collections.Generic.List[object]]::new()
     try {
         foreach ($d in ($disks | Sort-Object -Property DeviceID)) {
             if ($null -eq $d.Size) { continue }
@@ -16860,7 +17010,7 @@ function Test-CLConnectivity {
     if ($TimeoutSeconds -gt 120) { $TimeoutSeconds = 120 }
     $timeoutMs = $TimeoutSeconds * 1000
     $webHost = 'www.microsoft.com'
-    $results = New-Object System.Collections.Generic.List[object]
+    $results = [System.Collections.Generic.List[object]]::new()
 
     # context: best adapter / gateway, DNS servers, domain membership
     $adapters = @(Get-CLSysAdapters)
@@ -16868,7 +17018,7 @@ function Test-CLConnectivity {
     try { $target = Get-CLScanTarget } catch { $target = $null }
     $gateway = $null
     if ($null -ne $target) { $gateway = $target.Gateway }
-    $dnsServers = New-Object System.Collections.Generic.List[string]
+    $dnsServers = [System.Collections.Generic.List[string]]::new()
     foreach ($a in $adapters) {
         foreach ($d in @($a.Dns)) { if (-not $dnsServers.Contains($d)) { $dnsServers.Add($d) } }
     }
@@ -17403,7 +17553,7 @@ function Remove-CLRecoveryPartition {
     )
     $echo = [bool]$ShowSteps
     $without = [bool]$WithoutRecoveryTools
-    $steps = New-Object System.Collections.Generic.List[string]
+    $steps = [System.Collections.Generic.List[string]]::new()
     $r = [pscustomobject]@{
         Ok              = $false
         Stage           = 'precheck'
@@ -18581,7 +18731,7 @@ function Get-CLTimeZones {
     )
     $currentId = $null
     try { $currentId = [System.TimeZoneInfo]::Local.Id } catch { $currentId = $null }
-    $zones = New-Object System.Collections.Generic.List[object]
+    $zones = [System.Collections.Generic.List[object]]::new()
     $all = @()
     try { $all = @([System.TimeZoneInfo]::GetSystemTimeZones()) } catch { $all = @() }
     $words = Get-CLSysZoneWords -KnownIds @($all | ForEach-Object { $_.Id })
@@ -18652,7 +18802,7 @@ function Write-CLLog {
         $stamp = [DateTime]::Now.ToString('yyyy-MM-dd''T''HH:mm:ss.fffzzz', [System.Globalization.CultureInfo]::InvariantCulture)
         $line = $stamp + ' [' + $lvl + '] ' + $text
         if ($script:CLLogDisabled -or ($script:CLKeyQueue -is [System.Collections.Queue])) {
-            if ($null -eq $script:CLLogMemory) { $script:CLLogMemory = New-Object System.Collections.ArrayList }
+            if ($null -eq $script:CLLogMemory) { $script:CLLogMemory = [System.Collections.ArrayList]::new() }
             [void]$script:CLLogMemory.Add($line)
             while ($script:CLLogMemory.Count -gt 500) { $script:CLLogMemory.RemoveAt(0) }
             return
@@ -18802,7 +18952,7 @@ function ConvertTo-CLQuotedArgument {
     param([string]$Value)
     if ($null -eq $Value) { $Value = '' }
     if ($Value -ne '' -and $Value -notmatch '[\s"]') { return $Value }
-    $sb = New-Object System.Text.StringBuilder
+    $sb = [System.Text.StringBuilder]::new()
     [void]$sb.Append([char]34)
     $slashes = 0
     foreach ($ch in $Value.ToCharArray()) {
@@ -18827,7 +18977,7 @@ function ConvertTo-CLArgumentString {
     #   -Style Command : PowerShell syntax, for use inside -Command "..."
     param([hashtable]$Parameters, [string]$Style = 'File')
     if ($null -eq $Parameters -or $Parameters.Count -eq 0) { return '' }
-    $parts = New-Object System.Collections.Generic.List[string]
+    $parts = [System.Collections.Generic.List[string]]::new()
     foreach ($name in @('option', 'action', 'sizeInMB', 'Run', 'Country', 'City', 'Keyboard', 'Classic', 'Ascii', 'NoUpdateCheck', 'UpdateUrl')) {
         if (-not $Parameters.ContainsKey($name)) { continue }
         $value = $Parameters[$name]
@@ -18949,18 +19099,34 @@ function Get-CLUpdateUrl {
 function Get-CLWebBytes {
     # Downloads Url and returns the bytes exactly as received. http(s): TLS 1.2 allowed, TimeoutMs per step,
     # no progress bar. file:/// addresses and plain local paths are read directly. Throws on failure.
-    param([string]$Url, [int]$TimeoutMs = 5000)
+    # -FirstBytes n: only the start is wanted (the version line stands there). The server is asked for the first n bytes
+    # only, and the reading stops after n bytes whatever it sends - so the update check does not fetch the whole
+    # toolbox (some 4.5 MB) at every start.
+    param([string]$Url, [int]$TimeoutMs = 5000, [int]$FirstBytes = 0)
     if (-not $Url) { throw 'No address was given.' }
     $maxBytes = 16MB
     $uri = $null
+    $local = $null
     if (-not [System.Uri]::TryCreate($Url, [System.UriKind]::Absolute, [ref]$uri)) {
-        if ([System.IO.File]::Exists($Url)) { return ,([System.IO.File]::ReadAllBytes([System.IO.Path]::GetFullPath($Url))) }
-        throw ('Not a valid address: ' + $Url)
-    }
-    if ($uri.IsFile) {
+        if (-not [System.IO.File]::Exists($Url)) { throw ('Not a valid address: ' + $Url) }
+        $local = [System.IO.Path]::GetFullPath($Url)
+    } elseif ($uri.IsFile) {
         $local = $uri.LocalPath
         if (-not [System.IO.File]::Exists($local)) { throw ('File not found: ' + $local) }
-        return ,([System.IO.File]::ReadAllBytes($local))
+    }
+    if ($null -ne $local) {
+        if ($FirstBytes -le 0) { return ,([System.IO.File]::ReadAllBytes($local)) }
+        $file = [System.IO.File]::OpenRead($local)
+        try {
+            $part = [System.Array]::CreateInstance([byte], [int][System.Math]::Min([long]$FirstBytes, $file.Length))
+            $got = 0
+            while ($got -lt $part.Length) {
+                $read = $file.Read($part, $got, $part.Length - $got)
+                if ($read -le 0) { break }
+                $got += $read
+            }
+            return ,$part
+        } finally { $file.Dispose() }
     }
     $protocols = [int][System.Net.ServicePointManager]::SecurityProtocol
     if ($protocols -ne 0 -and ($protocols -band 3072) -eq 0) {
@@ -18972,7 +19138,12 @@ function Get-CLWebBytes {
         $request.ReadWriteTimeout = $TimeoutMs
         $request.UserAgent = 'CyberLAB-Toolbox'
         $request.KeepAlive = $false
-        $request.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
+        if ($FirstBytes -gt 0) {
+            # the first bytes of the file as it is: a part of a packed answer could not be unpacked
+            $request.AddRange(0, $FirstBytes - 1)
+        } else {
+            $request.AutomaticDecompression = [System.Net.DecompressionMethods]::GZip -bor [System.Net.DecompressionMethods]::Deflate
+        }
         if ($null -ne $request.Proxy) { $request.Proxy.Credentials = [System.Net.CredentialCache]::DefaultNetworkCredentials }
     }
     $response = $null; $stream = $null; $memory = $null
@@ -18982,16 +19153,21 @@ function Get-CLWebBytes {
         $memory = [System.IO.MemoryStream]::new()
         $buffer = [System.Array]::CreateInstance([byte], 65536)
         while ($true) {
-            $read = $stream.Read($buffer, 0, $buffer.Length)
+            $want = $buffer.Length
+            if ($FirstBytes -gt 0) { $want = [int][System.Math]::Min([long]$want, [long]$FirstBytes - $memory.Length) }
+            if ($want -le 0) { break }
+            $read = $stream.Read($buffer, 0, $want)
             if ($read -le 0) { break }
             $memory.Write($buffer, 0, $read)
             if ($memory.Length -gt $maxBytes) { throw 'The download is larger than 16 MB, so it is not the toolbox script.' }
         }
         return ,($memory.ToArray())
     } finally {
+        # enough was read: the rest of an answer that came whole is not fetched (Abort), and closing must not complain then
+        if ($FirstBytes -gt 0) { try { $request.Abort() } catch { } }
         if ($null -ne $memory) { $memory.Dispose() }
-        if ($null -ne $stream) { $stream.Dispose() }
-        if ($null -ne $response) { $response.Close() }
+        if ($null -ne $stream) { try { $stream.Dispose() } catch { } }
+        if ($null -ne $response) { try { $response.Close() } catch { } }
     }
 }
 
@@ -19033,11 +19209,35 @@ function ConvertTo-CLWebReason {
 function Invoke-CLVersionProbe {
     # Downloads the toolbox from Url and reads its version. Never throws.
     # Returns @{ Ok; Version ($null = no version line); Length; Reason (short, when not Ok); Error }.
+    # The version line stands near the top, so the first 64 KB are read (the whole toolbox is some 4.5 MB). The whole
+    # file is read, as before, only when that part is full and has no version line (the line may have moved), or when
+    # the server answered the request for a part with an error (an empty file, a proxy that refuses parts).
     param([string]$Url, [int]$TimeoutMs = 5000)
     try {
-        $bytes = Get-CLWebBytes -Url $Url -TimeoutMs $TimeoutMs
-        $text = [System.Text.Encoding]::UTF8.GetString($bytes)
-        return [pscustomobject]@{ Ok = $true; Version = (Get-CLVersionFromText -Text $text); Length = $bytes.Length; Reason = $null; Error = $null }
+        $first = 65536
+        $bytes = $null
+        $version = $null
+        $whole = $false
+        try {
+            $bytes = Get-CLWebBytes -Url $Url -TimeoutMs $TimeoutMs -FirstBytes $first
+            $version = Get-CLVersionFromText -Text ([System.Text.Encoding]::UTF8.GetString($bytes))
+            $whole = (-not $version -and $bytes.Length -ge $first)
+        } catch {
+            # only an answer from the server is a reason to ask again: when nothing answers, a second wait helps nobody
+            $e = $_.Exception
+            $depth = 0
+            while ($null -ne $e -and -not ($e -is [System.Net.WebException]) -and $null -ne $e.InnerException -and $depth -lt 8) {
+                $e = $e.InnerException
+                $depth++
+            }
+            if (-not ($e -is [System.Net.WebException]) -or [string]$e.Status -ne 'ProtocolError') { throw }
+            $whole = $true
+        }
+        if ($whole) {
+            $bytes = Get-CLWebBytes -Url $Url -TimeoutMs $TimeoutMs
+            $version = Get-CLVersionFromText -Text ([System.Text.Encoding]::UTF8.GetString($bytes))
+        }
+        return [pscustomobject]@{ Ok = $true; Version = $version; Length = $bytes.Length; Reason = $null; Error = $null }
     } catch {
         return [pscustomobject]@{ Ok = $false; Version = $null; Length = 0; Reason = (ConvertTo-CLWebReason -Exception $_.Exception); Error = [string]$_.Exception.Message }
     }
@@ -19086,7 +19286,7 @@ function ConvertTo-CLUpdateResult {
 
 function Get-CLUpdateWorkerScript {
     # The script the update-check runspace runs: the self-contained download/version functions plus one call.
-    $parts = New-Object System.Collections.Generic.List[string]
+    $parts = [System.Collections.Generic.List[string]]::new()
     $parts.Add('param([string]$Url, [int]$TimeoutMs)')
     foreach ($name in @('Get-CLWebBytes', 'Get-CLVersionFromText', 'ConvertTo-CLWebReason', 'Invoke-CLVersionProbe')) {
         $body = (Get-Command -Name $name -CommandType Function -ErrorAction Stop).ScriptBlock.ToString()
@@ -19327,11 +19527,11 @@ function Update-CLToolbox {
     # Returns @{ Ok; Message; Version; Updated [string[]]; Lines [string[]] }.
     param([string]$Url, [switch]$Force)
     if (-not $Url) { $Url = Get-CLUpdateUrl }
-    $lines = New-Object System.Collections.Generic.List[string]
-    $updated = New-Object System.Collections.Generic.List[string]
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $updated = [System.Collections.Generic.List[string]]::new()
     $info = Get-CLRunInfo
     $installed = Join-Path ([string]$script:CLInstallDir) 'CyberLAB-quickstart.ps1'
-    $targets = New-Object System.Collections.Generic.List[string]
+    $targets = [System.Collections.Generic.List[string]]::new()
     if ($info.FromFile) { $targets.Add($info.Path) }
     if ([System.IO.File]::Exists($installed) -and -not ($info.FromFile -and (Test-CLSamePath -A $installed -B $info.Path))) { $targets.Add($installed) }
     if ($info.ViaIex) { $lines.Add('You are running the web version, which is always the latest.') }
@@ -19472,7 +19672,7 @@ function Remove-CLPathEntry {
     if (-not $Value) { return $Value }
     $wanted = ConvertTo-CLPathKey -Path $Entry
     if (-not $wanted) { return $Value }
-    $keep = New-Object System.Collections.Generic.List[string]
+    $keep = [System.Collections.Generic.List[string]]::new()
     foreach ($segment in $Value.Split(';')) {
         if ($segment.Trim() -ne '' -and (ConvertTo-CLPathKey -Path $segment) -eq $wanted) { continue }
         $keep.Add($segment)
@@ -19746,8 +19946,8 @@ function Install-CLCommand {
     # Ok = the command works (steps 1-3); a shortcut problem only adds a note.
     # Returns @{ Ok; Message; Paths [string[]] (files created); Lines [string[]] (details); ShortcutPath }.
     $dir = [string]$script:CLInstallDir
-    $lines = New-Object System.Collections.Generic.List[string]
-    $paths = New-Object System.Collections.Generic.List[string]
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $paths = [System.Collections.Generic.List[string]]::new()
     if (-not $dir) {
         return [pscustomobject]@{ Ok = $false; Message = 'No install folder is known.'; Paths = @(); Lines = @('No install folder is known.'); ShortcutPath = $null }
     }
@@ -19874,8 +20074,8 @@ function Uninstall-CLCommand {
     # and the install folder (script, cyberlab.cmd, backups). Logs are kept.
     # Returns @{ Ok; Message; Paths [string[]] (what was removed); Lines [string[]] }.
     $dir = [string]$script:CLInstallDir
-    $lines = New-Object System.Collections.Generic.List[string]
-    $removed = New-Object System.Collections.Generic.List[string]
+    $lines = [System.Collections.Generic.List[string]]::new()
+    $removed = [System.Collections.Generic.List[string]]::new()
     $problems = 0
     if (-not (Test-CLAdmin)) {
         $text = 'Removing the cyberlab command needs an administrator PowerShell window.'
@@ -20197,7 +20397,7 @@ function Get-CLTermFontPlan {
         Add-Member -InputObject $wtTarget.profiles.defaults.font -NotePropertyName 'face' -NotePropertyValue $Face
     }
     # the ways to get there, smallest first; each is read back and compared before it is used
-    $wtTries = New-Object System.Collections.ArrayList
+    $wtTries = [System.Collections.ArrayList]::new()
     $wtFontText = '"font": { "face": "' + $Face + '" }'
     if (-not $wtHasFont) {
         if ($wtNewDefaults) {
@@ -20271,7 +20471,7 @@ function Get-CLTermFontUndoPlan {
         return $wtOut
     }
     if ($NewDefaults -and @($wtDef.PSObject.Properties).Count -eq 0) { $wtTarget.profiles.PSObject.Properties.Remove('defaults') }
-    $wtTries = New-Object System.Collections.ArrayList
+    $wtTries = [System.Collections.ArrayList]::new()
     if ($Snippet -and $Snippet.Length -le 200) {
         $wtAt = $Json.IndexOf($Snippet, [System.StringComparison]::Ordinal)
         if ($wtAt -ge 0 -and $Json.IndexOf($Snippet, $wtAt + 1, [System.StringComparison]::Ordinal) -lt 0) {
@@ -21007,8 +21207,8 @@ function Invoke-CLQuietCall {
     #   NoAnswer  $true when the step stopped because Windows did not answer a question in time (a TimeoutException, Q10)
     param([scriptblock]$ScriptBlock)
     $qcRes = @{ Ok = $false; Result = $null; ErrorText = $null; Errors = [string[]]@(); NoAnswer = $false }
-    $qcOut = New-Object System.Collections.ArrayList
-    $qcErr = New-Object System.Collections.ArrayList
+    $qcOut = [System.Collections.ArrayList]::new()
+    $qcErr = [System.Collections.ArrayList]::new()
     try {
         if ($null -ne $ScriptBlock) {
             & $ScriptBlock 2>&1 3>$null 4>$null 5>$null 6>$null | ForEach-Object {
@@ -21057,7 +21257,7 @@ function Get-CLTaskLines {
     # first few problems Windows reported along the way. -Friendly turns a raw error text into plain words
     # (ConvertTo-CLFriendlyError; -SameSidHint / -MachineSid for the domain steps).
     param($Task, [switch]$Friendly, [switch]$SameSidHint, [string]$MachineSid)
-    $tlOut = New-Object System.Collections.ArrayList
+    $tlOut = [System.Collections.ArrayList]::new()
     if ($null -eq $Task) { [void]$tlOut.Add('The step did not run.'); return $tlOut.ToArray() }
     $tlR = $Task.Result
     if ($null -ne $tlR -and -not ($tlR -is [string]) -and -not ($tlR -is [array])) {
@@ -21206,7 +21406,7 @@ function Read-CLDsrmPassword {
 function Get-CLRestartReasons {
     # The pending-restart reasons worth showing (file renames left out), one line each.
     param($State)
-    $rrOut = New-Object System.Collections.ArrayList
+    $rrOut = [System.Collections.ArrayList]::new()
     if ($null -ne $State -and $State.PromotionPending) { [void]$rrOut.Add('The domain controller promotion is waiting for a restart.') }
     if ($null -ne $State -and $State.PendingRename -and $State.PendingNewName) { [void]$rrOut.Add(('The computer name changes to {0} at the restart.' -f $State.PendingNewName)) }
     $rrQ = Invoke-CLQuietCall { Get-CLPendingRestart }
@@ -21243,7 +21443,7 @@ function Update-CLScreenStatus {
         $script:CLStatus.DomainText = 'domain unknown'
     }
     $script:CLStatus.ComputerName = $usName
-    $usIps = New-Object System.Collections.ArrayList
+    $usIps = [System.Collections.ArrayList]::new()
     $usQ = Invoke-CLQuietCall { Get-CLScanTarget -All }
     if ($usQ.Ok) { foreach ($usT in @($usQ.Result)) { if ($null -ne $usT -and $usT.Address -and -not $usIps.Contains([string]$usT.Address)) { [void]$usIps.Add([string]$usT.Address) } } }
     $script:CLStatus.IPv4 = [string[]]$usIps.ToArray()
@@ -21288,10 +21488,10 @@ function Get-CLOverviewSections {
     # of SYSTEM tells how to ask again, and nothing is guessed. A snapshot without NoAnswer has none.
     param($Snapshot, $Checks, $Brief)
     $t = $script:CLTheme
-    $osSys = New-Object System.Collections.ArrayList
-    $osDsk = New-Object System.Collections.ArrayList
-    $osNet = New-Object System.Collections.ArrayList
-    $osChk = New-Object System.Collections.ArrayList
+    $osSys = [System.Collections.ArrayList]::new()
+    $osDsk = [System.Collections.ArrayList]::new()
+    $osNet = [System.Collections.ArrayList]::new()
+    $osChk = [System.Collections.ArrayList]::new()
     $s = $Snapshot
     if ($null -eq $s) {
         [void]$osSys.Add(@{ T = 'note'; V = "Reading this computer's details..."; Fg = $t.HelpFg })
@@ -21404,7 +21604,7 @@ function Get-CLOverviewSections {
         @{ Title = 'CHECKS'; Rows = $osChk.ToArray() }
     )
     if ($null -ne $Brief) {
-        $osRdy = New-Object System.Collections.ArrayList
+        $osRdy = [System.Collections.ArrayList]::new()
         foreach ($osB in @($Brief | Where-Object { $null -ne $_ })) { [void]$osRdy.Add(@{ T = 'check'; R = [string]$osB.Result; K = [string]$osB.Name; V = [string]$osB.Detail }) }
         if ($osRdy.Count -eq 0) { [void]$osRdy.Add(@{ T = 'note'; V = 'checking...'; Fg = $t.HelpFg }) }
         $osOut += @{ Title = 'LAB READINESS'; Rows = $osRdy.ToArray() }
@@ -21429,7 +21629,7 @@ function Get-CLOverviewBoxLines {
     # @{ Dx; Text; Fg [; Bg] } or @{ Dx; Bar = $true; W; Pct } (a step without Bg keeps the box's background).
     param($Section, [int]$Width)
     $t = $script:CLTheme
-    $blOut = New-Object System.Collections.ArrayList
+    $blOut = [System.Collections.ArrayList]::new()
     $iw = [Math]::Max(1, $Width)
     $keyW = [Math]::Min(12, [int][Math]::Floor($iw * 0.38))
     if ($keyW -lt 4) { $keyW = 0 }
@@ -21563,7 +21763,7 @@ function Get-CLOverviewLines {
     # Pure: the System overview as plain text (classic mode and the clipboard summary).
     # -ForFile: for a text that is read later (the support bundle), without the advice about this screen.
     param($Snapshot, $Checks, $Brief, [switch]$ForFile)
-    $olOut = New-Object System.Collections.ArrayList
+    $olOut = [System.Collections.ArrayList]::new()
     foreach ($olS in @(Get-CLOverviewSections -Snapshot $Snapshot -Checks $Checks -Brief $Brief)) {
         if ($olOut.Count -gt 0) { [void]$olOut.Add('') }
         [void]$olOut.Add([string]$olS.Title)
@@ -21718,7 +21918,7 @@ function Get-CLDiskItems {
     # MBR extended partition) are marked Inner: they are listed but not drawn as their own bar segment.
     param($Layout)
     $t = $script:CLTheme
-    $diOut = New-Object System.Collections.ArrayList
+    $diOut = [System.Collections.ArrayList]::new()
     if ($null -eq $Layout) { return $diOut.ToArray() }
     $diLetter = [string]$Layout.DriveLetter
     if (-not $diLetter) { $diLetter = 'C' }
@@ -21773,7 +21973,7 @@ function Get-CLDiskSegments {
     # gets at least one cell (three for C:, the recovery partition and free space when there is room), and the
     # widths always add up to exactly -Width. -> list of @{ Item; X; W }
     param($Items, [int]$Width)
-    $dsOut = New-Object System.Collections.ArrayList
+    $dsOut = [System.Collections.ArrayList]::new()
     $dsTop = @($Items | Where-Object { $null -ne $_ -and -not $_.Inner })
     $dsN = $dsTop.Count
     if ($dsN -eq 0 -or $Width -lt 1) { return $dsOut.ToArray() }
@@ -21827,7 +22027,7 @@ function Get-CLDiskAdvice {
     # Pure: the paragraphs under the disk picture - Windows' recovery tools, what the toolbox found and what it can do.
     # -Verb 'press' (full-screen) or 'type' (classic prompt). -Recovery: Get-CLExpandPlan's Recovery (or $null).
     param($Layout, [string]$Verb = 'press', $Recovery)
-    $daOut = New-Object System.Collections.ArrayList
+    $daOut = [System.Collections.ArrayList]::new()
     if ($null -eq $Layout) { [void]$daOut.Add('Reading the disk layout...'); return $daOut.ToArray() }
     $daLetter = [string]$Layout.DriveLetter
     if (-not $daLetter) { $daLetter = 'C' }
@@ -21925,7 +22125,7 @@ function Add-CLDiskContent {
 function Get-CLDiskLines {
     # Pure: the Expand C: page as plain text (classic mode). -Recovery: Get-CLDiskAdvice.
     param($Layout, $Recovery)
-    $dlOut = New-Object System.Collections.ArrayList
+    $dlOut = [System.Collections.ArrayList]::new()
     if ($null -eq $Layout) { [void]$dlOut.Add('Reading the disk layout...'); return $dlOut.ToArray() }
     $dlHead = 'Disk ' + [string]$Layout.DiskNumber
     $dlBits = @()
@@ -22000,7 +22200,7 @@ function Get-CLRecoveryDeleteLines {
     if ($Layout.DriveLetter) { $rqDrive = [string]$Layout.DriveLetter + ':' }
     $rqWin = [string]$Recovery.WindowsLabel
     if (-not $rqWin) { $rqWin = $rqDrive }
-    $rqOut = New-Object System.Collections.ArrayList
+    $rqOut = [System.Collections.ArrayList]::new()
     [void]$rqOut.Add(('This deletes partition {0} on disk {1}:' -f $Recovery.PartitionNumber, $Recovery.DiskNumber))
     [void]$rqOut.Add(('- Windows'' recovery partition ({0}), {1}, no drive letter' -f $Recovery.TypeText, (Format-CLGB $Recovery.SizeGB)))
     $rqHas = $Recovery.Contents
@@ -22073,7 +22273,7 @@ function Get-CLRecoveryNoToolsLines {
         $rxHint = (' (for example, free some space on {0} and try again)' -f $rxWin)
         if ($Recovery.PSObject.Properties['Encrypted'] -and $true -eq $Recovery.Encrypted) { $rxHint = (' (or turn BitLocker off on {0} first and try again)' -f $rxWin) }
     }
-    $rxOut = New-Object System.Collections.ArrayList
+    $rxOut = [System.Collections.ArrayList]::new()
     if ($rxTried) {
         [void]$rxOut.Add(('The toolbox tried to put Windows'' recovery tools on {0} first, but it did not work:' -f $rxWin))
         [void]$rxOut.Add($rxWhy + '.')
@@ -22112,7 +22312,7 @@ function Get-CLRecoveryResultMessage {
     # place in the Windows RE line.
     param($Task, $Result, [string]$DriveLetter = 'C', $First, [switch]$Declined, $Layout)
     $rwDrive = $DriveLetter.Trim().TrimEnd(':') + ':'
-    $rwOut = New-Object System.Collections.ArrayList
+    $rwOut = [System.Collections.ArrayList]::new()
     $rwHas = ($null -ne $Result -and -not ($Result -is [array]) -and -not ($Result -is [string]) -and $null -ne $Result.PSObject.Properties['Stage'])
     $rwTitle = ('{0} did not grow' -f $rwDrive)
     $rwKind = 'Error'
@@ -22200,7 +22400,7 @@ function Get-CLMainMenuItems {
     # it, the features this build has. A feature that is not there keeps today's item (F and S are then not listed).
     param([switch]$RestartPending, [string[]]$RestartReasons, [string[]]$Present)
     if (-not $PSBoundParameters.ContainsKey('Present')) { $Present = @(Get-CLAreaPresent) }
-    $mmItems = New-Object System.Collections.ArrayList
+    $mmItems = [System.Collections.ArrayList]::new()
     [void]$mmItems.Add(@{ Hotkey = '1'; Label = 'Domain'; Tag = 'Domain'
             Description = "Build a new domain, join this computer to a domain, add an extra domain controller, check a domain controller's health, or fill a lab domain with users and groups (AD Lab-prep)." })
     [void]$mmItems.Add((Get-CLAreaMainItem -Hotkey '2' -Present $Present))
@@ -22469,7 +22669,7 @@ function Get-CLRestartFirst {
             }
         }
         if (-not $rgOld) { return $false }
-        $rgOldSteps = New-Object System.Collections.ArrayList
+        $rgOldSteps = [System.Collections.ArrayList]::new()
         foreach ($rgReason in @(Get-CLRestartReasons -State $State)) { [void]$rgOldSteps.Add('   - ' + $rgReason) }
         if ($rgOldSteps.Count -gt 0) { $rgOldSteps.Insert(0, 'Waiting for the restart:') }
         [void]$rgOldSteps.Add(('After the restart, start the toolbox again and choose {0}.' -f $(if ($Place) { $Place } else { $rgWhat })))
@@ -22533,8 +22733,8 @@ function Get-CLRestartFirstLines {
     #    [pscustomobject]@{ Reason; Steps [string[]]; Classes [string[]]; Stage ('Role'|'Name') }
     param($Check, [ValidateSet('All', 'Role', 'Name')][string]$Stage = 'All', [string]$What, [switch]$RoleInstall, $State, [string]$Place)
     if ($null -eq $Check) { return $null }
-    $rgRole = New-Object System.Collections.ArrayList
-    $rgName = New-Object System.Collections.ArrayList
+    $rgRole = [System.Collections.ArrayList]::new()
+    $rgName = [System.Collections.ArrayList]::new()
     foreach ($rgB in @($Check.Blockers)) {
         if ($null -eq $rgB) { continue }
         if ([string]$rgB.Stage -eq 'Role') {
@@ -22556,8 +22756,8 @@ function Get-CLRestartFirstLines {
     $rgUpdB = '   - Windows updates are waiting too; on their own they would not stop this.'
     $rgAfter = ('After the restart, start the toolbox again and choose Domain > {0}.' -f $What)
     if ($Place) { $rgAfter = ('After the restart, start the toolbox again and choose {0}.' -f $Place) }
-    $rgSteps = New-Object System.Collections.ArrayList
-    $rgClasses = New-Object System.Collections.ArrayList
+    $rgSteps = [System.Collections.ArrayList]::new()
+    $rgClasses = [System.Collections.ArrayList]::new()
     [void]$rgSteps.Add('Waiting for the restart:')
     $rgShow = @()
     if ($rgKind -eq 'Role') {
@@ -22601,7 +22801,7 @@ function Test-CLRestartBlockedTask {
     # account-exists failure must not turn into an "updates must finish" dialog. A successful task: $false.
     param($Task)
     if ($null -eq $Task -or (Test-CLTaskOk $Task)) { return $false }
-    $rgWords = New-Object System.Collections.ArrayList
+    $rgWords = [System.Collections.ArrayList]::new()
     $rgRes = Get-CLSysValue -Object $Task -Name 'Result'
     if ($null -ne $rgRes -and -not ($rgRes -is [string]) -and -not ($rgRes -is [array])) {
         if ([string](Get-CLSysValue -Object $rgRes -Name 'ExitCode') -eq 'FailedRestartRequired') { return $true }
@@ -22658,7 +22858,7 @@ function Read-CLDomainTarget {
         if (-not $dtL.Found) {
             $dtWhy = [string]$dtL.Error
             if (-not $dtWhy) { $dtWhy = ('{0} did not name a domain controller for {1}.' -f $dtServer, $dtDomain) }
-            $dtLines = New-Object System.Collections.ArrayList
+            $dtLines = [System.Collections.ArrayList]::new()
             [void]$dtLines.Add($dtWhy)
             [void]$dtLines.Add('')
             switch ([string]$dtL.Outcome) {
@@ -22759,7 +22959,7 @@ function Read-CLDomainLogin {
         $lgHead = 'The sign-in did not work.'
         if ([string]$lgR.Reason -eq 'unreachable') { $lgHead = ('The domain controller {0} did not answer the sign-in.' -f $Target.Server) }
         if ([string]$lgR.Reason -eq 'bad-credentials') { $lgHead = $null }
-        $lgLines = New-Object System.Collections.ArrayList
+        $lgLines = [System.Collections.ArrayList]::new()
         if ($lgHead) { [void]$lgLines.Add($lgHead) }
         foreach ($lgL in $lgWhy) { [void]$lgLines.Add([string]$lgL) }
         if ([string]$lgR.Reason -eq 'bad-credentials') { [void]$lgLines.Add('If this domain locks accounts after wrong passwords, every wrong try counts.') }
@@ -22956,7 +23156,7 @@ function Invoke-CLJoinDomainFlow {
     if ($jnTarget.DcHostName) { $jnDc = ('{0} ({1})' -f $jnTarget.Server, $jnTarget.DcHostName) }
     $jnNameLine = ('Computer name: {0}' -f $jnCur)
     if ($jnNewName) { $jnNameLine = ('Computer name: {0} -> {1}' -f $jnCur, $jnNewName) }
-    $jnSum = New-Object System.Collections.ArrayList
+    $jnSum = [System.Collections.ArrayList]::new()
     [void]$jnSum.Add(('Domain:            {0}' -f $jnTarget.Domain))
     [void]$jnSum.Add(('Domain controller: {0}' -f $jnDc))
     [void]$jnSum.Add(('Account:           {0}' -f $jnUser))
@@ -22976,7 +23176,7 @@ function Invoke-CLJoinDomainFlow {
         $jnRes = $jnTask.Result
         $jnSid = $null
         if ($null -ne $jnRes -and -not ($jnRes -is [array]) -and -not ($jnRes -is [string])) { $jnSid = [string]$jnRes.MachineSid }
-        $jnLines = New-Object System.Collections.ArrayList
+        $jnLines = [System.Collections.ArrayList]::new()
         foreach ($jnL in @(Get-CLTaskLines -Task $jnTask -Friendly -SameSidHint -MachineSid $jnSid)) { [void]$jnLines.Add($jnL) }
         [void]$jnLines.Add('')
         if ($null -ne $jnRes -and -not ($jnRes -is [array]) -and -not ($jnRes -is [string]) -and $null -ne $jnRes.PSObject.Properties['DnsRestored']) {
@@ -22992,7 +23192,7 @@ function Invoke-CLJoinDomainFlow {
         Show-CLMessage -Title 'The join did not work' -Kind Error -Lines $jnLines.ToArray()
         return
     }
-    $jnSteps = New-Object System.Collections.ArrayList
+    $jnSteps = [System.Collections.ArrayList]::new()
     [void]$jnSteps.Add('Press Y to restart now.')
     [void]$jnSteps.Add(('After the restart, sign in as {0} (or keep using the local account).' -f $jnUser))
     [void]$jnSteps.Add(("If you want CloudShare to sign in with the domain account, set this VM's domain and user in CloudShare too (environment > this VM > domain settings): {0}" -f $script:CLCloudShareDomainUrl))
@@ -23138,7 +23338,7 @@ function Invoke-CLAddDcFlow {
     }
     if ($adRoleRestart) {
         # not a failure: the role is in, Windows wants a restart first (as in Build a new domain). DNS is back as it was.
-        $adRsSteps = New-Object System.Collections.ArrayList
+        $adRsSteps = [System.Collections.ArrayList]::new()
         [void]$adRsSteps.Add('Press Y to restart now.')
         [void]$adRsSteps.Add('After the restart, start the toolbox again and choose Domain > Add this server as an extra domain controller (the role install is skipped then).')
         if ($adBack) { [void]$adRsSteps.Add(('The DNS settings of "{0}" were put back as they were; the toolbox points them at {1} again next time.' -f $adAlias, $adTarget.Server)) }
@@ -23150,7 +23350,7 @@ function Invoke-CLAddDcFlow {
     }
     if ($adUpdRestart) {
         # Windows refused the role install or the promotion while its updates wait: the restart is the way on. DNS is back.
-        $adUsSteps = New-Object System.Collections.ArrayList
+        $adUsSteps = [System.Collections.ArrayList]::new()
         [void]$adUsSteps.Add('Press Y to restart now.')
         [void]$adUsSteps.Add('After the restart, start the toolbox again and choose Domain > Add this server as an extra domain controller.')
         if ($adBack) { [void]$adUsSteps.Add(('The DNS settings of "{0}" were put back as they were; the toolbox points them at {1} again next time.' -f $adAlias, $adTarget.Server)) }
@@ -23162,7 +23362,7 @@ function Invoke-CLAddDcFlow {
         return
     }
     if (-not $adDone) {
-        $adLines = New-Object System.Collections.ArrayList
+        $adLines = [System.Collections.ArrayList]::new()
         foreach ($adL in @($adFail | Where-Object { $null -ne $_ })) { [void]$adLines.Add([string]$adL) }
         if ($adLines.Count -eq 0) { [void]$adLines.Add('The setup did not finish.') }
         [void]$adLines.Add('')
@@ -23282,7 +23482,7 @@ function Show-CLOverviewScreen {
     $ovWhat = 'connection checks'
     if (Test-CLAreaBriefPresent) {
         $ovWhat = 'connection and lab readiness checks'
-        $ovData.Brief = New-Object System.Collections.ArrayList
+        $ovData.Brief = [System.Collections.ArrayList]::new()
     }
     $ovReady = {
         if ($null -ne $ovData.Brief) {
@@ -23455,7 +23655,7 @@ function Get-CLUsbStatusLines {
     # The status box of the USB screen: plugged in and drive letter first (a small window may show only one line), then
     # the file and its size.
     param($Usb)
-    $ulOut = New-Object System.Collections.ArrayList
+    $ulOut = [System.Collections.ArrayList]::new()
     $ulPath = [string]$script:CLUsbPath
     if ($null -ne $Usb -and $Usb.Path) { $ulPath = [string]$Usb.Path }
     if ($null -eq $Usb) {
@@ -23497,7 +23697,7 @@ function Show-CLUsbScreen {
         $usS = Get-CLUsbStateNow
         $usExists = ($null -ne $usS -and $true -eq $usS.Exists)
         $usOn = ($null -ne $usS -and $true -eq $usS.Attached)
-        $usItems = New-Object System.Collections.ArrayList
+        $usItems = [System.Collections.ArrayList]::new()
         $usI = @{ Hotkey = '1'; Label = 'Create new'; Tag = 'create'; Description = ('Creates {0} (you choose the size) and plugs it in with a drive letter.' -f $script:CLUsbPath) }
         if ($usExists) { $usI.Disabled = $true; $usI.DisabledReason = 'The drive already exists - delete it first' }
         [void]$usItems.Add($usI)
@@ -23742,7 +23942,7 @@ function Invoke-CLPasswordFlow {
 function Get-CLTimeZoneItems {
     # Menu items for a list of time zones (Get-CLTimeZones), the current one marked.
     param($Zones)
-    $tiOut = New-Object System.Collections.ArrayList
+    $tiOut = [System.Collections.ArrayList]::new()
     foreach ($tiZ in @($Zones | Where-Object { $null -ne $_ })) {
         $tiLabel = [string]$tiZ.DisplayName
         if (-not $tiLabel) { $tiLabel = [string]$tiZ.Id }
@@ -23874,7 +24074,7 @@ function Show-CLScanScreen {
     }
     $scPick = $scList[0]
     if ($scList.Count -gt 1) {
-        $scItems = New-Object System.Collections.ArrayList
+        $scItems = [System.Collections.ArrayList]::new()
         $scSel = 0
         for ($scI = 0; $scI -lt $scList.Count; $scI++) {
             $scT = $scList[$scI]
@@ -23892,7 +24092,7 @@ function Show-CLScanScreen {
     }
     $scTarget = [string]$scPick.Target
     $scCount = [int64]$scPick.AddressCount
-    $scMsg = New-Object System.Collections.ArrayList
+    $scMsg = [System.Collections.ArrayList]::new()
     [void]$scMsg.Add(('Network: {0} (adapter "{1}", this computer is {2})' -f $scTarget, $scPick.InterfaceAlias, $scPick.Address))
     [void]$scMsg.Add(('Addresses to check: {0}' -f $scCount))
     [void]$scMsg.Add('nmap -sn lists the devices that answer (a ping scan - no ports are scanned).')
@@ -23907,7 +24107,7 @@ function Show-CLScanScreen {
     Clear-CLKeyBuffer
     if (-not (Read-CLYesNo -Title ('Scan {0} now?' -f $scTarget) -Default $scDefault -Kind $scKind -Message $scMsg.ToArray())) { return }
     $scTask = Invoke-CLLongTask -AllowCancel -Title ('Scanning {0} with nmap' -f $scTarget) -Note @('Ping scan (nmap -sn). A small network takes under a minute.', 'Ctrl+C stops the scan and the toolbox.') -ScriptBlock {
-        $scSeen = New-Object System.Collections.ArrayList
+        $scSeen = [System.Collections.ArrayList]::new()
         & $scNmap -sn $scTarget 2>&1 | ForEach-Object { $scLine = [string]$_; [void]$scSeen.Add($scLine); $scLine }
         $scExit = $LASTEXITCODE
         [pscustomobject]@{ Ok = ($scExit -eq 0); ExitCode = $scExit; Lines = [string[]]$scSeen.ToArray(); Message = ('nmap stopped with exit code {0}.' -f $scExit) }
@@ -23923,7 +24123,7 @@ function Show-CLScanScreen {
         return
     }
     # under each device its network card, when nmap names it (address and maker: only for neighbours in the same network)
-    $scHosts = New-Object System.Collections.ArrayList
+    $scHosts = [System.Collections.ArrayList]::new()
     $scFound = 0
     foreach ($scLine in $scLines) {
         if ($scLine -match '^Nmap scan report for ') { $scFound++; [void]$scHosts.Add('  ' + ($scLine -replace '^Nmap scan report for ', '')) }
@@ -23942,7 +24142,7 @@ function Get-CLResultLines {
     # Message + Lines of a toolbox core result (Update-CLToolbox, Install-CLCommand, Uninstall-CLCommand), or the
     # error text when the call itself broke.
     param($Call)
-    $rlOut = New-Object System.Collections.ArrayList
+    $rlOut = [System.Collections.ArrayList]::new()
     $rlR = $Call.Result
     if ($null -ne $rlR -and -not ($rlR -is [array]) -and -not ($rlR -is [string])) {
         if ($rlR.Message) { [void]$rlOut.Add([string]$rlR.Message) }
@@ -23963,7 +24163,7 @@ function Invoke-CLUpdateFlow {
     Show-CLBusy -Text 'Asking GitHub for the newest version...'
     $upQ = Invoke-CLQuietCall { Get-CLRemoteVersion }
     $upV = $upQ.Result
-    $upLines = New-Object System.Collections.ArrayList
+    $upLines = [System.Collections.ArrayList]::new()
     [void]$upLines.Add(('You are running version {0} ({1}).' -f $script:ToolboxVersion, $script:ToolboxDate))
     if ($null -eq $upV -or $upV -is [array] -or $upV -is [string]) {
         [void]$upLines.Add('The newest version could not be checked.')
@@ -24008,7 +24208,7 @@ function Get-CLSavedChangePlaces {
         $scF = [string]$scR.Feature
         if ($scF) { $scCount[$scF] = 1 + [int]$scCount[$scF] }
     }
-    $scOut = New-Object System.Collections.ArrayList
+    $scOut = [System.Collections.ArrayList]::new()
     $scWide = 1
     foreach ($scN in $scCount.Values) { $scWide = [Math]::Max($scWide, ([string]$scN).Length) }
     $scTable = Get-CLAreaActionTable
@@ -24154,7 +24354,7 @@ function Show-CLAbout {
     $abRun = $null
     $abQ = Invoke-CLQuietCall { Get-CLRunInfo }
     if ($abQ.Ok -and $null -ne $abQ.Result -and -not ($abQ.Result -is [array])) { $abRun = [string]$abQ.Result.Text }
-    $abLines = New-Object System.Collections.ArrayList
+    $abLines = [System.Collections.ArrayList]::new()
     [void]$abLines.Add(('CyberLAB Toolbox version {0} ({1})' -f $script:ToolboxVersion, $script:ToolboxDate))
     [void]$abLines.Add('Quick set-up jobs for CyberLAB and CloudShare Windows VMs.')
     [void]$abLines.Add('')
@@ -24373,7 +24573,7 @@ function Get-CLAreaPresent {
     param([string[]]$Present)
     $areaGiven = $PSBoundParameters.ContainsKey('Present')
     $areaWant = @($Present | Where-Object { $_ })
-    $areaOut = New-Object System.Collections.ArrayList
+    $areaOut = [System.Collections.ArrayList]::new()
     $areaTable = Get-CLAreaActionTable
     foreach ($areaRow in $areaTable) {
         if (-not $areaRow.New -or [int]$areaRow.Idea -lt 0) { continue }
@@ -24406,7 +24606,7 @@ function Get-CLAreaBriefPlan {
     param([string[]]$Present)
     $areaP = @($Present | Where-Object { $_ })
     $areaDone = @{}
-    $areaOut = New-Object System.Collections.ArrayList
+    $areaOut = [System.Collections.ArrayList]::new()
     $areaTable = Get-CLAreaActionTable
     foreach ($areaRow in $areaTable) {
         $areaSlug = [string]$areaRow.Slug
@@ -24440,7 +24640,7 @@ function Get-CLAreaRunNames {
     if ($PSBoundParameters.ContainsKey('Present')) { $areaP = @(Get-CLAreaPresent -Present $Present) } else { $areaP = @(Get-CLAreaPresent) }
     $areaTable = Get-CLAreaActionTable
     $areaIdeas = @($areaTable | ForEach-Object { [int]$_.Idea } | Where-Object { $_ -gt 0 } | Sort-Object -Unique)
-    $areaOut = New-Object System.Collections.ArrayList
+    $areaOut = [System.Collections.ArrayList]::new()
     foreach ($areaIdea in $areaIdeas) {
         foreach ($areaRow in $areaTable) {
             if ([int]$areaRow.Idea -eq $areaIdea -and $areaRow.New -and $areaRow.Run -and $areaP -contains [string]$areaRow.Tag) {
@@ -24456,7 +24656,7 @@ function Test-CLAreaStartParams {
     # given with -Run Country and look sane (at most 64 characters, no control character); otherwise the message
     # for a 'bad' start. Whether a value names a real country, city or keyboard is idea 1's to judge.
     param($Params)
-    $areaGiven = New-Object System.Collections.ArrayList
+    $areaGiven = [System.Collections.ArrayList]::new()
     foreach ($areaName in @('Country', 'City', 'Keyboard')) {
         $areaV = [string](Get-CLStartParam -Params $Params -Name $areaName)
         if ($areaV.Trim()) { [void]$areaGiven.Add(@{ Name = $areaName; Value = $areaV.Trim() }) }
@@ -24547,7 +24747,7 @@ function Get-CLAreaMainFooter {
     # ("PASSWORD 5 DAYS, LICENCE 9 DAYS" -> "Password 5 days, licence 9 days.") plus where to look, the update
     # note, both (warning first, one per line), or $null - W2's one-time note can then show, as in 2.0.
     param([string]$UpdateKind, [string]$DueText, [string]$HomeText)
-    $areaLines = New-Object System.Collections.ArrayList
+    $areaLines = [System.Collections.ArrayList]::new()
     $areaDue = ([string]$DueText).Trim()
     if ($areaDue) {
         $areaText = $areaDue.ToLowerInvariant()
@@ -24572,7 +24772,7 @@ function ConvertTo-CLAreaBriefRows {
     # same here. Written to the pipeline.
     param($Call, [string]$Fallback)
     $areaReason = ''
-    $areaRows = New-Object System.Collections.ArrayList
+    $areaRows = [System.Collections.ArrayList]::new()
     if ($null -eq $Call) {
         $areaReason = 'no answer'
     } elseif ($true -ne (Get-CLAreaValue -Object $Call -Name 'Ok')) {
@@ -24675,7 +24875,7 @@ function Get-CLAreaMainItem {
     if (Test-CLAreaShown -Row $areaRow -Present $areaP) {
         $areaD = ''
         if ([string]$areaL.Kind -eq 'area') {
-            $areaLabels = New-Object System.Collections.ArrayList
+            $areaLabels = [System.Collections.ArrayList]::new()
             foreach ($areaIt in @(Get-CLAreaMenuItems -Area ([string]$areaL.Tag) -Present $areaP)) {
                 if ([string]$areaIt.Label -ne '-') { [void]$areaLabels.Add([string]$areaIt.Label) }
             }
@@ -24699,7 +24899,7 @@ function Get-CLAreaMenuItems {
     param([string]$Area, $State, [string[]]$Present)
     if ($PSBoundParameters.ContainsKey('Present')) { $areaP = @(Get-CLAreaPresent -Present $Present) } else { $areaP = @(Get-CLAreaPresent) }
     $areaWant = ([string]$Area).Trim()
-    $areaOut = New-Object System.Collections.ArrayList
+    $areaOut = [System.Collections.ArrayList]::new()
     if (-not $areaWant -or $areaWant -eq 'Main') { return $areaOut.ToArray() }
     $areaTable = Get-CLAreaActionTable
     foreach ($areaRow in $areaTable) {
@@ -24864,7 +25064,7 @@ function Get-CLGeoList {
     # Pure. A list property of a record (or of anything else) as a real array without empty entries: a record
     # that was read back from its file may hold a list, one value or nothing there. Assign the result ($x = ...).
     param($Object, [string]$Name)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     foreach ($geoV in @(Get-CLSysValue -Object $Object -Name $Name)) {
         if ($null -ne $geoV) { [void]$geoOut.Add($geoV) }
     }
@@ -24878,7 +25078,7 @@ function ConvertTo-CLGeoAsciiText {
     if ([string]::IsNullOrEmpty($Text)) { return '' }
     $geoD = $Text
     try { $geoD = $Text.Normalize([System.Text.NormalizationForm]::FormD) } catch { $geoD = $Text }
-    $geoSb = New-Object System.Text.StringBuilder
+    $geoSb = [System.Text.StringBuilder]::new()
     foreach ($geoCh in $geoD.ToCharArray()) {
         $geoN = [int]$geoCh
         if ($geoN -ge 0x20 -and $geoN -le 0x7E) { [void]$geoSb.Append($geoCh); continue }
@@ -25049,7 +25249,7 @@ function ConvertFrom-CLGeoTableRow {
             SameAsUS = ($Matches[2] -eq '00000409')
         }
     }
-    $geoZones = New-Object System.Collections.ArrayList
+    $geoZones = [System.Collections.ArrayList]::new()
     $geoSeen = @{}
     foreach ($geoZ in $geoF[6].Split(';')) {
         if ($geoZ -cnotmatch '^([^/~=;|]+)(/([^/~=;|]+))?(~([^/~=;|]+))?=([^=;|]+)$') { throw ($geoBad + ("'{0}' is not a time zone." -f $geoZ)) }
@@ -25078,7 +25278,7 @@ function Get-CLGeoTable {
     # The parsed country table (kept for the run). Assign the result ($rows = Get-CLGeoTable).
     param([switch]$Refresh)
     if ($Refresh -or $null -eq $script:CLGeoTableCache) {
-        $geoRows = New-Object System.Collections.ArrayList
+        $geoRows = [System.Collections.ArrayList]::new()
         $geoN = 0
         foreach ($geoLine in @(Get-CLGeoTableText)) {
             $geoN++
@@ -25136,7 +25336,7 @@ function Get-CLGeoZoneInfo {
         # asked for by its name, .NET calls it just 'UTC'; its list of all time zones has the name Windows shows
         foreach ($geoT in [System.TimeZoneInfo]::GetSystemTimeZones()) { if ([string]$geoT.Id -eq 'UTC') { $geoName = [string]$geoT.DisplayName } }
     }
-    $geoOff = New-Object System.Collections.ArrayList
+    $geoOff = [System.Collections.ArrayList]::new()
     foreach ($geoD in (Get-CLGeoCheckDates)) { [void]$geoOff.Add($geoTz.GetUtcOffset($geoD)) }
     return [pscustomobject]@{
         Id           = [string]$geoTz.Id
@@ -25350,7 +25550,7 @@ function Resolve-CLGeoCountry {
     # Info }[], without the ones this Windows cannot show. Cultures: usable ones only, the first is the default.
     param($Row, [datetime]$Now = [datetime]::UtcNow)
     $geoInfos = @{}
-    $geoZones = New-Object System.Collections.ArrayList
+    $geoZones = [System.Collections.ArrayList]::new()
     $geoWarn = Get-CLGeoWarnZones
     foreach ($geoZ in @($Row.Zones)) {
         foreach ($geoI in @([string]$geoZ.Id, [string]$geoZ.FallbackId, [string]$geoZ.AltId)) {
@@ -25363,7 +25563,7 @@ function Resolve-CLGeoCountry {
         }
         [void]$geoZones.Add([pscustomobject]@{ Id = [string]$geoZ.Id; UseId = [string]$geoR.UseId; City = [string]$geoZ.City; Kind = [string]$geoR.Kind; Note = [string]$geoR.Note; Info = $geoR.Info })
     }
-    $geoCult = New-Object System.Collections.ArrayList
+    $geoCult = [System.Collections.ArrayList]::new()
     foreach ($geoN in @($Row.Formats)) {
         if (-not $geoN) { continue }
         $geoC = Get-CLGeoCultureInfo -Name $geoN -Date $Now.ToLocalTime()
@@ -25389,7 +25589,7 @@ function Resolve-CLGeoTable {
     # Every country against this Windows, without the ones it has no time zone for (none expected). Under half a
     # second. Assign the result.
     param([datetime]$Now = [datetime]::UtcNow)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     foreach ($geoRow in (Get-CLGeoTable)) {
         $geoC = Resolve-CLGeoCountry -Row $geoRow -Now $Now
         if ($geoC.Hidden) { Write-CLGeoLog -Message ('Geo: {0} left out of the list (no usable time zone)' -f $geoRow.Key) -Level 'WARN'; continue }
@@ -25497,7 +25697,7 @@ function ConvertTo-CLGeoRegData {
     if ($Kind -eq 'DWord') { return [int]$Value }
     if ($Kind -eq 'QWord') { return ([long]$Value).ToString([System.Globalization.CultureInfo]::InvariantCulture) }
     if ($Kind -eq 'MultiString') {
-        $geoL = New-Object 'System.Collections.Generic.List[string]'
+        $geoL = [System.Collections.Generic.List[string]]::new()
         foreach ($geoV in @($Value)) { if ($null -ne $geoV) { $geoL.Add([string]$geoV) } }
         return ,$geoL.ToArray()
     }
@@ -25517,7 +25717,7 @@ function ConvertFrom-CLGeoRegData {
     if ($geoKind -eq 'DWord') { return [int]::Parse($geoText, [System.Globalization.CultureInfo]::InvariantCulture) }
     if ($geoKind -eq 'QWord') { return [long]::Parse($geoText, [System.Globalization.CultureInfo]::InvariantCulture) }
     if ($geoKind -eq 'MultiString') {
-        $geoL = New-Object 'System.Collections.Generic.List[string]'
+        $geoL = [System.Collections.Generic.List[string]]::new()
         foreach ($geoV in $geoItems) { $geoL.Add([string]$geoV) }
         return ,$geoL.ToArray()
     }
@@ -25535,7 +25735,7 @@ function Get-CLGeoRegValueText {
 function Get-CLGeoRegValues {
     # The values of one open registry key -> @{ Name; Kind; Data }[], by name; -Names: only these. Assign the result.
     param($Key, [string[]]$Names)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     foreach ($geoN in @($Key.GetValueNames() | Sort-Object)) {
         if ($Names -and $Names -notcontains $geoN) { continue }
         $geoKind = [string]$Key.GetValueKind($geoN)
@@ -25553,7 +25753,7 @@ function Get-CLGeoRegKey {
     param([string]$Hive, [string]$Path, [string[]]$Names, [switch]$WithSubKeys)
     $geoExists = $false
     $geoValues = @()
-    $geoSubs = New-Object System.Collections.ArrayList
+    $geoSubs = [System.Collections.ArrayList]::new()
     $geoBase = $null
     $geoKey = $null
     try {
@@ -25679,7 +25879,7 @@ function Get-CLGeoRegSnapshot {
     param([string]$Hive, [string]$Base)
     $geoPrefix = ''
     if ($Base) { $geoPrefix = $Base + '\' }
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     foreach ($geoD in (Get-CLGeoSnapshotKeys)) {
         if ($geoD.Names) { $geoK = Get-CLGeoRegKey -Hive $Hive -Path ($geoPrefix + $geoD.Path) -Names $geoD.Names }
         else { $geoK = Get-CLGeoRegKey -Hive $Hive -Path ($geoPrefix + $geoD.Path) -WithSubKeys:([bool]$geoD.SubKeys) }
@@ -25701,7 +25901,7 @@ function Restore-CLGeoRegSnapshot {
     $geoKnown = @{}
     foreach ($geoD in (Get-CLGeoSnapshotKeys)) { $geoKnown[[string]$geoD.Path] = $true }
     $geoRes = [pscustomobject]@{ Ok = $false; Message = ''; Changed = 0 }
-    $geoBad = New-Object System.Collections.ArrayList
+    $geoBad = [System.Collections.ArrayList]::new()
     $geoSeen = 0
     foreach ($geoK in @($Keys)) {
         if ($null -eq $geoK) { continue }
@@ -25726,7 +25926,7 @@ function Get-CLGeoRegFlat {
     # is left out: it is no setting but where Windows keeps the name of a language, and it writes it whenever it likes.
     param($Keys)
     $geoFlat = New-Object System.Collections.Specialized.OrderedDictionary ([System.StringComparer]::OrdinalIgnoreCase)
-    $geoTodo = New-Object System.Collections.ArrayList
+    $geoTodo = [System.Collections.ArrayList]::new()
     foreach ($geoK in @($Keys)) { if ($null -ne $geoK) { [void]$geoTodo.Add($geoK) } }
     for ($geoI = 0; $geoI -lt $geoTodo.Count; $geoI++) {
         $geoK = $geoTodo[$geoI]
@@ -25757,11 +25957,11 @@ function Compare-CLGeoRegSnapshot {
     $geoSaid = @(foreach ($geoK in @($Before)) { if ($null -ne $geoK) { [string](Get-CLSysValue -Object $geoK -Name 'Path') } })
     $geoA = Get-CLGeoRegFlat -Keys $Before
     $geoB = Get-CLGeoRegFlat -Keys @($After | Where-Object { $null -ne $_ -and $geoSaid -contains [string](Get-CLSysValue -Object $_ -Name 'Path') })
-    $geoIds = New-Object System.Collections.ArrayList
+    $geoIds = [System.Collections.ArrayList]::new()
     foreach ($geoId in $geoA.Keys) { [void]$geoIds.Add($geoId) }
     foreach ($geoId in $geoB.Keys) { if (-not $geoA.Contains($geoId)) { [void]$geoIds.Add($geoId) } }
     $geoWhole = @{}
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     foreach ($geoRound in @('|*', '|=')) {
         foreach ($geoId in $geoIds) {
             if (([string]$geoId).IndexOf($geoRound, [System.StringComparison]::Ordinal) -lt 0) { continue }
@@ -25788,7 +25988,7 @@ function Get-CLGeoFormatKeys {
     # The two keys that hold the formats of the account itself, as they are now: the values and the calendar. Assign the
     # result. Throws when they may not be read.
     $geoIntl = 'Control Panel\International'
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     foreach ($geoP in @($geoIntl, ($geoIntl + '\(globes)'))) { [void]$geoOut.Add((Get-CLGeoRegKey -Hive 'CurrentUser' -Path $geoP)) }
     return ,$geoOut.ToArray()
 }
@@ -25818,7 +26018,7 @@ function ConvertTo-CLGeoLoadedList {
     $geoOther = @{}
     foreach ($geoV in (Get-CLGeoList -Object $Substitutes -Name 'Values')) { $geoOther[[string](Get-CLSysValue -Object $geoV -Name 'Name')] = [string](Get-CLSysValue -Object $geoV -Name 'Data') }
     $geoLoads = Get-CLGeoList -Object $Preload -Name 'Values'
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     foreach ($geoV in @($geoLoads | Sort-Object -Property { $geoN = 0; [void][int]::TryParse([string]$_.Name, [ref]$geoN); $geoN })) {
         $geoLoad = [string](Get-CLSysValue -Object $geoV -Name 'Data')
         $geoKlid = $geoLoad
@@ -25858,7 +26058,7 @@ function Get-CLGeoLanguageList {
             return ,@([pscustomobject]@{ Tag = $geoTag; Tips = [string[]]@($geoTip); Spellchecking = $true; Handwriting = $false })
         }
     }
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     $geoNow = Get-WinUserLanguageList -ErrorAction Stop
     foreach ($geoE in $geoNow) {
         [void]$geoOut.Add([pscustomobject]@{
@@ -25878,7 +26078,7 @@ function New-CLGeoLanguagePlan {
     #   -RemoveTips        @{ Tip; Tag; DropLanguage }[]: keyboards the toolbox added earlier. DropLanguage: the whole
     #                      entry was new, so it goes too once it has no keyboard left. The list never becomes empty.
     param($Now, [string]$AddTip, [string]$AddTag, $RemoveTips)
-    $geoList = New-Object System.Collections.ArrayList
+    $geoList = [System.Collections.ArrayList]::new()
     foreach ($geoE in @($Now)) {
         if ($null -eq $geoE) { continue }
         [void]$geoList.Add([pscustomobject]@{
@@ -25890,7 +26090,7 @@ function New-CLGeoLanguagePlan {
     }
     $geoChanged = $false
     $geoNew = $false
-    $geoGone = New-Object System.Collections.ArrayList
+    $geoGone = [System.Collections.ArrayList]::new()
     foreach ($geoR in @($RemoveTips)) {
         if ($null -eq $geoR) { continue }
         $geoTip = [string](Get-CLSysValue -Object $geoR -Name 'Tip')
@@ -26084,7 +26284,7 @@ function Get-CLGeoTipText {
 function Get-CLGeoKeyboardsText {
     # 'US, German' for a language list; -First: only the keyboard that comes first.
     param($Languages, [switch]$First)
-    $geoNames = New-Object System.Collections.ArrayList
+    $geoNames = [System.Collections.ArrayList]::new()
     foreach ($geoE in @($Languages)) {
         foreach ($geoT in (Get-CLGeoList -Object $geoE -Name 'Tips')) {
             $geoN = Get-CLGeoTipText -Tip ([string]$geoT)
@@ -26159,7 +26359,7 @@ function Get-CLGeoState {
         $geoLangs = $null
         Write-CLGeoLog -Message ('Geo: the language list could not be read: ' + (Get-CLSysErrorText -InputError $_)) -Level 'WARN'
     }
-    $geoPol = New-Object System.Collections.ArrayList
+    $geoPol = [System.Collections.ArrayList]::new()
     foreach ($geoWhere in @(@('LocalMachine', 'SOFTWARE\Policies\Microsoft\Control Panel\International'), @('CurrentUser', 'Software\Policies\Microsoft\Control Panel\International'))) {
         try {
             $geoK = Get-CLGeoRegKey -Hive $geoWhere[0] -Path $geoWhere[1]
@@ -26412,8 +26612,8 @@ function New-CLGeoPlan {
     $geoKb = $Country.Keyboard
     $geoOffer = [string]$geoKb.Offer
     $geoWhy = [string](Get-CLSysValue -Object $geoKb -Name 'Why')
-    $geoTips = New-Object System.Collections.ArrayList
-    $geoTags = New-Object System.Collections.ArrayList
+    $geoTips = [System.Collections.ArrayList]::new()
+    $geoTags = [System.Collections.ArrayList]::new()
     foreach ($geoE in @($State.Languages)) {
         if ($null -eq $geoE) { continue }
         [void]$geoTags.Add([string]$geoE.Tag)
@@ -26468,7 +26668,7 @@ function Get-CLGeoPlanLines {
     # The lines of the one yes/no: exactly what changes (a part that stays is not listed), the notes in one line
     # each, and where to put it back. Assign the result.
     param($Plan, $State, $Notes)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     $geoWho = 'your account'
     if ([string]$State.DesktopUser -and [string]$State.DesktopUser -ne [string]$State.UserName) { $geoWho = 'the account ' + [string]$State.UserName }
     [void]$geoOut.Add('These change:')
@@ -26638,7 +26838,7 @@ function New-CLGeoIntlXml {
     # Without -Full it only copies. -Full also names the account's location, formats and added keyboard as they are
     # now. Never the system locale and never the display language.
     param([switch]$NewUsers, [switch]$System, [switch]$Full, [int]$GeoId, [string]$Culture, [string]$Tip)
-    $geoL = New-Object System.Collections.ArrayList
+    $geoL = [System.Collections.ArrayList]::new()
     [void]$geoL.Add('<gs:GlobalizationServices xmlns:gs="urn:longhornGlobalizationUnattend">')
     [void]$geoL.Add('  <gs:UserList>')
     [void]$geoL.Add(('    <gs:User UserID="Current" CopySettingsToDefaultUserAcct="{0}" CopySettingsToSystemAcct="{1}"/>' -f ([bool]$NewUsers).ToString().ToLowerInvariant(), ([bool]$System).ToString().ToLowerInvariant()))
@@ -26881,7 +27081,7 @@ function Get-CLGeoBefore {
         if ($Plan.Keyboard.Change -and $null -eq $geoNow.Languages) { throw 'Windows did not say which keyboards are set now.' }
         $geoSystem = $null
         if ($Plan.Copy.System) {
-            $geoList = New-Object System.Collections.ArrayList
+            $geoList = [System.Collections.ArrayList]::new()
             foreach ($geoB in (Get-CLGeoSystemBases)) {
                 $geoKeys = Get-CLGeoRegSnapshot -Hive 'Users' -Base $geoB
                 [void]$geoList.Add([pscustomobject]@{ Base = $geoB; Keys = $geoKeys })
@@ -26895,7 +27095,7 @@ function Get-CLGeoBefore {
             # (an object, not a hashtable: a hashtable with an entry named 'Keys' hides its own list of keys)
             $geoNew = [pscustomobject]@{ HivePath = [string]$geoSnap.HivePath; Keys = $geoSnap.Keys; LastWriteUtc = [string]$geoSnap.LastWriteUtc }
         }
-        $geoLangs = New-Object System.Collections.ArrayList
+        $geoLangs = [System.Collections.ArrayList]::new()
         foreach ($geoE in @($geoNow.Languages)) {
             if ($null -ne $geoE) { [void]$geoLangs.Add(@{ Tag = [string]$geoE.Tag; Tips = [string[]]@($geoE.Tips); Spellchecking = [bool]$geoE.Spellchecking; Handwriting = [bool]$geoE.Handwriting }) }
         }
@@ -26905,7 +27105,7 @@ function Get-CLGeoBefore {
         $geoTag = ''
         if ($Plan.Keyboard.Change) { $geoTip = [string]$Plan.Keyboard.Tip; $geoTag = [string]$Plan.Keyboard.LangTag }
         # what this plan changes: only these parts ever go back
-        $geoParts = New-Object System.Collections.ArrayList
+        $geoParts = [System.Collections.ArrayList]::new()
         if ($Plan.Zone.Change) { [void]$geoParts.Add('zone') }
         if ($Plan.Keyboard.Change) { [void]$geoParts.Add('keyboard') }
         if ($Plan.Location.Change) { [void]$geoParts.Add('location') }
@@ -26951,7 +27151,7 @@ function Set-CLGeoSettings {
     #   'failed'); Detail }[]; After (plain data for the change store) }
     # -ShowSteps: also writes one line per step to the output, before the result.
     param($Plan, [switch]$ShowSteps)
-    $geoSteps = New-Object System.Collections.ArrayList
+    $geoSteps = [System.Collections.ArrayList]::new()
     $geoAfter = @{ TimeZone = ''; LocaleName = ''; GeoId = 0; Languages = @(); AddedTip = ''; NewLanguage = $false; CopyNewUsers = ''; CopySystem = '' }
     $geoFail = ''
     $geoWhy = ''
@@ -27040,7 +27240,7 @@ function Set-CLGeoSettings {
             $geoAfter.TimeZone = [string](Get-CLGeoZoneState).Id
             $geoAfter.LocaleName = [string]$geoSet.LocaleName
             $geoAfter.GeoId = [string]$geoSet.GeoId
-            $geoList = New-Object System.Collections.ArrayList
+            $geoList = [System.Collections.ArrayList]::new()
             $geoNow = Get-CLGeoLanguageList
             foreach ($geoE in $geoNow) { [void]$geoList.Add(@{ Tag = [string]$geoE.Tag; Tips = [string[]]@($geoE.Tips) }) }
             $geoAfter.Languages = $geoList.ToArray()
@@ -27070,7 +27270,7 @@ function Get-CLGeoRecordNumber {
 
 function Get-CLGeoRecords {
     # The saved changes of this feature from the change store (R4), newest first. Assign the result.
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     # all of them, not only the newest 200: the numbers and "the first change" go by the whole list
     $geoAll = Get-CLChangeRecord -Feature 'geo' -First 100000
     foreach ($geoA in @($geoAll)) {
@@ -27180,7 +27380,7 @@ function Get-CLGeoSavedFormats {
     # saved too. Assign the result.
     param($Record)
     $geoBefore = Get-CLSysValue -Object $Record -Name 'Before'
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     foreach ($geoN in @('Formats', 'Calendar')) {
         $geoK = Get-CLSysValue -Object $geoBefore -Name $geoN
         if ($null -ne $geoK) { [void]$geoOut.Add($geoK) }
@@ -27197,7 +27397,7 @@ function Get-CLGeoRecordParts {
     $geoKind = [string](Get-CLSysValue -Object $Record -Name 'Kind')
     $geoBefore = Get-CLSysValue -Object $Record -Name 'Before'
     $geoWant = Get-CLSysValue -Object $geoBefore -Name 'Intended'
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     if ($geoKind -eq 'ClockSync') {
         # only a service that was started for the sync can be stopped again; the clock itself never goes back
         if ([string](Get-CLSysValue -Object $geoBefore -Name 'ServiceStatus') -eq 'Stopped') { [void]$geoOut.Add('service') }
@@ -27232,7 +27432,7 @@ function Get-CLGeoPartKeys {
     # Assign the result.
     param($Record)
     $geoSid = [string](Get-CLSysValue -Object (Get-CLSysValue -Object $Record -Name 'Before') -Name 'UserSid')
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     [void]$geoOut.Add('name ' + [string](Get-CLSysValue -Object $Record -Name 'Target'))
     $geoParts = Get-CLGeoRecordParts -Record $Record -Left
     foreach ($geoP in $geoParts) {
@@ -27248,7 +27448,7 @@ function Get-CLGeoNewerRecords {
     # open and has something in common with it or with one of those (Get-CLGeoPartKeys). Assign the result.
     param($Record)
     $geoId = [string](Get-CLSysValue -Object $Record -Name 'Id')
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     [void]$geoOut.Add($Record)
     $geoAll = @()
     try { $geoAll = Get-CLGeoRecords } catch {
@@ -27276,8 +27476,8 @@ function Get-CLGeoRestoreSources {
     #       Others = @{ Name; Parts [string[]] }[] (what only another account can put back) }
     param($Newer, [string]$CurrentSid)
     $geoOut = [pscustomobject]@{ Zone = $null; Service = $null; System = $null; NewUsers = $null; Location = $null; Formats = $null; Keyboards = @(); Others = @() }
-    $geoTips = New-Object System.Collections.ArrayList
-    $geoOthers = New-Object System.Collections.ArrayList
+    $geoTips = [System.Collections.ArrayList]::new()
+    $geoOthers = [System.Collections.ArrayList]::new()
     foreach ($geoR in @($Newer)) {
         if ($null -eq $geoR) { continue }
         $geoBefore = Get-CLSysValue -Object $geoR -Name 'Before'
@@ -27313,7 +27513,7 @@ function Get-CLGeoRestoreFacts {
         if ($geoName) { $geoOut.Culture = Get-CLGeoCultureInfo -Name $geoName }
     }
     if ($null -ne $geoFrom.System) {
-        $geoList = New-Object System.Collections.ArrayList
+        $geoList = [System.Collections.ArrayList]::new()
         foreach ($geoB in (Get-CLGeoSystemBases)) {
             $geoKeys = $null
             try { $geoKeys = Get-CLGeoRegSnapshot -Hive 'Users' -Base $geoB } catch { $geoKeys = $null }
@@ -27333,7 +27533,7 @@ function Get-CLGeoChainStop {
     # here stays open: then the change store holds back every older one of the same name, and putting back an older one
     # anyway would leave an in-between state for later.
     param($Newer, $State, [string]$CurrentSid)
-    $geoNames = New-Object System.Collections.ArrayList
+    $geoNames = [System.Collections.ArrayList]::new()
     foreach ($geoR in @($Newer)) {
         if ($null -eq $geoR) { continue }
         $geoBefore = Get-CLSysValue -Object $geoR -Name 'Before'
@@ -27363,8 +27563,8 @@ function Resolve-CLGeoRestorePlan {
     #       only go back another time: from the account it belongs to, or once Windows says what is set now);
     #       Refused ('' or why nothing can be done with this record) }
     param($Record, $Newer, $State, [string]$CurrentSid, $Facts)
-    $geoParts = New-Object System.Collections.ArrayList
-    $geoSkip = New-Object System.Collections.ArrayList
+    $geoParts = [System.Collections.ArrayList]::new()
+    $geoSkip = [System.Collections.ArrayList]::new()
     $geoOut = [pscustomobject]@{ Parts = @(); Skipped = [string[]]@(); Lines = [string[]]@(); Empty = $true; Later = $false; Refused = '' }
     $geoKind = [string](Get-CLSysValue -Object $Record -Name 'Kind')
     $geoSchema = 0
@@ -27418,9 +27618,9 @@ function Resolve-CLGeoRestorePlan {
         if (@($geoLeft | Where-Object { @('keyboard', 'location', 'formats') -contains $_ }).Count -gt 0) { $geoOut.Later = $true }
     }
     # --- the settings of this account
-    $geoDrop = New-Object System.Collections.ArrayList
+    $geoDrop = [System.Collections.ArrayList]::new()
     foreach ($geoR in @($geoFrom.Keyboards)) {
-        $geoHad = New-Object System.Collections.ArrayList
+        $geoHad = [System.Collections.ArrayList]::new()
         foreach ($geoE in (Get-CLGeoList -Object $geoR.Before -Name 'Languages')) {
             foreach ($geoT in (Get-CLGeoList -Object $geoE -Name 'Tips')) { [void]$geoHad.Add([string]$geoT) }
         }
@@ -27598,8 +27798,8 @@ function Restore-CLGeoChange {
     #            Windows does not say which ones are set). Ok is $false then, so the change store keeps the record open.
     param($Record)
     $geoRes = [pscustomobject]@{ Ok = $false; Message = ''; FriendlyLines = [string[]]@(); Parts = @(); Partial = $false }
-    $geoLines = New-Object System.Collections.ArrayList
-    $geoDone = New-Object System.Collections.ArrayList
+    $geoLines = [System.Collections.ArrayList]::new()
+    $geoDone = [System.Collections.ArrayList]::new()
     $geoBad = 0
     $geoRid = ''
     try {
@@ -27704,7 +27904,7 @@ function Restore-CLGeoChain {
 function Get-CLGeoRecordLines {
     # What one saved change holds, as sentences for the list of saved changes. Assign the result.
     param($Record)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     $geoBefore = Get-CLSysValue -Object $Record -Name 'Before'
     $geoAfter = Get-CLSysValue -Object $Record -Name 'After'
     $geoKind = [string](Get-CLSysValue -Object $Record -Name 'Kind')
@@ -27719,7 +27919,7 @@ function Get-CLGeoRecordLines {
         [void]$geoOut.Add('This toolbox does not know this kind of saved change, so it cannot put it back.')
     } else {
         # only what the change touched: nothing else of the record goes back
-        $geoWords = New-Object System.Collections.ArrayList
+        $geoWords = [System.Collections.ArrayList]::new()
         $geoParts = Get-CLGeoRecordParts -Record $Record
         if ($geoParts -contains 'zone') {
             $geoZone = [string](Get-CLSysValue -Object (Get-CLSysValue -Object $geoBefore -Name 'TimeZone') -Name 'Id')
@@ -27756,7 +27956,7 @@ function Test-CLGeoKeyboardText {
     param([string]$Text)
     $geoT = ([string]$Text) -replace '\s', ''
     $geoShow = ConvertTo-CLGeoAsciiText -Text (($geoT.ToCharArray() | ForEach-Object { [string]$_ }) -join ' ')
-    $geoF = New-Object System.Collections.ArrayList
+    $geoF = [System.Collections.ArrayList]::new()
     if ($geoT.Length -lt 6) {
         [void]$geoF.Add([pscustomobject]@{ Code = 'missing'; Text = 'Some characters did not arrive: AltGr combinations (for example @ on a German keyboard) may not get through this connection.' })
         return [pscustomobject]@{ Agree = $false; Typed = $geoShow; Findings = $geoF.ToArray() }
@@ -27798,7 +27998,7 @@ function Get-CLGeoTargetText {
 function Get-CLGeoErrorLines {
     # Pure. The lines of a message for a step that did not work and changed nothing.
     param([string]$First, $Task)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     [void]$geoOut.Add($First)
     if ($null -ne $Task) { foreach ($geoL in @(Get-CLTaskLines -Task $Task)) { [void]$geoOut.Add([string]$geoL) } }
     [void]$geoOut.Add('')
@@ -27880,8 +28080,8 @@ function Get-CLGeoCountryText {
     # and what is special about it on this Windows. -Tips: the keyboards the account has now.
     param($Country, [string[]]$Tips)
     $geoIsUtc = [bool]$Country.Row.LeaveFormats
-    $geoOut = New-Object System.Collections.ArrayList
-    $geoList = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
+    $geoList = [System.Collections.ArrayList]::new()
     foreach ($geoZ in @($Country.Zones)) { [void]$geoList.Add(('{0} {1}' -f $geoZ.City, (Format-CLGeoOffset -Offset $geoZ.Info.OffsetNow))) }
     $geoWord = 'Time zone'
     if ($geoList.Count -gt 1) { $geoWord = 'Time zones' }
@@ -27916,8 +28116,8 @@ function Get-CLGeoCountryItems {
     # Pure. The rows of the country list for Select-CLListItem: a heading per region, then its countries (label: name,
     # code, hours from UTC today; also found by an alias, a city, a time zone name or a formats name).
     param($Countries, $State)
-    $geoOut = New-Object System.Collections.ArrayList
-    $geoTips = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
+    $geoTips = [System.Collections.ArrayList]::new()
     foreach ($geoE in @($State.Languages)) { foreach ($geoT in (Get-CLGeoList -Object $geoE -Name 'Tips')) { [void]$geoTips.Add([string]$geoT) } }
     $geoRegion = ''
     foreach ($geoC in @($Countries)) {
@@ -27927,7 +28127,7 @@ function Get-CLGeoCountryItems {
             $geoRegion = [string]$geoRow.Region
             [void]$geoOut.Add(@{ Label = (Get-CLGeoRegionName -Code $geoRegion).ToUpperInvariant(); Heading = $true })
         }
-        $geoFind = New-Object System.Collections.ArrayList
+        $geoFind = [System.Collections.ArrayList]::new()
         [void]$geoFind.Add([string]$geoRow.Key)
         foreach ($geoA in @($geoRow.Aliases)) { [void]$geoFind.Add([string]$geoA) }
         foreach ($geoZ in @($geoC.Zones)) {
@@ -28061,7 +28261,7 @@ function Get-CLGeoCityItems {
     # 'Other time zone...'. -Now: the moment the local times are for.
     param($Country, $State, [datetime]$Now = [datetime]::UtcNow)
     $geoIs = Get-CLGeoCurrentZone -Country $Country -CurrentId ([string]$State.TimeZone.Id)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     $geoN = 0
     foreach ($geoZ in @($Country.Zones)) {
         $geoN++
@@ -28110,7 +28310,7 @@ function Select-CLGeoTimeZone {
     $geoNowId = $CurrentId
     Show-CLBusy -Text 'Reading the time zones...'
     $geoQ = Invoke-CLQuietCall { Get-CLTimeZones }
-    $geoItems = New-Object System.Collections.ArrayList
+    $geoItems = [System.Collections.ArrayList]::new()
     foreach ($geoZ in @($geoQ.Result | Where-Object { $null -ne $_ })) {
         $geoId = [string](Get-CLSysValue -Object $geoZ -Name 'Id')
         if (-not $geoId) { continue }
@@ -28148,7 +28348,7 @@ function Get-CLGeoNotes {
     # Pure. The warnings that apply to this plan -> @{ Id; Label (30 characters at most); About ('zone' | 'account' |
     # ''); Short (one line for the yes/no); Lines (the full text) }[]. Assign the result.
     param($Plan, $Country, $State)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     if ($State.AutoTimeZone) {
         [void]$geoOut.Add([pscustomobject]@{ Id = 'tzauto'; Label = 'Note: auto time zone is on'; About = 'zone'
             Short = 'Windows can set the time zone by itself here, so it may change it back.'
@@ -28192,7 +28392,7 @@ function Get-CLGeoSummaryItems {
     # Pure. The rows of the summary: the five parts, the notes, then Apply, keyboard check and clock sync.
     param($Plan, $Country, $State, $Notes, [datetime]$Now = [datetime]::UtcNow)
     $geoWhyUtc = 'The UTC choice changes only the time zone.'
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     # 1 the time zone
     $geoZ = $Plan.Zone
     $geoCity = ((([string]$geoZ.City).Split(',')[0]) -replace '\s*\(.*$', '').Trim()
@@ -28317,7 +28517,7 @@ function Show-CLGeoSummary {
             elseif ($geoPlan.Zone.Kind -eq 'OldRules') { Write-CLGeoLog -Message ('Geo: old rules for {0}; using {1}' -f $geoPlan.Zone.Id, $geoPlan.Zone.To) -Level 'WARN' }
             else { Write-CLGeoLog -Message ('Geo: {0} may lack DST rules (warn only)' -f $geoPlan.Zone.Id) -Level 'WARN' }
         }
-        $geoNotes = New-Object System.Collections.ArrayList
+        $geoNotes = [System.Collections.ArrayList]::new()
         foreach ($geoN in (Get-CLGeoNotes -Plan $geoPlan -Country $geoC -State $geoS)) { [void]$geoNotes.Add($geoN) }
         if ($geoCityText) { [void]$geoNotes.Add([pscustomobject]@{ Id = 'city'; Label = 'Note: city not in the list'; About = ''; Short = ''; Lines = [string[]]@($geoCityText) }) }
         $geoText = $geoKeysNote
@@ -28372,7 +28572,7 @@ function Select-CLGeoFormats {
     param($Country, $Plan)
     $geoC = $Country
     $geoP = $Plan
-    $geoItems = New-Object System.Collections.ArrayList
+    $geoItems = [System.Collections.ArrayList]::new()
     $geoAt = 0
     $geoN = 0
     foreach ($geoE in @($geoC.Cultures)) {
@@ -28460,7 +28660,7 @@ function Select-CLGeoCopy {
 function Get-CLGeoDoneLines {
     # What the success message says: only the parts that changed, as read back from Windows. Assign the result.
     param($Plan, $Result, $State)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     $geoMe = [string]$State.UserName
     [void]$geoOut.Add('These are now set (read back from Windows):')
     if ($Plan.Zone.Change) { [void]$geoOut.Add(('- Time zone: {0} ({1})' -f $Plan.Zone.ToDisplay, $Plan.Zone.To)) }
@@ -28544,7 +28744,7 @@ function Invoke-CLGeoApply {
         }
         return $true
     }
-    $geoWhy = New-Object System.Collections.ArrayList
+    $geoWhy = [System.Collections.ArrayList]::new()
     foreach ($geoL in @(Get-CLTaskLines -Task $geoRun)) { [void]$geoWhy.Add([string]$geoL) }
     [void]$geoWhy.Add('')
     if (Test-CLTaskOk -Task $geoBackQ) {
@@ -28569,7 +28769,7 @@ function Get-CLGeoRecordItems {
     # be put back - an open change never gets lost behind newer lines. One that is put back already, and one that was
     # only noted down, stays in the list, but cannot be picked. Assign the result.
     param($Records, [datetime]$Now = [datetime]::Now)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     $geoAll = @($Records | Where-Object { $null -ne $_ })
     $geoFirst = ''
     foreach ($geoR in $geoAll) { if (@('Country', 'TimeZone') -contains [string](Get-CLSysValue -Object $geoR -Name 'Kind')) { $geoFirst = [string](Get-CLSysValue -Object $geoR -Name 'Id') } }
@@ -28636,7 +28836,7 @@ function Invoke-CLGeoUndoFlow {
         }
         $geoPlan = $geoLookQ.Result.Plan
         $geoChain = @($geoLookQ.Result.Chain | Where-Object { $null -ne $_ })
-        $geoLines = New-Object System.Collections.ArrayList
+        $geoLines = [System.Collections.ArrayList]::new()
         if ($geoPlan.Refused) {
             Show-CLMessage -Title $geoTitle -Kind Warning -Lines @([string]$geoPlan.Refused, '', 'Nothing was changed.')
             continue
@@ -28679,7 +28879,7 @@ function Invoke-CLGeoUndoFlow {
         if (-not (Read-CLYesNo -Title 'Put these settings back?' -Default 'No' -Kind Warning -Message $geoLines.ToArray())) { continue }
         Show-CLBusy -Text 'Putting the saved settings back...'
         $geoBackQ = Invoke-CLQuietCall { Restore-CLGeoChain -Records $geoChain }
-        $geoOut = New-Object System.Collections.ArrayList
+        $geoOut = [System.Collections.ArrayList]::new()
         if (Test-CLTaskOk -Task $geoBackQ) {
             [void]$geoOut.Add('These are back as saved (read back from Windows):')
             foreach ($geoL in @(Get-CLSysValue -Object $geoBackQ.Result -Name 'FriendlyLines')) { if ($geoL) { [void]$geoOut.Add([string]$geoL) } }
@@ -28740,7 +28940,7 @@ function Invoke-CLGeoSyncFlow {
     # a domain member that never synced yet names its own clock; the one it asks is a domain controller
     $geoAskWho = [string]$geoClock.Source
     if ([string]$geoClock.SourceKind -eq 'domain' -and (-not $geoAskWho -or $geoAskWho -match 'Local CMOS Clock|Free-running System Clock')) { $geoAskWho = 'a domain controller' }
-    $geoLines = New-Object System.Collections.ArrayList
+    $geoLines = [System.Collections.ArrayList]::new()
     [void]$geoLines.Add((Get-CLGeoClockText -Clock $geoClock))
     [void]$geoLines.Add('')
     if ($geoAskWho) { [void]$geoLines.Add(('Windows Time asks its source ({0}) for the time now and sets this clock to it.' -f $geoAskWho)) }
@@ -28789,7 +28989,7 @@ function Invoke-CLGeoSyncFlow {
         $geoAfter = @{ ServiceStatus = [string](Get-CLSysValue -Object $geoNow -Name 'ServiceStatus'); LastSync = [string](Get-CLSysValue -Object $geoNow -Name 'LastSync') }
         $geoMarkQ = Invoke-CLQuietCall { Complete-CLChangeRecord -Id $geoId -After $geoAfter }
         if (-not (Test-CLTaskOk -Task $geoMarkQ)) { Write-CLGeoLog -Message ('Geo: record {0} could not be marked as finished' -f $geoId) -Level 'WARN' }
-        $geoSay = New-Object System.Collections.ArrayList
+        $geoSay = [System.Collections.ArrayList]::new()
         if ($geoWait) { [void]$geoSay.Add([string]$geoRun.Result.Message) }
         elseif ($null -eq $geoNow) { [void]$geoSay.Add('Windows Time synced the clock.') }
         else {
@@ -28801,7 +29001,7 @@ function Invoke-CLGeoSyncFlow {
         Show-CLMessage -Title $geoTitle -Kind $geoHow -Lines $geoSay.ToArray()
         return
     }
-    $geoSay = New-Object System.Collections.ArrayList
+    $geoSay = [System.Collections.ArrayList]::new()
     [void]$geoSay.Add('The clock was not synced.')
     foreach ($geoL in @(Get-CLTaskLines -Task $geoRun)) { [void]$geoSay.Add([string]$geoL) }
     [void]$geoSay.Add('')
@@ -28822,7 +29022,7 @@ function Invoke-CLGeoSyncFlow {
 function Get-CLGeoKeyboardLines {
     # Pure. The result page of the keyboard check. -SessionKind: Get-CLGeoSessionKind. Assign the result.
     param($Check, [string]$SessionKind)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     if ($Check.Typed) { [void]$geoOut.Add('You typed: ' + [string]$Check.Typed) } else { [void]$geoOut.Add('Nothing arrived.') }
     [void]$geoOut.Add('')
     if ($Check.Agree) { [void]$geoOut.Add('Your keyboard and this computer agree.') }
@@ -28864,7 +29064,7 @@ function Get-CLGeoZoneAskLines {
     # Pure. The lines of the yes/no when only the time zone changes. -Now: Get-CLGeoZoneState, -Info: the new one
     # (Get-CLGeoZoneInfo). The title names it as well, but there a long name is shortened. Assign the result.
     param($Now, $Info)
-    $geoOut = New-Object System.Collections.ArrayList
+    $geoOut = [System.Collections.ArrayList]::new()
     [void]$geoOut.Add(('- Time zone (whole computer): {0} -> {1}' -f $Now.DisplayName, $Info.DisplayName))
     [void]$geoOut.Add('')
     if ($Now.DstOff -and $Info.HasDst) { [void]$geoOut.Add("Note: 'Adjust for daylight saving time automatically' is off now and goes on with the new time zone.") }
@@ -28928,14 +29128,14 @@ function Invoke-CLGeoZoneChange {
         $geoAfter = @{ TimeZone = $geoWant }
         $geoMarkQ = Invoke-CLQuietCall { Complete-CLChangeRecord -Id $geoId -After $geoAfter }
         if (-not (Test-CLTaskOk -Task $geoMarkQ)) { Write-CLGeoLog -Message ('Geo: record {0} could not be marked as finished; putting back still works' -f $geoId) -Level 'WARN' }
-        $geoSay = New-Object System.Collections.ArrayList
+        $geoSay = [System.Collections.ArrayList]::new()
         [void]$geoSay.Add(('The time zone is now {0} ({1}).' -f $geoInfo.DisplayName, $geoWant))
         if ($geoNow.DstOff -and $geoInfo.HasDst) { [void]$geoSay.Add("'Adjust for daylight saving time automatically' was off and is on now.") }
         [void]$geoSay.Add(('Put back: {0}.' -f (Get-CLGeoHomeText)))
         Show-CLMessage -Title $geoTitle -Kind Success -Lines $geoSay.ToArray()
         return 'changed'
     }
-    $geoWhy = New-Object System.Collections.ArrayList
+    $geoWhy = [System.Collections.ArrayList]::new()
     [void]$geoWhy.Add('The time zone was not changed.')
     foreach ($geoL in @(Get-CLTaskLines -Task $geoSet)) { [void]$geoWhy.Add([string]$geoL) }
     Write-CLGeoLog -Message ('Geo: time zone failed: {0}' -f (@(Get-CLTaskLines -Task $geoSet) -join ' ')) -Level 'ERROR'
@@ -29266,7 +29466,7 @@ function Get-CLDueLocalRaw {
                 } finally { $dueBox.psbase.Dispose() }
             }
         }
-        $dueList = New-Object System.Collections.ArrayList
+        $dueList = [System.Collections.ArrayList]::new()
         foreach ($dueUser in $dueUsers) {
             if (-not $Sid -and $dueList.Count -ge $Max) { $dueOut.More = $true; break }
             $dueNt = Get-CLDueWinNtUser -Name ([string]$dueUser.Name)
@@ -29589,7 +29789,7 @@ function ConvertTo-CLDueDomainPolicy {
         LockWindow = (ConvertFrom-CLDueInterval -Value (Get-CLDueField -From $Head -Name 'lockoutobservationwindow'))
         Psos = $duePsos; PsoVisible = ($PsoVisible -and -not $PsoError); PsoError = $PsoError; PsoLines = [string[]]@(); Lines = [string[]]@()
     }
-    $duePl = New-Object System.Collections.ArrayList
+    $duePl = [System.Collections.ArrayList]::new()
     if ($PsoError) {
         $dueWhy = $PsoError.Trim()
         if ($dueWhy -notmatch '[.?!]$') { $dueWhy += '.' }
@@ -29674,7 +29874,7 @@ function Join-CLDueParts {
     # Pure. Packs parts of a filter into as few texts as possible, none longer than -Max characters: a directory search
     # takes 4096, and the groups and accounts of many fine-grained policies can be more. (A part too long on its own stays whole.)
     param([string[]]$Parts, [int]$Max)
-    $dueOut = New-Object System.Collections.ArrayList
+    $dueOut = [System.Collections.ArrayList]::new()
     $dueText = ''
     foreach ($duePart in @($Parts)) {
         if (-not $duePart) { continue }
@@ -29706,7 +29906,7 @@ function Get-CLDueCategoryFilters {
     $dueN = ConvertTo-CLDueFileTime -Utc $Now
     $dueS = [long]$SoonDays * 864000000000
     # one rule per search: the domain's, then each fine-grained policy that has a maximum age and somebody under it
-    $dueRules = New-Object System.Collections.ArrayList
+    $dueRules = [System.Collections.ArrayList]::new()
     $dueNot = @()
     $dueRoom = (Get-CLDueLimits).FilterMax - $dueLive.Length - $dueNm.Length - 100   # 100: the two dates and the brackets
     foreach ($duePso in @($Policy.Psos)) {
@@ -30704,7 +30904,7 @@ function Get-CLDueStatusText {
     # licence (ConvertTo-CLDueLicence), when less than -SoonDays are left. Unknown is never a warning.
     # -> @{ Text ('' = nothing to say); Short (narrow windows); Kind ''|'soon'|'over' }
     param($Self, $Licence, [datetime]$Now = [datetime]::UtcNow, [int]$SoonDays = 14)
-    $dueItems = New-Object System.Collections.ArrayList
+    $dueItems = [System.Collections.ArrayList]::new()
     foreach ($duePart in @('Password', 'Account')) {
         $dueWhen = Get-CLDueField -From $Self -Name $duePart
         $dueKind = [string](Get-CLDueField -From $dueWhen -Name 'Kind')
@@ -31237,7 +31437,7 @@ function Get-CLDueFilterLines {
 function Get-CLDueLines {
     # Pure. The page as text lines (classic mode, which wraps them itself).
     param([hashtable]$Data, [datetime]$Now = [datetime]::UtcNow)
-    $dueOut = New-Object System.Collections.ArrayList
+    $dueOut = [System.Collections.ArrayList]::new()
     foreach ($dueSec in (Get-CLDueSections -Data $Data -Now $Now)) {
         if ($dueOut.Count -gt 0) { [void]$dueOut.Add('') }
         [void]$dueOut.Add($dueSec.Heading)
@@ -31302,7 +31502,7 @@ function Get-CLDueLocalLines {
     $dueList = @($Rows | Where-Object { $null -ne $_ })
     $dueCount = [string]$dueList.Count
     if ($More) { $dueCount = 'the first ' + $dueCount }
-    $dueOut = New-Object System.Collections.ArrayList
+    $dueOut = [System.Collections.ArrayList]::new()
     [void]$dueOut.Add(('LOCAL ACCOUNTS ON {0} ({1})' -f $Computer.ToUpperInvariant(), $dueCount))
     foreach ($dueRow in $dueList) {
         $dueWhat = @(Get-CLDueBuiltinName -Row $dueRow | Where-Object { $_ })
@@ -31454,7 +31654,7 @@ function Get-CLDueDetailLines {
     param($Row, $Policy, [datetime]$Now = [datetime]::UtcNow)
     $dueRow = $Row
     $dueYes = @{ $true = 'yes'; $false = 'no' }
-    $dueOut = New-Object System.Collections.ArrayList
+    $dueOut = [System.Collections.ArrayList]::new()
     $dueName = $dueRow.Name
     if ($dueRow.FullName) { $dueName += ' (' + $dueRow.FullName + ')' }
     $dueWhat = Get-CLDueBuiltinName -Row $dueRow
@@ -32643,7 +32843,7 @@ function ConvertFrom-CLLogonEventXml {
             $logonRow.TimeUtc = $logonWhen
         }
     }
-    $logonValues = New-Object -TypeName System.Collections.ArrayList
+    $logonValues = [System.Collections.ArrayList]::new()
     foreach ($logonEl in @($logonDoc.GetElementsByTagName('Data'))) {
         $logonName = $logonEl.GetAttribute('Name')
         $logonText = ([string]$logonEl.InnerText) -replace $logonBad, ' '
@@ -32793,7 +32993,7 @@ function Resolve-CLLogonSameSid {
     param([object[]]$Entries, [datetime[]]$SameSidTimes, [int]$WindowSeconds = 3)
     $logonAll = @($Entries | Where-Object { $null -ne $_ })
     $logonTimes = @($SameSidTimes | Where-Object { $null -ne $_ })
-    $logonMarked = New-Object -TypeName System.Collections.ArrayList
+    $logonMarked = [System.Collections.ArrayList]::new()
     $logonPaired = @{}
     if ($logonTimes.Count -gt 0) {
         foreach ($logonE in $logonAll) {
@@ -32831,13 +33031,13 @@ function Group-CLLogonEntries {
     foreach ($logonE in $logonFails) {
         if ($logonE.EventId -ne 4625) { continue }
         foreach ($logonK in @($logonE.Key, ('name|' + $logonE.Name.ToLowerInvariant()))) {
-            if (-not $logonSeen.ContainsKey($logonK)) { $logonSeen[$logonK] = New-Object -TypeName System.Collections.ArrayList }
+            if (-not $logonSeen.ContainsKey($logonK)) { $logonSeen[$logonK] = [System.Collections.ArrayList]::new() }
             [void]$logonSeen[$logonK].Add($logonE.Time)
         }
     }
     $logonGroups = @{}
-    $logonOrder = New-Object -TypeName System.Collections.ArrayList
-    $logonBroken = New-Object -TypeName System.Collections.ArrayList
+    $logonOrder = [System.Collections.ArrayList]::new()
+    $logonBroken = [System.Collections.ArrayList]::new()
     $logonNames = @{}
     $logonTotal = 0
     foreach ($logonE in $logonFails) {
@@ -32866,8 +33066,8 @@ function Group-CLLogonEntries {
             $logonG = [pscustomobject]@{
                 Key = $logonE.Key; Name = $logonE.Name; Domain = $logonE.Domain; Scope = $logonE.Scope; Display = $logonE.Display; IsComputer = $logonE.IsComputer
                 Count = 0; Newest = $logonE.Time; Reason = $logonE.Reason; OtherReasons = 0; Where = $logonWhere
-                Sources = (New-Object -TypeName System.Collections.ArrayList); MoreSources = 0; LogonTypes = (New-Object -TypeName System.Collections.ArrayList)
-                Details = (New-Object -TypeName System.Collections.ArrayList); Shorts = @{}; Places = @{}; Rows = @{}
+                Sources = ([System.Collections.ArrayList]::new()); MoreSources = 0; LogonTypes = ([System.Collections.ArrayList]::new())
+                Details = ([System.Collections.ArrayList]::new()); Shorts = @{}; Places = @{}; Rows = @{}
             }
             $logonGroups[$logonE.Key] = $logonG
             [void]$logonOrder.Add($logonG)
@@ -32888,7 +33088,7 @@ function Group-CLLogonEntries {
             [void]$logonG.Details.Add($logonRow)
         }
     }
-    $logonOut = New-Object -TypeName System.Collections.ArrayList
+    $logonOut = [System.Collections.ArrayList]::new()
     foreach ($logonG in $logonOrder) {
         if ($logonOut.Count -ge $Max) { break }
         [void]$logonOut.Add([pscustomobject]@{
@@ -32897,7 +33097,7 @@ function Group-CLLogonEntries {
             Sources = $logonG.Sources.ToArray(); MoreSources = $logonG.MoreSources; LogonTypes = $logonG.LogonTypes.ToArray(); Details = $logonG.Details.ToArray()
         })
     }
-    $logonHints = New-Object -TypeName System.Collections.ArrayList
+    $logonHints = [System.Collections.ArrayList]::new()
     # the keys are names somebody typed: .Keys and .Count would give the entry "keys" or "count" when there is one
     foreach ($logonFrom in @($logonNames.get_Keys() | Sort-Object)) {
         if ($logonNames[$logonFrom].get_Count() -ge 10) { [void]$logonHints.Add(('Many different unknown names came from {0}: something may be guessing user names.' -f $logonFrom)) }
@@ -32914,8 +33114,8 @@ function ConvertTo-CLLogonLinkEntries {
     #   Member (this member could not use its link): @{ Time; EventId; Text }
     #   Broken (a domain controller refused a member): @{ Computer; Time; Why; Fix 'repair'|'join' }
     param([object[]]$Records, [string]$Role)
-    $logonMember = New-Object -TypeName System.Collections.ArrayList
-    $logonBroken = New-Object -TypeName System.Collections.ArrayList
+    $logonMember = [System.Collections.ArrayList]::new()
+    $logonBroken = [System.Collections.ArrayList]::new()
     foreach ($logonR in @($Records | Where-Object { $null -ne $_ -and $_.Provider -eq 'NETLOGON' } | Sort-Object -Property TimeUtc -Descending)) {
         $logonOne = ''
         if (@($logonR.Values).Count -gt 0) { $logonOne = ([string]@($logonR.Values)[0]).Trim().TrimStart('\') }
@@ -32943,7 +33143,7 @@ function Merge-CLLogonBroken {
     # name only computers of this domain, so the computer name alone tells them apart.
     # -> ,@{ Computer; Count; Newest; Why; Fix (what helps: 'repair', 'enable' or 'join') }, as of the newest event
     param([object[]]$SignIns, [object[]]$Netlogon)
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     foreach ($logonE in @($SignIns | Where-Object { $null -ne $_ })) {
         $logonWhy = [string]$logonE.Reason.Short
         $logonFix = 'repair'
@@ -32957,7 +33157,7 @@ function Merge-CLLogonBroken {
     }
     foreach ($logonE in @($Netlogon | Where-Object { $null -ne $_ })) { [void]$logonRows.Add($logonE) }
     $logonBy = @{}
-    $logonOut = New-Object -TypeName System.Collections.ArrayList
+    $logonOut = [System.Collections.ArrayList]::new()
     foreach ($logonE in @($logonRows.ToArray() | Sort-Object -Property Time -Descending)) {
         if ($logonBy.ContainsKey($logonE.Computer)) { $logonBy[$logonE.Computer].Count++; continue }
         $logonNew = [pscustomobject]@{ Computer = $logonE.Computer; Count = 1; Newest = $logonE.Time; Why = $logonE.Why; Fix = $logonE.Fix }
@@ -32986,7 +33186,7 @@ function ConvertTo-CLLogonAuditRows {
     if ($Settings -is [System.Collections.IDictionary]) {
         foreach ($logonK in @($Settings.Keys)) { $logonHave[([string]$logonK).Trim('{', '}', ' ').ToUpperInvariant()] = $Settings[$logonK] }
     }
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     foreach ($logonD in $logonDefs) {
         $logonState = 'unknown'
         if ($logonHave.ContainsKey($logonD[3])) {
@@ -33118,7 +33318,7 @@ function ConvertTo-CLLogonIdFilter {
         } catch { return $null }
     }
     if ($null -eq $logonBytes) { return $null }
-    $logonText = New-Object -TypeName System.Text.StringBuilder
+    $logonText = [System.Text.StringBuilder]::new()
     foreach ($logonByte in $logonBytes) { [void]$logonText.Append(('\{0:x2}' -f $logonByte)) }
     return ('({0}={1})' -f $logonName, $logonText.ToString())
 }
@@ -33242,8 +33442,8 @@ function ConvertTo-CLLogonAccountState {
     $logonState.IsSignedIn = ($SignedInSid -and $logonState.Sid -eq $SignedInSid)
     $logonState.Display = $logonState.Name
     if ($Prefix) { $logonState.Display = $Prefix + '\' + $logonState.Name }
-    $logonFixes = New-Object -TypeName System.Collections.ArrayList
-    $logonHelp = New-Object -TypeName System.Collections.ArrayList
+    $logonFixes = [System.Collections.ArrayList]::new()
+    $logonHelp = [System.Collections.ArrayList]::new()
     foreach ($logonPair in @(@('U', 'Unlock'), @('E', 'Enable'), @('M', 'ClearMustChange'))) {
         if ($null -eq (Test-CLLogonFixTarget -State $logonState -Action $logonPair[1])) { [void]$logonFixes.Add($logonPair[0]) }
     }
@@ -33301,7 +33501,7 @@ function Get-CLLogonEventRecords {
     # Partial: 'cap' = there are more than -Max; 'time' = the budget ran out, Items holds what was read until then.
     param([string]$LogName, [string]$XPath, [int]$Max = 1000, [int]$BudgetMs = 20000)
     $logonOut = [pscustomobject]@{ Ok = $false; Items = @(); Partial = 'none'; Denied = $false; Missing = $false; Seconds = 0.0; Message = '' }
-    $logonItems = New-Object -TypeName System.Collections.ArrayList
+    $logonItems = [System.Collections.ArrayList]::new()
     $logonWatch = [System.Diagnostics.Stopwatch]::StartNew()
     $logonReader = $null
     try {
@@ -33407,7 +33607,7 @@ function Get-CLLogonLocalUsers {
     $logonOut = [pscustomobject]@{ Ok = $false; Items = @(); More = $false; Message = '' }
     if ($Role -eq 'dc' -or -not $Role) { $logonOut.Message = 'A domain controller has no local accounts.'; return $logonOut }
     try {
-        $logonItems = New-Object -TypeName System.Collections.ArrayList
+        $logonItems = [System.Collections.ArrayList]::new()
         foreach ($logonUser in @(Get-LocalUser -ErrorAction Stop | Select-Object -First ($Max + 1))) {
             if ($logonItems.Count -ge $Max) { $logonOut.More = $true; break }
             [void]$logonItems.Add([pscustomobject]@{ Name = [string]$logonUser.Name; FullName = [string]$logonUser.FullName; Sid = [string]$logonUser.SID; Enabled = [bool]$logonUser.Enabled })
@@ -33622,7 +33822,7 @@ function Get-CLLogonDnsAddresses {
         $logonOut.Message = [string](Get-CLSysValue -Object $logonR -Name 'Message')
         return $logonOut
     }
-    $logonFound = New-Object -TypeName System.Collections.ArrayList
+    $logonFound = [System.Collections.ArrayList]::new()
     foreach ($logonRow in @($logonR.Items | Where-Object { $null -ne $_ })) {
         $logonAddress = [string](Get-CLSysValue -Object $logonRow -Name 'IPAddress')
         if ($logonAddress -match '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' -and -not $logonFound.Contains($logonAddress)) { [void]$logonFound.Add($logonAddress) }
@@ -33634,7 +33834,7 @@ function Get-CLLogonDnsAddresses {
 
 function Get-CLLogonOwnAddresses {
     # This computer's own IPv4 addresses (no WMI). Never throws. -> ,[string[]]
-    $logonFound = New-Object -TypeName System.Collections.ArrayList
+    $logonFound = [System.Collections.ArrayList]::new()
     try {
         foreach ($logonNic in [System.Net.NetworkInformation.NetworkInterface]::GetAllNetworkInterfaces()) {
             foreach ($logonOne in $logonNic.GetIPProperties().UnicastAddresses) {
@@ -33804,7 +34004,7 @@ function Get-CLLogonCheck {
         Security = 'ok'; SecurityWhy = ''; System = 'ok'; SystemWhy = ''; Partial = 'none'; SystemPartial = 'none'; Problems = [string[]]@()
         Counts = [pscustomobject]@{ Events = 0; Groups = 0; Lockouts = 0; Unlocks = 0; SameSid = 0 }
     }
-    $logonProblems = New-Object -TypeName System.Collections.ArrayList
+    $logonProblems = [System.Collections.ArrayList]::new()
     $logonOut.Audit = ConvertTo-CLLogonAuditRows -Settings (Get-CLLogonAuditSettings) -Role $Context.Role
     $logonSec = Get-CLLogonEventRecords -LogName 'Security' -XPath (Get-CLLogonEventFilter -LogName 'Security' -Hours $Hours) -Max $MaxEvents -BudgetMs ($BudgetSec * 1000)
     $logonSys = Get-CLLogonEventRecords -LogName 'System' -XPath (Get-CLLogonEventFilter -LogName 'System' -Hours $Hours) -Max 300 -BudgetMs 10000
@@ -33825,7 +34025,7 @@ function Get-CLLogonCheck {
         [void]$logonProblems.Add(('the {0} log could not be read: {1}' -f $logonName, $logonRead.Message))
     }
 
-    $logonEntries = New-Object -TypeName System.Collections.ArrayList
+    $logonEntries = [System.Collections.ArrayList]::new()
     $logonOwn = 0
     foreach ($logonRow in @($logonSec.Items)) {
         if (Test-CLLogonSelfTest -Record $logonRow) { $logonOwn++; continue }
@@ -33845,7 +34045,7 @@ function Get-CLLogonCheck {
 
     # copies made without Sysprep: one row per computer whose sign-ins were refused
     $logonCopies = @{}
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     foreach ($logonE in @($logonSame.Refused)) {
         $logonFrom = Get-CLLogonWhere -Entry $logonE -WithAddress
         if (-not $logonCopies.ContainsKey($logonFrom)) {
@@ -33988,7 +34188,7 @@ function Find-CLLogonLockedAccounts {
     $logonOut = [pscustomobject]@{
         Ok = $true; Items = @(); More = $false; Looked = 0; Newest = $false; Message = ''; Local = 'none'; LocalWhy = ''; LocalMore = $false; LocalThreshold = $null; Domain = 'none'; DomainWhy = ''; Policy = $null; Server = ''
     }
-    $logonItems = New-Object -TypeName System.Collections.ArrayList
+    $logonItems = [System.Collections.ArrayList]::new()
     if ($Context.Role -eq 'dc') {
         Write-CLLogonLog -Message 'Sign-in check: local accounts skipped (domain controller)'
     } else {
@@ -34464,12 +34664,12 @@ function Get-CLLogonSections {
     $logonCheck = $Data.Check
     $logonNow = [datetime]::UtcNow
     if ($null -ne $logonCheck) { $logonNow = $logonCheck.ReadAt }
-    $logonBoxes = New-Object -TypeName System.Collections.ArrayList
+    $logonBoxes = [System.Collections.ArrayList]::new()
     $logonWait = @{ T = 'note'; V = 'reading...' }
     if ($null -eq $logonCheck -and $Data.Message) { $logonWait = @{ T = 'tag'; Tag = ' ?? '; V = ('Not read: ' + [string]$Data.Message) } }
 
     # the lines on top
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     $logonWhat = 'member of ' + $logonCtx.Domain
     if ($logonCtx.Role -eq 'dc') { $logonWhat = 'domain controller of ' + $logonCtx.Domain }
     if ($logonCtx.Role -eq 'workgroup') { $logonWhat = 'in the workgroup ' + $logonCtx.Workgroup }
@@ -34486,9 +34686,9 @@ function Get-CLLogonSections {
     [void]$logonBoxes.Add(@{ Title = ''; Rows = $logonRows.ToArray() })
 
     # what Windows records here
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     if ($null -eq $logonCheck) { [void]$logonRows.Add($logonWait) } else {
-        $logonMissing = New-Object -TypeName System.Collections.ArrayList
+        $logonMissing = [System.Collections.ArrayList]::new()
         # off a domain controller, 4776 is about local accounts only: event 4625 of this computer has the same failures
         $logonTwice = ($logonCtx.Role -ne 'dc' -and @($logonCheck.Audit | Where-Object { $_.Events -eq '4625' -and $_.State -eq 'on' }).Count -gt 0)
         foreach ($logonRule in @($logonCheck.Audit)) {
@@ -34506,7 +34706,7 @@ function Get-CLLogonSections {
     [void]$logonBoxes.Add(@{ Title = 'WHAT WINDOWS RECORDS HERE'; Rows = $logonRows.ToArray() })
 
     # failed sign-ins by account
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     $logonTitle = 'FAILED SIGN-INS BY ACCOUNT'
     if ($null -eq $logonCheck) { [void]$logonRows.Add($logonWait) } else {
         $logonDenied = $null
@@ -34533,7 +34733,7 @@ function Get-CLLogonSections {
     [void]$logonBoxes.Add(@{ Title = $logonTitle; Rows = $logonRows.ToArray() })
 
     # lock-outs and unlocks
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     if ($null -eq $logonCheck) { [void]$logonRows.Add($logonWait) } else {
         $logonEvents = @(@($logonCheck.Lockouts) + @($logonCheck.Unlocks) | Where-Object { $null -ne $_ } | Sort-Object -Property Time -Descending)
         if ($null -ne $logonDenied) { [void]$logonRows.Add($logonDenied) }
@@ -34551,7 +34751,7 @@ function Get-CLLogonSections {
     [void]$logonBoxes.Add(@{ Title = 'LOCK-OUTS'; Rows = $logonRows.ToArray(); Right = $true })
 
     # locked right now
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     $logonLocked = $Data.Locked
     if ($null -eq $logonLocked) { [void]$logonRows.Add(@{ T = 'note'; V = 'reading...' }) } else {
         $logonItems = @($logonLocked.Items)
@@ -34587,7 +34787,7 @@ function Get-CLLogonSections {
     [void]$logonBoxes.Add(@{ Title = 'LOCKED RIGHT NOW'; Rows = $logonRows.ToArray() })
 
     # the domain link
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     $logonTitle = "THIS COMPUTER'S LINK TO THE DOMAIN"
     $logonSystem = $null
     if ($null -ne $logonCheck -and $logonCheck.System -ne 'ok') { $logonSystem = @{ T = 'tag'; Tag = ' ?? '; V = ('Could not read the System log: ' + $logonCheck.SystemWhy) } }
@@ -34651,7 +34851,7 @@ function Get-CLLogonSections {
     [void]$logonBoxes.Add(@{ Title = $logonTitle; Rows = $logonRows.ToArray() })
 
     # copies made without Sysprep
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     if ($null -eq $logonCheck) { [void]$logonRows.Add($logonWait) } else {
         $logonSame = $logonCheck.SameSid
         $logonOwner = 'this computer'
@@ -34700,7 +34900,7 @@ function Get-CLLogonRowLines {
     # -> ,lines; a line is an array of draw steps @{ Dx; Text; Fg [; Bg] }.
     param([object[]]$Rows, [int]$Width, [int]$ListWidth)
     $logonT = $script:CLTheme
-    $logonOut = New-Object -TypeName System.Collections.ArrayList
+    $logonOut = [System.Collections.ArrayList]::new()
     $logonCols = @{}
     $logonKeyW = 0
     $logonNeed = 0
@@ -34729,7 +34929,7 @@ function Get-CLLogonRowLines {
             $logonInk[$logonRow.Main] = $logonT.MenuFg
             if ($logonWide) {
                 $logonX = 0
-                $logonLine = New-Object -TypeName System.Collections.ArrayList
+                $logonLine = [System.Collections.ArrayList]::new()
                 for ($logonI = 0; $logonI -lt $logonLast; $logonI++) {
                     $logonCell = Format-CLLogonAccount -Text ([string]$logonCells[$logonI]) -Max ([int]$logonCols[$logonI])
                     if ($logonCell -match '^\d+x$') { $logonCell = $logonCell.PadLeft([int]$logonCols[$logonI]) }
@@ -34862,7 +35062,7 @@ function ConvertTo-CLLogonText {
     # Pure. Boxes as plain lines (classic mode, clipboard). -Width: the room for a line of a box, 0 = no limit.
     # -> ,[string[]]
     param([object[]]$Boxes, [int]$Width)
-    $logonOut = New-Object -TypeName System.Collections.ArrayList
+    $logonOut = [System.Collections.ArrayList]::new()
     foreach ($logonBox in $Boxes) {
         $logonIn = ''
         if ($logonBox.Title) {
@@ -34946,7 +35146,7 @@ function Get-CLLogonPickItems {
     # Pure. The list behind F: every account with a failed sign-in, then the accounts that are locked out now without
     # one. Tags: 'g:<n>' = Check.Groups[n], 'l:<n>' = Locked.Items[n]. -> ,items for Select-CLListItem
     param([hashtable]$Data, [int]$Max = 200)
-    $logonOut = New-Object -TypeName System.Collections.ArrayList
+    $logonOut = [System.Collections.ArrayList]::new()
     $logonNow = [datetime]::UtcNow
     $logonGroups = @()
     $logonLocked = @()
@@ -34983,8 +35183,8 @@ function Get-CLLogonAccountSections {
     param([hashtable]$Account, [hashtable]$Data)
     $logonState = $Account.State
     $logonNow = [datetime]$Account.ReadAt
-    $logonBoxes = New-Object -TypeName System.Collections.ArrayList
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonBoxes = [System.Collections.ArrayList]::new()
+    $logonRows = [System.Collections.ArrayList]::new()
     if ($null -eq $logonState) {
         [void]$logonRows.Add(@{ T = 'text'; V = [string]$Account.Display })
         [void]$logonBoxes.Add(@{ Title = ''; Rows = $logonRows.ToArray() })
@@ -35001,7 +35201,7 @@ function Get-CLLogonAccountSections {
         [void]$logonRows.Add(@{ T = 'note'; V = $logonText })
         [void]$logonBoxes.Add(@{ Title = ''; Rows = $logonRows.ToArray() })
 
-        $logonRows = New-Object -TypeName System.Collections.ArrayList
+        $logonRows = [System.Collections.ArrayList]::new()
         $logonText = 'yes'
         if (-not $logonState.Enabled) { $logonText = 'NO, it is switched off (disabled)' }
         [void]$logonRows.Add(@{ T = 'pair'; K = 'Switched on'; V = $logonText })
@@ -35040,7 +35240,7 @@ function Get-CLLogonAccountSections {
     }
 
     # its failed sign-ins on the page
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     $logonGroup = $Account.Group
     $logonCheck = $Data.Check
     if ($null -ne $logonGroup) {
@@ -35053,7 +35253,7 @@ function Get-CLLogonAccountSections {
     [void]$logonBoxes.Add(@{ Title = 'FAILED SIGN-INS HERE (last 24 hours)'; Rows = $logonRows.ToArray() })
 
     # what you can do: the keys in words, then what the reasons point to
-    $logonRows = New-Object -TypeName System.Collections.ArrayList
+    $logonRows = [System.Collections.ArrayList]::new()
     $logonFixes = @(Get-CLSysValue -Object $logonState -Name 'Fixes' | Where-Object { $_ })
     if ($logonFixes -contains 'U') {
         [void]$logonRows.Add(@{ T = 'event'; In = 3; V = 'U  Unlock the account. It keeps its password.' })
@@ -35065,7 +35265,7 @@ function Get-CLLogonAccountSections {
     if ($logonFixes -contains 'E') { [void]$logonRows.Add(@{ T = 'event'; In = 3; V = 'E  Switch the account on. Someone may have switched it off on purpose.' }) }
     if ($logonFixes -contains 'M') { [void]$logonRows.Add(@{ T = 'event'; In = 3; V = 'M  Stop asking for a new password. The current password keeps working.' }) }
     $logonSaid = @{}
-    $logonHints = New-Object -TypeName System.Collections.ArrayList
+    $logonHints = [System.Collections.ArrayList]::new()
     # nobody types the password or the name of a computer account, so the advice for people does not fit it
     $logonPc = ($true -eq (Get-CLSysValue -Object (Get-CLSysValue -Object $Account -Name 'Key') -Name 'IsComputer'))
     if ($logonPc) {
@@ -35720,7 +35920,7 @@ function Get-CLLogonPutBackItems {
     # The account comes first and how it stands is the note at the right: a narrow list cuts the end of the text.
     # -> ,items for Select-CLListItem (Tag = the record's Id)
     param([object[]]$Records, [int]$Max = 50)
-    $logonOut = New-Object -TypeName System.Collections.ArrayList
+    $logonOut = [System.Collections.ArrayList]::new()
     foreach ($logonRec in @($Records | Where-Object { $null -ne $_ })) {
         if ($logonOut.Count -ge $Max) { break }
         $logonKind = [string](Get-CLSysValue -Object $logonRec -Name 'Kind')
@@ -36191,7 +36391,7 @@ function ConvertTo-CLLdapVerdict {
     elseif ($ldapWin.CoverageOk -and -not $ldapNoLog) { $ldapEvents = 'silent' }
 
     # the evidence in words
-    $ldapFacts = New-Object System.Collections.Generic.List[string]
+    $ldapFacts = [System.Collections.Generic.List[string]]::new()
     if ($null -ne $ldapYesAt) {
         $ldapN = ConvertTo-CLLdapInt -Value (Get-CLLdapField -InputObject $Evidence -Name 'Count2888')
         $ldapWhat = 'unprotected sign-ins were'
@@ -36264,7 +36464,7 @@ function ConvertTo-CLLdapVerdict {
     }
     if ($ldapOut.Verdict -ne 'CannotTell') { $ldapOut.Tag = '[INFO]' }
     if ($ldapOut.Verdict -eq 'Refuses' -and $ldapOut.Strength -eq 'Confirmed') { $ldapOut.Tag = '[ OK ]' }
-    $ldapLines = New-Object System.Collections.Generic.List[string]
+    $ldapLines = [System.Collections.Generic.List[string]]::new()
     if ($ldapFacts.Count -gt 0) { $ldapLines.Add('Evidence: ' + ($ldapFacts.ToArray() -join '; ') + '.') }
     if ($ldapNote) { $ldapLines.Add($ldapNote) }
     $ldapLines.Add('Setting: ' + (Get-CLLdapSettingText -Evidence $Evidence))
@@ -36300,8 +36500,8 @@ function ConvertFrom-CLLdapSanBytes {
     if ($null -eq $Bytes -or $Bytes.Length -lt 2 -or [int]$Bytes[0] -ne 0x30) { return $ldapOut }
     $ldapSeq = Get-CLLdapDerLength -Bytes $Bytes -Offset 1
     if ($null -eq $ldapSeq) { return $ldapOut }
-    $ldapDns = New-Object System.Collections.Generic.List[string]
-    $ldapIps = New-Object System.Collections.Generic.List[string]
+    $ldapDns = [System.Collections.Generic.List[string]]::new()
+    $ldapIps = [System.Collections.Generic.List[string]]::new()
     $ldapPos = [int]$ldapSeq.Next
     $ldapEnd = $ldapPos + [int]$ldapSeq.Length
     while ($ldapPos -lt $ldapEnd) {
@@ -36388,7 +36588,7 @@ function ConvertTo-CLLdapCertSummary {
     }
     if (-not $DcFqdn) { return $ldapOut }
     $ldapOut.NameOk = Test-CLLdapNameMatch -Name $DcFqdn -DnsNames $ldapOut.DnsNames -IpAddresses $ldapOut.IpAddresses -SubjectCn $ldapCn
-    $ldapWhy = New-Object System.Collections.Generic.List[string]
+    $ldapWhy = [System.Collections.Generic.List[string]]::new()
     if ($ldapNow -ge $ldapOut.NotAfter) { $ldapWhy.Add('it expired on ' + (Format-CLLdapTime -Value $ldapOut.NotAfter -DateOnly)) }
     elseif ($ldapNow -lt $ldapOut.NotBefore) { $ldapWhy.Add('it is not valid before ' + (Format-CLLdapTime -Value $ldapOut.NotBefore)) }
     if (-not $ldapAuth) { $ldapWhy.Add('no Server Authentication purpose') }
@@ -36508,7 +36708,7 @@ function Get-CLLdapEvents {
     # -> @{ LogMissing; AccessDenied; Events [@{ Id; Time; Provider; Props [string[]] }]; Stopped 'cap'|'time'|''; Error }
     param([string]$Query, [int]$Max = 200, [int]$BudgetSec = 15, [switch]$Forward)
     $ldapOut = [pscustomobject]@{ LogMissing = $false; AccessDenied = $false; Events = [object[]]@(); Stopped = ''; Error = '' }
-    $ldapList = New-Object System.Collections.Generic.List[object]
+    $ldapList = [System.Collections.Generic.List[object]]::new()
     $ldapReader = $null
     $ldapWatch = [System.Diagnostics.Stopwatch]::StartNew()
     try {
@@ -36521,7 +36721,7 @@ function Get-CLLdapEvents {
             $ldapEv = $ldapReader.ReadEvent([TimeSpan]::FromSeconds(10))
             if ($null -eq $ldapEv) { break }
             try {
-                $ldapProps = New-Object System.Collections.Generic.List[string]
+                $ldapProps = [System.Collections.Generic.List[string]]::new()
                 foreach ($ldapP in $ldapEv.Properties) { $ldapProps.Add([string]$ldapP.Value) }
                 $ldapList.Add([pscustomobject]@{ Id = [int]$ldapEv.Id; Time = $ldapEv.TimeCreated; Provider = [string]$ldapEv.ProviderName; Props = [string[]]$ldapProps.ToArray() })
             } finally {
@@ -36650,7 +36850,7 @@ function Get-CLLdapStoreCertificates {
     try {
         $ldapSt = New-Object -TypeName System.Security.Cryptography.X509Certificates.X509Store -ArgumentList $Store, ([System.Security.Cryptography.X509Certificates.StoreLocation]::LocalMachine)
         $ldapSt.Open([System.Security.Cryptography.X509Certificates.OpenFlags]::ReadOnly -bor [System.Security.Cryptography.X509Certificates.OpenFlags]::OpenExistingOnly)
-        $ldapList = New-Object System.Collections.Generic.List[object]
+        $ldapList = [System.Collections.Generic.List[object]]::new()
         foreach ($ldapC in $ldapSt.Certificates) { $ldapList.Add($ldapC) }
         $ldapOut.Items = [object[]]$ldapList.ToArray()
         $ldapOut.Ok = $true
@@ -36678,7 +36878,7 @@ function Get-CLLdapNtdsStoreThumbprints {
     # SEAM. Thumbprints in the directory service's own certificate store (a certificate there wins over the computer
     # store). .NET cannot open a service store, so the names are read from the registry. Throws, in plain words, when
     # Windows does not let it read them: "none" is an answer the caller acts on.
-    $ldapList = New-Object System.Collections.Generic.List[string]
+    $ldapList = [System.Collections.Generic.List[string]]::new()
     $ldapBase = $null
     $ldapKey = $null
     try {
@@ -36704,7 +36904,7 @@ function Get-CLLdapCertificateState {
     $ldapOwn = [string[]]@()
     $ldapOwnWhy = ''
     try { $ldapOwn = [string[]](Get-CLLdapNtdsStoreThumbprints) } catch { $ldapOwnWhy = ConvertTo-CLErrorLine $_ }
-    $ldapAll = New-Object System.Collections.Generic.List[object]
+    $ldapAll = [System.Collections.Generic.List[object]]::new()
     foreach ($ldapC in @($ldapRead.Items)) {
         $ldapSum = ConvertTo-CLLdapCertSummary -Certificate $ldapC -DcFqdn $DcFqdn
         if ($null -ne $ldapSum) { $ldapAll.Add($ldapSum) }
@@ -36721,7 +36921,7 @@ function Get-CLLdapCertificateState {
 
 function Get-CLLdapOpenRecords {
     # The changes of this screen that can still be put back, newest first (saved but unfinished ones too). Never throws.
-    $ldapList = New-Object System.Collections.Generic.List[object]
+    $ldapList = [System.Collections.Generic.List[object]]::new()
     try {
         foreach ($ldapRec in @(Get-CLChangeRecord -Feature 'ldap')) {
             if ($null -eq $ldapRec) { continue }
@@ -36829,7 +37029,7 @@ function Resolve-CLLdapSrvRecord {
     if ($Server) { $ldapArgs['Server'] = $Server }
     $ldapQ = Invoke-CLTimedCommand -Command 'Resolve-DnsName' -Parameters $ldapArgs -TimeoutSec $TimeoutSec
     if ($null -eq $ldapQ) { $ldapOut.Message = 'DNS did not answer.'; return $ldapOut }
-    $ldapRecs = New-Object System.Collections.Generic.List[object]
+    $ldapRecs = [System.Collections.Generic.List[object]]::new()
     foreach ($ldapR in @($ldapQ.Items | Where-Object { $null -ne $_ })) {
         $ldapTarget = Get-CLLdapField -InputObject $ldapR -Name 'NameTarget'
         if ($ldapTarget) {
@@ -36862,7 +37062,7 @@ function Get-CLLdapDcList {
     param([string]$Domain, [string]$Forest, [string]$DnsServer, [int]$Max = 10)
     $ldapOut = [pscustomobject]@{ Ok = $false; Dcs = [object[]]@(); Rest = [string[]]@(); Message = '' }
     if (-not $Domain) { $ldapOut.Message = 'The domain name is not known.'; return $ldapOut }
-    $ldapNames = New-Object System.Collections.Generic.List[string]
+    $ldapNames = [System.Collections.Generic.List[string]]::new()
     $ldapAddr = @{}
     if ($DnsServer) {
         $ldapFind = Find-CLDomainController -Domain $Domain -Server $DnsServer -NoRetry
@@ -36883,7 +37083,7 @@ function Get-CLLdapDcList {
         $ldapGcSrv = Resolve-CLLdapSrvRecord -Name ('_gc._tcp.' + $Forest) -Server $DnsServer
         foreach ($ldapR in @($ldapGcSrv.Records)) { if ($null -ne $ldapR) { $ldapGc[([string]$ldapR.Target).ToLowerInvariant()] = $true } }
     }
-    $ldapList = New-Object System.Collections.Generic.List[object]
+    $ldapList = [System.Collections.Generic.List[object]]::new()
     foreach ($ldapN in $ldapNames) {
         if ($ldapList.Count -ge $Max) { break }
         $ldapKey = $ldapN.ToLowerInvariant()
@@ -36901,7 +37101,7 @@ function Get-CLLdapDcList {
 function ConvertTo-CLLdapChainWords {
     # Pure. Why a certificate is not trusted, in plain words, from the chain flags Windows gives.
     param([AllowNull()][string[]]$ChainStatus)
-    $ldapList = New-Object System.Collections.Generic.List[string]
+    $ldapList = [System.Collections.Generic.List[string]]::new()
     foreach ($ldapFlag in @($ChainStatus | Where-Object { $_ })) {
         $ldapText = [string]$ldapFlag
         if ($ldapText -match '(?i)UntrustedRoot') { $ldapText = 'the root is not in its Trusted Root store' }
@@ -37064,7 +37264,7 @@ function Get-CLLdapServerCheck {
         if ($null -ne $ldapFlags -and ([int64]$ldapFlags -band 4) -ne 0) { $ldapOut.IsGc = $true }
     }
     if (-not $ldapOut.Fqdn) { $ldapOut.Fqdn = $Address }
-    $ldapEnds = New-Object System.Collections.Generic.List[object]
+    $ldapEnds = [System.Collections.Generic.List[object]]::new()
     $ldapEnds.Add((Test-CLLdapTlsEndpoint -Address $Address -TargetName $ldapOut.Fqdn -Port 636))
     $ldapEnds.Add((Test-CLLdapTlsEndpoint -Address $Address -TargetName $ldapOut.Fqdn -Port 389 -StartTls))
     if ($ldapOut.IsGc) { $ldapEnds.Add((Test-CLLdapTlsEndpoint -Address $Address -TargetName $ldapOut.Fqdn -Port 3269)) }
@@ -37113,7 +37313,7 @@ function Get-CLLdapCheck {
         CheckedOn = [string](Get-CLLdapField -InputObject $Context -Name 'ComputerName'); OsName = [string](Get-CLLdapField -InputObject $Context -Name 'OsName')
         Build = ConvertTo-CLLdapInt -Value (Get-CLLdapField -InputObject $Context -Name 'Build'); Resolves = $null; NeedTarget = $false; Message = ''
     }
-    $ldapDone = New-Object System.Collections.Generic.List[object]
+    $ldapDone = [System.Collections.Generic.List[object]]::new()
     $ldapDns = ''
     $ldapKnown = [object[]]@()
     $ldapList = $null
@@ -37209,7 +37409,7 @@ function Get-CLLdapCheck {
     $ldapOut.Ok = $true
     foreach ($ldapS in $ldapDone) {
         if (-not $ldapS.Checked -or -not $ldapS.Reachable) { continue }
-        $ldapParts = New-Object System.Collections.Generic.List[string]
+        $ldapParts = [System.Collections.Generic.List[string]]::new()
         foreach ($ldapE in @($ldapS.Endpoints)) {
             $ldapWord = [string]$ldapE.Port
             if ($ldapE.Mode -eq 'starttls') { $ldapWord += ' StartTLS' }
@@ -37245,7 +37445,7 @@ function Get-CLLdapCertText {
 function Get-CLLdapVerdictLines {
     # Pure. The signing answer for one domain controller as report lines (tag, sentence, what it means, evidence).
     param($Server, [string]$OsName, [switch]$Local)
-    $ldapL = New-Object System.Collections.Generic.List[string]
+    $ldapL = [System.Collections.Generic.List[string]]::new()
     $ldapV = Get-CLLdapField -InputObject $Server -Name 'Verdict'
     $ldapName = [string](Get-CLLdapField -InputObject $Server -Name 'Fqdn')
     if ($null -eq $ldapV) { return , [string[]]@() }
@@ -37277,7 +37477,7 @@ function Get-CLLdapStoreLines {
     # Pure. The certificates of this domain controller's own store as report lines: which one Active Directory can use
     # for LDAPS, and why the others do not qualify.
     param($Check)
-    $ldapL = New-Object System.Collections.Generic.List[string]
+    $ldapL = [System.Collections.Generic.List[string]]::new()
     $ldapState = Get-CLLdapField -InputObject $Check -Name 'Certificates'
     if ($null -eq $ldapState) { return , [string[]]@() }
     $ldapHost = ([string](Get-CLLdapField -InputObject $Check -Name 'LocalDc')).Split('.')[0]
@@ -37321,7 +37521,7 @@ function Get-CLLdapUnprotectedLines {
     # Pure. The section about recent unprotected sign-ins of a domain controller: daily counts (events 2887/2888) and,
     # when Windows records them, the machines (event 2889).
     param($Check, [string]$Since)
-    $ldapL = New-Object System.Collections.Generic.List[string]
+    $ldapL = [System.Collections.Generic.List[string]]::new()
     $ldapE = Get-CLLdapField -InputObject $Check -Name 'Evidence'
     if ($null -eq $ldapE) {
         $ldapL.Add('  [INFO] Run Check on a domain controller to see them (they are in its Directory Service log).')
@@ -37331,7 +37531,7 @@ function Get-CLLdapUnprotectedLines {
     if ($ldapMsg) { $ldapL.Add('  [ ?? ] ' + $ldapMsg) }
     $ldapNow = Get-CLLdapField -InputObject $Check -Name 'CheckedAt'
     if (-not ($ldapNow -is [datetime])) { $ldapNow = Get-Date }
-    $ldapCounted = New-Object System.Collections.Generic.List[string]
+    $ldapCounted = [System.Collections.Generic.List[string]]::new()
     foreach ($ldapK in @(@('Accepted2887', 'accepted', '2887'), @('Refused2888', 'refused', '2888'))) {
         $ldapN = Get-CLLdapField -InputObject $ldapE -Name $ldapK[0]
         $ldapT = Get-CLLdapField -InputObject $ldapN -Name 'Time'
@@ -37381,7 +37581,7 @@ function Get-CLLdapUnprotectedLines {
 function Get-CLLdapNextSteps {
     # Pure. What to do next, at most four steps, most useful first.
     param($Check)
-    $ldapL = New-Object System.Collections.Generic.List[string]
+    $ldapL = [System.Collections.Generic.List[string]]::new()
     $ldapDcs = @(Get-CLLdapField -InputObject $Check -Name 'Dcs' | Where-Object { $null -ne $_ })
     $ldapLocal = ([string](Get-CLLdapField -InputObject $Check -Name 'Role') -eq 'DC')
     $ldapGood = $null
@@ -37434,7 +37634,7 @@ function Get-CLLdapCheckLines {
     # the viewer, nothing is cut. -Since = when the toolbox switched the per-machine records on.
     param($Check, [string]$Since)
     if ($null -eq $Check) { return , [string[]]@('  [ ?? ] There is nothing to show.') }
-    $ldapL = New-Object System.Collections.Generic.List[string]
+    $ldapL = [System.Collections.Generic.List[string]]::new()
     $ldapRole = [string](Get-CLLdapField -InputObject $Check -Name 'Role')
     $ldapDcs = @(Get-CLLdapField -InputObject $Check -Name 'Dcs' | Where-Object { $null -ne $_ })
     $ldapLocal = ($ldapRole -eq 'DC')
@@ -37528,7 +37728,7 @@ function Get-CLLdapCheckLines {
 
     $ldapL.Add('RAW VALUES (FOR SUPPORT)')
     if ($null -ne $ldapPol) {
-        $ldapParts = New-Object System.Collections.Generic.List[string]
+        $ldapParts = [System.Collections.Generic.List[string]]::new()
         $ldapWant = @('LDAPServerIntegrity')
         if ($Check.Build -ge 26100) { $ldapWant += 'LDAPServerEnforceIntegrity' }
         foreach ($ldapN in $ldapWant) { if (-not $ldapPol.Raw.Contains($ldapN)) { $ldapParts.Add($ldapN + '=(absent)') } }
@@ -37570,7 +37770,7 @@ function ConvertTo-CLLdapCard {
         MoreDcs = (ConvertTo-CLLdapInt -Value (Get-CLLdapField -InputObject $Check -Name 'MoreDcs')); DcNote = [string](Get-CLLdapField -InputObject $Check -Name 'DcNote'); ConnectBy = ''; ConnectNote = ''; BindDn = ''; BindUpn = ''; BindAccount = ''
         GroupName = ''; GroupDn = ''; Filters = [object[]]@(); FilterNotes = [string[]]@(); RootHost = ''; RootRawData = $null; RootThumbprint = ''
     }
-    $ldapList = New-Object System.Collections.Generic.List[object]
+    $ldapList = [System.Collections.Generic.List[object]]::new()
     $ldapBest = $null
     $ldapBestRank = -1
     foreach ($ldapD in @(Get-CLLdapField -InputObject $Check -Name 'Dcs' | Where-Object { $null -ne $_ })) {
@@ -37616,7 +37816,7 @@ function ConvertTo-CLLdapCard {
         if ($ldapSam -and $ldapCard.NetBios) { $ldapCard.BindAccount = $ldapCard.NetBios + '\' + $ldapSam }
     }
     $ldapUsers = '(&(objectCategory=person)(objectClass=user)'
-    $ldapFilters = New-Object System.Collections.Generic.List[object]
+    $ldapFilters = [System.Collections.Generic.List[object]]::new()
     $ldapFilters.Add([pscustomobject]@{ Label = 'Enabled users'; Value = ($ldapUsers + '(!(userAccountControl:1.2.840.113556.1.4.803:=2)))') })
     if ($null -ne $Group) {
         $ldapCard.GroupName = [string](Get-CLLdapField -InputObject $Group -Name 'Name')
@@ -37624,7 +37824,7 @@ function ConvertTo-CLLdapCard {
         $ldapDn = ConvertTo-CLDomLdapFilterValue -Value $ldapCard.GroupDn
         $ldapSid = [string](Get-CLLdapField -InputObject $Group -Name 'Sid')
         if ($ldapSid -notmatch '^S-1-[0-9]+(-[0-9]+)+$') { $ldapSid = '' }
-        $ldapNotes = New-Object System.Collections.Generic.List[string]
+        $ldapNotes = [System.Collections.Generic.List[string]]::new()
         $ldapFilters.Add([pscustomobject]@{ Label = 'Group members'; Value = ($ldapUsers + '(memberOf=' + $ldapDn + '))') })
         # Active Directory's nested rule finds nobody by a DN with a backslash in it (a comma in the name of the group, or of an
         # OU above it); the group's SID works for every group (measured on Server 2022 and 2025)
@@ -37650,7 +37850,7 @@ function Get-CLLdapCardRows {
     # Pure. The card as rows, for the page, the classic text and the export file:
     # @{ Type 'head'|'pair'|'text'|'sub'|'hint'; Label; Value }
     param($Card)
-    $ldapR = New-Object System.Collections.Generic.List[object]
+    $ldapR = [System.Collections.Generic.List[object]]::new()
     $ldapHint = { param($ldapHintText) $ldapR.Add(@{ Type = 'hint'; Label = ''; Value = $ldapHintText }) }
     $ldapPair = { param($ldapPairLabel, $ldapPairValue) if (-not $ldapPairValue) { $ldapPairValue = '(not known)' }; $ldapR.Add(@{ Type = 'pair'; Label = $ldapPairLabel; Value = [string]$ldapPairValue }) }
     if ($null -eq $Card) { & $ldapHint 'Reading the domain controllers...'; return , [object[]]$ldapR.ToArray() }
@@ -37702,7 +37902,7 @@ function Get-CLLdapCardLines {
     # Pure. The card as plain lines: the classic page, the clipboard and the export file. Every value is on one line, so
     # it can be copied whole.
     param($Card, [switch]$ForFile)
-    $ldapL = New-Object System.Collections.Generic.List[string]
+    $ldapL = [System.Collections.Generic.List[string]]::new()
     foreach ($ldapR in (Get-CLLdapCardRows -Card $Card)) {
         if ($ldapR.Type -eq 'head') { $ldapL.Add($ldapR.Value) }
         elseif ($ldapR.Type -eq 'pair') { $ldapL.Add('  ' + ([string]$ldapR.Label).PadRight(19) + $ldapR.Value) }
@@ -37799,7 +37999,7 @@ function Export-CLLdapCertificate {
     if ($null -eq $RawData -or $RawData.Length -eq 0) { $ldapOut.Message = 'There is no certificate to export.'; return $ldapOut }
     $ldapDir = Initialize-CLLdapExportFolder
     if (-not $ldapDir.Ok) { $ldapOut.Message = $ldapDir.Message; return $ldapOut }
-    $ldapFiles = New-Object System.Collections.Generic.List[string]
+    $ldapFiles = [System.Collections.Generic.List[string]]::new()
     try {
         foreach ($ldapExt in @('.cer', '.pem')) {
             $ldapPath = $ldapDir.Path + '\' + (Get-CLLdapExportName -Kind $Kind -HostName $HostName -Thumbprint $Thumbprint -Extension $ldapExt)
@@ -37829,7 +38029,7 @@ function Export-CLLdapCard {
     $ldapPath = $ldapDir.Path + '\' + (Get-CLLdapExportName -Kind 'card' -Domain $Domain -When $ldapNow)
     $ldapSaved = Save-CLLdapFile -Path $ldapPath -Bytes ([System.Text.Encoding]::UTF8.GetBytes(($ldapText -join "`r`n") + "`r`n"))
     if (-not $ldapSaved.Ok) { $ldapOut.Message = $ldapSaved.Message; return $ldapOut }
-    $ldapFiles = New-Object System.Collections.Generic.List[string]
+    $ldapFiles = [System.Collections.Generic.List[string]]::new()
     $ldapFiles.Add($ldapPath)
     $ldapOut.Ok = $true
     $ldapRaw = $RootRawData
@@ -38181,11 +38381,11 @@ function Remove-CLLdapExportFile {
     # -> @{ Deleted [string[]]; Left [string[]] (not ours, or changed); Stuck [string[]] (ours, but Windows did not delete
     #       them); Problem ('' or why nothing may be deleted in this folder) }
     param([AllowNull()][string[]]$Files, [string]$HostName, [string]$Thumbprint)
-    $ldapGone = New-Object System.Collections.Generic.List[string]
-    $ldapLeft = New-Object System.Collections.Generic.List[string]
-    $ldapStuck = New-Object System.Collections.Generic.List[string]
+    $ldapGone = [System.Collections.Generic.List[string]]::new()
+    $ldapLeft = [System.Collections.Generic.List[string]]::new()
+    $ldapStuck = [System.Collections.Generic.List[string]]::new()
     $ldapDir = Get-CLLdapExportFolder
-    $ldapWant = New-Object System.Collections.Generic.List[string]
+    $ldapWant = [System.Collections.Generic.List[string]]::new()
     $ldapAll = @($Files | Where-Object { $_ })
     foreach ($ldapExt in @('.cer', '.pem')) { $ldapAll += ($ldapDir + '\' + (Get-CLLdapExportName -Kind 'lab' -HostName $HostName -Thumbprint $Thumbprint -Extension $ldapExt)) }
     foreach ($ldapF in $ldapAll) { if (-not ($ldapWant.ToArray() -contains [string]$ldapF)) { $ldapWant.Add([string]$ldapF) } }
@@ -38251,7 +38451,7 @@ function Remove-CLLdapLabCertificate {
         }
         $ldapShort = '(unknown)'
         if ($ldapThumb.Length -ge 8) { $ldapShort = $ldapThumb.Substring(0, 8) + '...' }
-        $ldapSay = New-Object System.Collections.Generic.List[string]
+        $ldapSay = [System.Collections.Generic.List[string]]::new()
         if ($null -eq $ldapMine -and $null -eq $ldapTrust -and -not $ldapThumb) {
             $ldapSay.Add('The toolbox had not made a certificate yet, so there was nothing to remove.')
         } elseif ($null -eq $ldapMine) {
@@ -38400,7 +38600,7 @@ function Get-CLLdapActiveProfiles {
         return $ldapOut
     }
     $ldapNics = @(Get-CLSysAdapters | Where-Object { $null -ne $_ })
-    $ldapList = New-Object System.Collections.Generic.List[object]
+    $ldapList = [System.Collections.Generic.List[object]]::new()
     foreach ($ldapP in @($ldapQ.Items | Where-Object { $null -ne $_ })) {
         $ldapCat = [string](Get-CLLdapField -InputObject $ldapP -Name 'NetworkCategory')
         $ldapName = ''
@@ -38410,7 +38610,7 @@ function Get-CLLdapActiveProfiles {
         if (-not $ldapName) { continue }
         $ldapAlias = [string](Get-CLLdapField -InputObject $ldapP -Name 'InterfaceAlias')
         $ldapIndex = [string](Get-CLLdapField -InputObject $ldapP -Name 'InterfaceIndex')
-        $ldapIps = New-Object System.Collections.Generic.List[string]
+        $ldapIps = [System.Collections.Generic.List[string]]::new()
         foreach ($ldapN in $ldapNics) {
             if ([string]$ldapN.InterfaceIndex -ne $ldapIndex) { continue }
             foreach ($ldapA in @($ldapN.Addresses)) { $ldapIps.Add([string]$ldapA.Address) }
@@ -38474,7 +38674,7 @@ function Get-CLLdapPortResult {
     param([int]$Port, [string]$Label, [AllowNull()][AllowEmptyCollection()][object[]]$Verdicts)
     $ldapRank = @{ 'firewall-off' = 0; 'allowed' = 1; 'no-rule' = 2; 'ignored' = 3; 'blocked' = 4; 'unknown' = 5 }
     $ldapWorst = ''
-    $ldapNames = New-Object System.Collections.Generic.List[string]
+    $ldapNames = [System.Collections.Generic.List[string]]::new()
     foreach ($ldapV in @($Verdicts | Where-Object { $null -ne $_ })) {
         $ldapWord = [string](Get-CLLdapField -InputObject $ldapV -Name 'Verdict')
         $ldapIs = 'unknown'
@@ -38521,10 +38721,10 @@ function Get-CLLdapFirewallState {
             if (@($ldapUse.Items | ForEach-Object { $_.ProfileName }) -notcontains [string](Get-CLLdapField -InputObject $ldapP -Name 'Name')) { continue }
             if ([string](Get-CLLdapField -InputObject $ldapP -Name 'AllowLocalFirewallRules') -eq 'False') { $ldapOut.LocalRulesAllowed = $false }
         }
-        $ldapPorts = New-Object System.Collections.Generic.List[object]
+        $ldapPorts = [System.Collections.Generic.List[object]]::new()
         foreach ($ldapPair in @(@(636, 'LDAPS'), @(3269, 'global catalog over TLS'))) {
             $ldapTarget = @{ Protocol = 'TCP'; Port = [int]$ldapPair[0]; IcmpType = 0; Program = '%SystemRoot%\System32\lsass.exe'; Service = ''; DynamicRpc = $false; Label = [string]$ldapPair[1] }
-            $ldapAll = New-Object System.Collections.Generic.List[object]
+            $ldapAll = [System.Collections.Generic.List[object]]::new()
             foreach ($ldapA in $ldapUse.Items) {
                 $ldapV = Resolve-CLNfwInboundVerdict -Firewall $ldapFw -ProfileName $ldapA.ProfileName -InterfaceAlias $ldapA.Alias -AdapterAddresses $ldapA.Addresses -Target $ldapTarget
                 $ldapAll.Add($ldapV)
@@ -38724,7 +38924,7 @@ function Test-CLLdapSignIn {
         $ldapEnc = 'LDAPS (SSL/TLS)'
         if ($Mode -eq 'starttls') { $ldapWord = 'StartTLS'; $ldapEnc = 'StartTLS' } elseif ($Mode -eq 'gc') { $ldapWord = 'the global catalog over TLS' }
         if ($ldapOut.Protocol) { $ldapWord += ' (' + $ldapOut.Protocol + ')' }
-        $ldapSay = New-Object System.Collections.Generic.List[string]
+        $ldapSay = [System.Collections.Generic.List[string]]::new()
         $ldapSay.Add(('Signed in as {0} over {1} to {2}:{3}.' -f $ldapOut.Identity, $ldapWord, $TargetName, $Port))
         if ($ldapOut.Dn) { $ldapSay.Add('The directory sees this account as: ' + $ldapOut.Dn) }
         $ldapSay.Add('Values for the appliance:')
@@ -38814,7 +39014,7 @@ function Get-CLLdapUndoItems {
     # Pure. The put-back list: the newest 20 saved changes that can still be put back, newest first. Tag 'chg:<Id>'.
     param([AllowNull()][AllowEmptyCollection()][object[]]$Records)
     $ldapKeys = '123456789ABCDEFGHIJK'
-    $ldapList = New-Object System.Collections.Generic.List[object]
+    $ldapList = [System.Collections.Generic.List[object]]::new()
     foreach ($ldapRec in @($Records | Where-Object { $null -ne $_ })) {
         if ($ldapList.Count -ge $ldapKeys.Length) { break }
         $ldapWhen = Format-CLLdapTime -Value (Get-CLLdapField -InputObject $ldapRec -Name 'Created')
@@ -38831,7 +39031,7 @@ function Get-CLLdapSignInEndpoints {
     # A fresh look at the three encrypted connections of one domain controller, by name, the way the test sign-in uses them.
     # No sign-in. -> @{ Endpoints }
     param([string]$TargetName)
-    $ldapList = New-Object System.Collections.Generic.List[object]
+    $ldapList = [System.Collections.Generic.List[object]]::new()
     foreach ($ldapP in @(636, 389, 3269)) { $ldapList.Add((Test-CLLdapTlsEndpoint -Address $TargetName -TargetName $TargetName -Port $ldapP -StartTls:($ldapP -eq 389))) }
     return [pscustomobject]@{ Endpoints = [object[]]$ldapList.ToArray() }
 }
@@ -38839,7 +39039,7 @@ function Get-CLLdapSignInEndpoints {
 function Get-CLLdapServedText {
     # Which encrypted connections answer now, for "LDAPS now works". The caller has just seen port 636 work.
     param([string]$DcFqdn)
-    $ldapParts = New-Object System.Collections.Generic.List[string]
+    $ldapParts = [System.Collections.Generic.List[string]]::new()
     $ldapParts.Add('port 636')
     if ((Test-CLLdapTlsEndpoint -Address $DcFqdn -TargetName $DcFqdn -Port 389 -StartTls).Status -eq 'ok') { $ldapParts.Add('StartTLS on port 389') }
     if ((Test-CLLdapTlsEndpoint -Address $DcFqdn -TargetName $DcFqdn -Port 3269).Status -eq 'ok') { $ldapParts.Add('global catalog on 3269') }
@@ -38932,7 +39132,7 @@ function Get-CLLdapMenuFooter {
     param($Context)
     $ldapRole = [string](Get-CLLdapField -InputObject $Context -Name 'Role')
     $ldapDomain = [string](Get-CLLdapField -InputObject $Context -Name 'Domain')
-    $ldapL = New-Object System.Collections.Generic.List[string]
+    $ldapL = [System.Collections.Generic.List[string]]::new()
     if ($ldapRole -eq 'DC') {
         $ldapL.Add(('This server is a domain controller of {0} ({1}).' -f $ldapDomain, (Get-CLLdapField -InputObject $Context -Name 'OsName')))
         $ldapLab = Get-CLLdapField -InputObject $Context -Name 'LabCertificate'
@@ -39251,7 +39451,7 @@ function Get-CLLdapDcItems {
     param($Check)
     $ldapKeys = '123456789ABCDEFGHIJK'
     $ldapSrvs = @((ConvertTo-CLLdapCard -Check $Check).Servers)
-    $ldapList = New-Object System.Collections.Generic.List[object]
+    $ldapList = [System.Collections.Generic.List[object]]::new()
     $ldapDcs = @($Check.Dcs)
     for ($ldapI = 0; $ldapI -lt [Math]::Min($ldapDcs.Count, $ldapKeys.Length); $ldapI++) {
         $ldapD = $ldapDcs[$ldapI]
@@ -39266,7 +39466,7 @@ function Get-CLLdapDcItems {
 function Get-CLLdapModeItems {
     # Pure. The three connections of the test sign-in. One that this computer would not trust with a password is off.
     param($Look)
-    $ldapList = New-Object System.Collections.Generic.List[object]
+    $ldapList = [System.Collections.Generic.List[object]]::new()
     foreach ($ldapM in @(
             @('1', 'ldaps', 636, 'LDAPS (port 636)', 'The whole connection is encrypted from the start. Most appliances call this "SSL" or "LDAPS".'),
             @('2', 'starttls', 389, 'StartTLS (port 389)', 'Starts as plain LDAP, then switches to encryption before the password is sent. PAN-OS "Require SSL/TLS secured connection" uses this.'),
@@ -40294,7 +40494,7 @@ function Get-CLEdrInventory {
     param([object[]]$Table = @())
     $ProgressPreference = 'SilentlyContinue'
     $edrClock = [System.Diagnostics.Stopwatch]::StartNew()
-    $edrProblems = New-Object System.Collections.Generic.List[string]
+    $edrProblems = [System.Collections.Generic.List[string]]::new()
     $edrOut = [pscustomobject]@{
         Ok = $false; Message = ''; Problems = [string[]]@(); Seconds = 0.0; Services = @(); Processes = @(); Uninstall = @()
         PathHits = @{}; RegHits = @{}; EventLogs = (New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase))
@@ -40382,34 +40582,34 @@ function Find-CLEdrAgents {
         $edrKeys = @([string]$edrSvc.Name)
         if ([string]$edrSvc.DisplayName -ne '' -and [string]$edrSvc.DisplayName -ne [string]$edrSvc.Name) { $edrKeys += [string]$edrSvc.DisplayName }
         foreach ($edrKey in $edrKeys) {
-            if (-not $edrSvcIndex.ContainsKey($edrKey)) { $edrSvcIndex[$edrKey] = New-Object System.Collections.Generic.List[object] }
+            if (-not $edrSvcIndex.ContainsKey($edrKey)) { $edrSvcIndex[$edrKey] = [System.Collections.Generic.List[object]]::new() }
             $edrSvcIndex[$edrKey].Add($edrSvc)
         }
         if ([string]$edrSvc.Kind -eq 'Driver') {
             # A driver is recognised by its image file; by its key only when Windows does not name the file.
             $edrKey = [string]$edrSvc.File
             if ($edrKey -eq '') { $edrKey = 'key:' + [string]$edrSvc.Name }
-            if (-not $edrDrvIndex.ContainsKey($edrKey)) { $edrDrvIndex[$edrKey] = New-Object System.Collections.Generic.List[object] }
+            if (-not $edrDrvIndex.ContainsKey($edrKey)) { $edrDrvIndex[$edrKey] = [System.Collections.Generic.List[object]]::new() }
             $edrDrvIndex[$edrKey].Add($edrSvc)
         }
     }
     foreach ($edrItem in @($Inventory.Uninstall)) {
         $edrKey = [string]$edrItem.DisplayName
-        if (-not $edrUniIndex.ContainsKey($edrKey)) { $edrUniIndex[$edrKey] = New-Object System.Collections.Generic.List[object] }
+        if (-not $edrUniIndex.ContainsKey($edrKey)) { $edrUniIndex[$edrKey] = [System.Collections.Generic.List[object]]::new() }
         $edrUniIndex[$edrKey].Add($edrItem)
     }
     foreach ($edrItem in @($Inventory.Processes)) {
         $edrKey = [string]$edrItem.Name
-        if (-not $edrProIndex.ContainsKey($edrKey)) { $edrProIndex[$edrKey] = New-Object System.Collections.Generic.List[object] }
+        if (-not $edrProIndex.ContainsKey($edrKey)) { $edrProIndex[$edrKey] = [System.Collections.Generic.List[object]]::new() }
         $edrProIndex[$edrKey].Add($edrItem)
     }
 
-    $edrFound = New-Object System.Collections.Generic.List[object]
+    $edrFound = [System.Collections.Generic.List[object]]::new()
     foreach ($edrRow in $Table) {
         if ($edrRow['B'] -or $edrRow['T'] -eq 'N') { continue }
-        $edrEvidence = New-Object System.Collections.Generic.List[string]
-        $edrGeneral = New-Object System.Collections.Generic.List[string]
-        $edrNames = New-Object System.Collections.Generic.List[string]
+        $edrEvidence = [System.Collections.Generic.List[string]]::new()
+        $edrGeneral = [System.Collections.Generic.List[string]]::new()
+        $edrNames = [System.Collections.Generic.List[string]]::new()
         $edrRunning = $false
         $edrInstalled = $false
         $edrTrace = $false
@@ -40629,7 +40829,7 @@ function Get-CLEdrMakerName {
 function Get-CLEdrDefenderAdvice {
     # Pure. The lines the Defender box adds: @{ Result 'WARN'|'FAIL'|'SKIP'|'INFO'; Text }, one by one (use @( )).
     param($Defender, [object[]]$Filters = @())
-    $edrRows = New-Object System.Collections.Generic.List[object]
+    $edrRows = [System.Collections.Generic.List[object]]::new()
     if ($null -eq $Defender) { return }
     if (-not $Defender.Installed) {
         $edrRows.Add([pscustomobject]@{ Result = 'SKIP'; Text = 'Defender is not installed (its PowerShell commands are missing)' })
@@ -40679,7 +40879,7 @@ function ConvertFrom-CLEdrFltmcOutput {
     #   @{ Name; Instances; Altitude [decimal]; AltitudeText; Frame }. Altitudes may have decimals (329355.5): they are
     # read with a dot whatever the format of this computer is.
     param([string]$Text)
-    $edrRows = New-Object System.Collections.Generic.List[object]
+    $edrRows = [System.Collections.Generic.List[object]]::new()
     foreach ($edrLine in ("$Text" -split '\r?\n')) {
         if ($edrLine -notmatch '^\s*(\S+)\s+(\d+)\s+(\d+(?:\.\d+)?)\s+(\d+)\s*$') { continue }
         $edrRows.Add([pscustomobject]@{
@@ -40724,7 +40924,7 @@ function Get-CLEdrFilterList {
     param()
     $edrOut = [pscustomobject]@{ Ok = $false; Message = ''; Filters = @() }
     try {
-        $edrRows = New-Object System.Collections.Generic.List[object]
+        $edrRows = [System.Collections.Generic.List[object]]::new()
         $edrSys = Get-CLSysNativePath -ChildPath ''
         foreach ($edrItem in @(ConvertFrom-CLEdrFltmcOutput -Text (Invoke-CLEdrFltmc))) {
             $edrReg = Get-CLSysRegItem -Path ('SYSTEM\CurrentControlSet\Services\' + $edrItem.Name) -Name 'ImagePath'
@@ -40767,8 +40967,8 @@ function Get-CLEdrSocketSnapshot {
     $ProgressPreference = 'SilentlyContinue'
     $edrClock = [System.Diagnostics.Stopwatch]::StartNew()
     $edrOut = [pscustomobject]@{ Ok = $false; Message = ''; Source = 'cmdlets'; Seconds = 0.0; Tcp = @(); Udp = @() }
-    $edrTcp = New-Object System.Collections.Generic.List[object]
-    $edrUdp = New-Object System.Collections.Generic.List[object]
+    $edrTcp = [System.Collections.Generic.List[object]]::new()
+    $edrUdp = [System.Collections.Generic.List[object]]::new()
     try {
         $edrWhy = ''
         $edrQuery = Invoke-CLTimedCommand -Command 'Get-NetTCPConnection' -TimeoutSec 20
@@ -40929,9 +41129,9 @@ function ConvertTo-CLEdrReach {
     # Pure. From where a listener can be reached, from its local address(es).
     #   -> @{ Kind 'All'|'Local'|'Some'; Text; Adapters [string[]]; Addresses [string[]] (not the loopback ones) }
     param([string[]]$Address, [hashtable]$AdapterMap = @{})
-    $edrOwn = New-Object System.Collections.Generic.List[string]
-    $edrNames = New-Object System.Collections.Generic.List[string]
-    $edrWords = New-Object System.Collections.Generic.List[string]
+    $edrOwn = [System.Collections.Generic.List[string]]::new()
+    $edrNames = [System.Collections.Generic.List[string]]::new()
+    $edrWords = [System.Collections.Generic.List[string]]::new()
     foreach ($edrText in @($Address)) {
         if ($edrText -eq '0.0.0.0' -or $edrText -eq '::') { return [pscustomobject]@{ Kind = 'All'; Text = 'all adapters'; Adapters = [string[]]@(); Addresses = [string[]]@() } }
         if ($edrText -match '^(127\.|::1$|::ffff:127\.)') { continue }
@@ -40974,7 +41174,7 @@ function Get-CLEdrFirewallSnapshot {
             $edrOut.Message = 'the network types could not be read: ' + ([string]$edrQuery.ErrorText).TrimEnd('.')
             return $edrOut
         }
-        $edrActive = New-Object System.Collections.Generic.List[object]
+        $edrActive = [System.Collections.Generic.List[object]]::new()
         foreach ($edrItem in @($edrQuery.Items)) {
             if ($null -eq $edrItem) { continue }
             $edrKind = 'Public'
@@ -41208,13 +41408,13 @@ function Get-CLEdrPortFindings {
     foreach ($edrRow in $PortTable) {
         if ($edrRow['R'] -eq 'O') { continue }
         $edrKey = '{0}/{1}' -f $edrRow['N'], $(if ($edrRow['T'] -eq 'U') { 'UDP' } else { 'TCP' })
-        if (-not $edrDocs.ContainsKey($edrKey)) { $edrDocs[$edrKey] = New-Object System.Collections.Generic.List[object] }
+        if (-not $edrDocs.ContainsKey($edrKey)) { $edrDocs[$edrKey] = [System.Collections.Generic.List[object]]::new() }
         $edrDocs[$edrKey].Add($edrRow)
     }
     # The ports of the products that are here, and which of them are open at all (Open) or held by their product (Held).
     # A range means one port of it, and "TCP or UDP" one of the two.
     $edrHere = @($Findings | Where-Object { $_.Level -ne 'Trace' })
-    $edrWanted = New-Object System.Collections.Generic.List[object]
+    $edrWanted = [System.Collections.Generic.List[object]]::new()
     $edrFor = @{}
     foreach ($edrItem in $edrHere) {
         foreach ($edrText in @($edrItem.Listens)) {
@@ -41225,7 +41425,7 @@ function Get-CLEdrPortFindings {
             foreach ($edrProto in $edrPorts.Protocols) {
                 foreach ($edrPort in ($edrPorts.First)..($edrPorts.Last)) {
                     $edrKey = '{0}/{1}' -f $edrPort, $edrProto
-                    if (-not $edrFor.ContainsKey($edrKey)) { $edrFor[$edrKey] = New-Object System.Collections.Generic.List[object] }
+                    if (-not $edrFor.ContainsKey($edrKey)) { $edrFor[$edrKey] = [System.Collections.Generic.List[object]]::new() }
                     $edrFor[$edrKey].Add($edrWant)
                 }
             }
@@ -41244,7 +41444,7 @@ function Get-CLEdrPortFindings {
         if (-not $edrGroups.Contains($edrName)) {
             $edrOwner = Get-CLEdrOwner -Owners $Owners -OwnerPid $edrItem.OwnerPid -Port $edrPort
             $edrProduct = Find-CLEdrOwnerProduct -Findings $edrHere -Owner $edrOwner -Owners $Owners
-            $edrGroups[$edrName] = @{ Key = $edrKey; Port = $edrPort; Proto = $edrOne.Proto; OwnerPid = $edrItem.OwnerPid; Owner = $edrOwner; Product = $edrProduct; Wants = @(); Addresses = (New-Object System.Collections.Generic.List[string]) }
+            $edrGroups[$edrName] = @{ Key = $edrKey; Port = $edrPort; Proto = $edrOne.Proto; OwnerPid = $edrItem.OwnerPid; Owner = $edrOwner; Product = $edrProduct; Wants = @(); Addresses = ([System.Collections.Generic.List[string]]::new()) }
             if ($edrFor.ContainsKey($edrKey)) {
                 $edrGroups[$edrName].Wants = @($edrFor[$edrKey].ToArray())
                 foreach ($edrWant in $edrGroups[$edrName].Wants) {
@@ -41256,7 +41456,7 @@ function Get-CLEdrPortFindings {
         if (-not $edrGroups[$edrName].Addresses.Contains([string]$edrItem.LocalAddress)) { $edrGroups[$edrName].Addresses.Add([string]$edrItem.LocalAddress) }
     }
 
-    $edrLines = New-Object System.Collections.Generic.List[object]
+    $edrLines = [System.Collections.Generic.List[object]]::new()
     foreach ($edrGroup in $edrGroups.Values) {
         $edrOwner = $edrGroup.Owner
         $edrProduct = $edrGroup.Product
@@ -41353,7 +41553,7 @@ function Get-CLEdrConnectionFindings {
     $edrDocs = @{}
     foreach ($edrRow in $PortTable) {
         if ($edrRow['R'] -ne 'O' -or $edrRow['T'] -ne 'T') { continue }
-        if (-not $edrDocs.ContainsKey([int]$edrRow['N'])) { $edrDocs[[int]$edrRow['N']] = New-Object System.Collections.Generic.List[object] }
+        if (-not $edrDocs.ContainsKey([int]$edrRow['N'])) { $edrDocs[[int]$edrRow['N']] = [System.Collections.Generic.List[object]]::new() }
         $edrDocs[[int]$edrRow['N']].Add($edrRow)
     }
     $edrServed = @{}
@@ -41525,7 +41725,7 @@ function ConvertFrom-CLEdrAddressText {
     #   @{ Entries [object[]] @{ Text; HostName; Port; Scheme 'https'|'http'; Kind 'name'|'ip'|'wildcard'|'range'|'bad';
     #      Testable; Why }; Ignored [int] (words that are no address) }. The same host and port is listed once.
     param([string]$Text)
-    $edrEntries = New-Object System.Collections.Generic.List[object]
+    $edrEntries = [System.Collections.Generic.List[object]]::new()
     $edrSeen = @{}
     $edrIgnored = 0
     $edrIp4 = '(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)'
@@ -41622,11 +41822,11 @@ function Add-CLEdrAddressEntries {
     # Pure. Puts new entries behind the list, up to 30 -> @{ Entries; Added [string[]]; NotAdded [string[]] ('x: why');
     # Known [int] (already in the list); Over [int] (no room) }
     param([object[]]$Entries = @(), [object[]]$New = @())
-    $edrList = New-Object System.Collections.Generic.List[object]
+    $edrList = [System.Collections.Generic.List[object]]::new()
     $edrSeen = @{}
     foreach ($edrItem in $Entries) { $edrList.Add($edrItem); $edrSeen[('{0}|{1}' -f $edrItem.HostName, $edrItem.Port)] = $true }
-    $edrAdded = New-Object System.Collections.Generic.List[string]
-    $edrNot = New-Object System.Collections.Generic.List[string]
+    $edrAdded = [System.Collections.Generic.List[string]]::new()
+    $edrNot = [System.Collections.Generic.List[string]]::new()
     $edrKnown = 0
     $edrOver = 0
     foreach ($edrItem in $New) {
@@ -41659,7 +41859,7 @@ function Get-CLEdrSavedAddresses {
             $edrOut.Message = 'The saved address list is bigger than 64 KB and was ignored.'
             return $edrOut
         }
-        $edrFound = New-Object System.Collections.Generic.List[object]
+        $edrFound = [System.Collections.Generic.List[object]]::new()
         foreach ($edrLine in [System.IO.File]::ReadAllLines($edrPath)) {
             if ($edrLine.Trim() -eq '') { continue }
             $edrGood = @((ConvertFrom-CLEdrAddressText -Text $edrLine).Entries | Where-Object { $_.Testable })
@@ -42149,7 +42349,7 @@ function Get-CLEdrEndpointVerdict {
     # use, does not get there. No answer in time through the proxy only makes a line of the report: some web sites ignore
     # automatic requests.
     param($Entry, $Dns, $Direct, $Cert, $System, $Browser, [switch]$CanCopy)
-    $edrLines = New-Object System.Collections.Generic.List[string]
+    $edrLines = [System.Collections.Generic.List[string]]::new()
     $edrOut = [pscustomobject]@{ Result = 'SKIP'; Kind = 'skip'; Lines = [string[]]@() }
     if (-not $Entry.Testable) {
         $edrOut.Lines = [string[]]@($Entry.Why.Substring(0, 1).ToUpperInvariant() + $Entry.Why.Substring(1) + '.')
@@ -43090,7 +43290,7 @@ function Get-CLEdrBrief {
     $edrSvcs = @(Get-CLEdrServiceList)
     $edrInv = [pscustomobject]@{
         Services = $edrSvcs; Processes = @(Get-CLEdrProcessList); Uninstall = @(); PathHits = @{}; RegHits = @{}
-        EventLogs = (New-Object 'System.Collections.Generic.HashSet[string]')
+        EventLogs = ([System.Collections.Generic.HashSet[string]]::new())
     }
     $edrTable = Get-CLEdrAgentTable
     $edrFound = @(Find-CLEdrAgents -Inventory $edrInv -Table $edrTable)
@@ -43930,7 +44130,7 @@ function Invoke-CLEdrAddAddressFlow {
     # list of several lines fills one dialog after the other; what is left after the last one never reaches the menu.
     param([hashtable]$State)
     $edrCl = $State
-    $edrNew = New-Object System.Collections.Generic.List[object]
+    $edrNew = [System.Collections.Generic.List[object]]::new()
     $edrTitle = 'Add vendor cloud addresses'
     $edrHint = 'Host names, host:port or https:// links; several per line are fine. Press Enter on an empty line when you are done.'
     $edrRounds = 0
@@ -44021,8 +44221,8 @@ function Invoke-CLEdrCloudRun {
     $edrTodo = @($edrControl) + @($edrCl.Entries | Where-Object { $_.HostName -ne $edrControl.HostName -or $_.Port -ne $edrControl.Port })
     $edrTask = Invoke-CLLongTask -Title 'Checking vendor cloud addresses' -Note 'About a second per address. An address that does not answer takes up to a minute. The checks stop starting new addresses after 10 minutes.' -ScriptBlock {
         $edrCtx = New-CLEdrCloudContext
-        $edrGot = New-Object System.Collections.Generic.List[object]
-        $edrLeft = New-Object System.Collections.Generic.List[object]
+        $edrGot = [System.Collections.Generic.List[object]]::new()
+        $edrLeft = [System.Collections.Generic.List[object]]::new()
         for ($edrN = 0; $edrN -lt $edrTodo.Count; $edrN++) {
             if ($edrN -gt 0 -and ((Get-Date) - $edrCtx.Started).TotalSeconds -ge $edrCtx.DeadlineSec) { $edrLeft.Add($edrTodo[$edrN]); continue }
             'Checking {0} ({1}{2} of {3})...' -f (Get-CLEdrAddressLabel -Entry $edrTodo[$edrN]), $(if ($edrN -eq 0) { 'control, ' } else { '' }), ($edrN + 1), $edrTodo.Count
@@ -44271,7 +44471,7 @@ function Get-CLEdrPutBackItems {
     # Pure. The saved proxy changes as menu items, newest first, at most 10. Only the newest can be put back: an older
     # one would bring back settings from before a change that is still in place.
     param([object[]]$Records)
-    $edrItems = New-Object System.Collections.ArrayList
+    $edrItems = [System.Collections.ArrayList]::new()
     foreach ($edrItem in @($Records | Select-Object -First 10)) {
         $edrAfter = Get-CLSysValue $edrItem 'After'
         $edrNew = 'not finished'
@@ -44487,7 +44687,7 @@ function Get-CLDemoToolTable {
         @('Certificates - Local Computer.lnk', 'certlm.msc'),
         @('Windows Defender Firewall with Advanced Security.lnk', 'wf.msc')
     )
-    $demoRows = New-Object System.Collections.ArrayList
+    $demoRows = [System.Collections.ArrayList]::new()
     foreach ($demoDef in $demoDefs) {
         [void]$demoRows.Add([pscustomobject]@{
                 Order = $demoRows.Count + 1; ShortcutName = $demoDef[0]; File = $demoDef[1]; NotOnDC = ($demoDef[1] -eq 'lusrmgr.msc')
@@ -44711,7 +44911,7 @@ function Get-CLDemoDismArgs {
 function ConvertTo-CLDemoDismLines {
     # Pure: the text of a servicing command as clean lines (progress bars and blank lines dropped). -> ,@(lines)
     param([string]$Text)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     foreach ($demoLine in ([string]$Text).Split([char[]]@("`r", "`n"))) {
         $demoTrim = $demoLine.Trim()
         if ($demoTrim -and $demoTrim -notmatch '^\[[=\s]*[\d.,]+%[=\s]*\]$') { [void]$demoOut.Add($demoTrim) }
@@ -44742,7 +44942,7 @@ function ConvertFrom-CLDemoDismInfo {
 function ConvertFrom-CLDemoDismList {
     # Pure: the names and states of a capability or feature list. -> ,@(@{ Name; State })
     param([string]$Text)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     $demoRow = $null
     foreach ($demoLine in (ConvertTo-CLDemoDismLines -Text $Text)) {
         if ($demoLine -match '^(?:Capability Identity|Feature Name)\s+:\s*(.+)$') {
@@ -44802,8 +45002,8 @@ function Get-CLDemoToolPlan {
     # -Existing: the names in the folder, $null when there is no folder. A name that is already there is kept as it
     # is, whoever made it. -> @{ Create [rows]; Kept [string[]]; Total }
     param([object[]]$Tools, [hashtable]$Present, [bool]$IsDC, [bool]$DcKnown, [string[]]$Existing)
-    $demoCreate = New-Object System.Collections.ArrayList
-    $demoKept = New-Object System.Collections.ArrayList
+    $demoCreate = [System.Collections.ArrayList]::new()
+    $demoKept = [System.Collections.ArrayList]::new()
     foreach ($demoTool in $Tools) {
         if ($null -eq $Present -or -not $Present.ContainsKey($demoTool.File) -or $true -ne $Present[$demoTool.File]) { continue }
         if ($demoTool.NotOnDC -and ($IsDC -or -not $DcKnown)) { continue }
@@ -44913,7 +45113,7 @@ function Get-CLDemoRegItemState {
     $demoIt.Now = $Row.NowTexts.Off
     $demoIt.Would = 'The toolbox would set it to {0}.' -f $Row.Want
     if ($Row.Id -eq 'SrvMgr') {
-        $demoWhom = New-Object System.Collections.ArrayList
+        $demoWhom = [System.Collections.ArrayList]::new()
         if (Test-CLDemoHint -Extra $Raw.Extra -Key 'HintMachine') { [void]$demoWhom.Add('this computer') }
         if (Test-CLDemoHint -Extra $Raw.Extra -Key 'HintAccount') { [void]$demoWhom.Add([string]$Raw.Account.Name) }
         if ($demoWhom.Count -gt 0) {
@@ -44967,7 +45167,7 @@ function ConvertTo-CLDemoItemState {
     #   Values (item id -> Get-CLDemoRegValue result); Extra (Reads key -> the same); Errors (item id -> reason);
     #   LabPath; LabExisting; LabPlan (Get-CLDemoToolPlan or $null); LabBlock [string]; ArcReason ($null = possible) }
     param([object[]]$Table, [hashtable]$Raw)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     foreach ($demoRow in $Table) {
         $demoIt = $null
         if ($Raw.IsCore) {
@@ -45030,7 +45230,7 @@ function Update-CLDemoArcItem {
 function Get-CLDemoStateItems {
     # Pure: the seven item states of -State, with the Azure Arc answer of this visit in its row. -> ,@(states)
     param($State, $Arc)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     foreach ($demoIt in @($State.Items)) {
         if ($demoIt.Id -eq 'Arc') { [void]$demoOut.Add((Update-CLDemoArcItem -Item $demoIt -Arc $Arc)) } else { [void]$demoOut.Add($demoIt) }
     }
@@ -45189,7 +45389,7 @@ function Get-CLDemoApplyLines {
     # All seven fit on one screen of 80x25 (17 rows of 68), also with the longest account name: keep the texts short.
     # Azure Arc comes first: it takes longest and is the hardest to put back.
     param($State, [string[]]$ItemIds, $Arc, [string]$ArcNote)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     $demoHeads = @(
         @{ Scopes = @('Windows'); Text = 'Azure Arc set-up tool (takes a few minutes, may need a restart):' },
         @{ Scopes = @('Machine', 'Desktop'); Text = 'For every account on this computer:' },
@@ -45262,7 +45462,7 @@ function Get-CLDemoResultLines {
     # change as Restore-CLDemoChange wrote them. -> ,@(lines) When the current settings cannot be saved, every setting
     # has the same long reason: it is written out once.
     param([object[]]$Items, [ValidateSet('Apply', 'PutBack')][string]$Mode, [string]$HomeText = 'Demo-ready desktop')
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     $demoOpen = $false
     $demoSaid = ''
     foreach ($demoIt in @($Items)) {
@@ -45305,7 +45505,7 @@ function Get-CLDemoResultKind {
 function Get-CLDemoPutBackLines {
     # Pure: the put-back question's lines: one per chosen saved change (items of Get-CLDemoOpenRecords). -> ,@(lines)
     param([object[]]$Items)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     foreach ($demoIt in @($Items)) {
         if ($null -eq $demoIt) { continue }
         [void]$demoOut.Add(('- {0}: {1}.' -f $demoIt.Short, (Get-CLDemoUndoText -Open $demoIt)))
@@ -45371,7 +45571,7 @@ function Get-CLDemoItemDetail {
 function Get-CLDemoDetailLines {
     # Pure: the read-only Details page. -> ,@(lines) -Moved: what Update-CLDemoRecords kept about a moved State folder.
     param($State, [object[]]$Records, [string]$RecordError, $Arc, [string]$Moved)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     $demoItems = Get-CLDemoStateItems -State $State -Arc $Arc
     [void]$demoOut.Add('DEMO-READY DESKTOP ON ' + ([string]$State.Computer).ToUpperInvariant())
     [void]$demoOut.Add(('{0}, build {1}.{2}. {3}' -f $State.Windows.ProductName, $State.Windows.Build, $State.Windows.Ubr, $State.DomainText))
@@ -45838,7 +46038,7 @@ function Get-CLDemoState {
     param($Domain, [int]$TaskWaitMs = 15000)
     $demoTable = Get-CLDemoItemTable
     $demoWin = Get-CLDemoWindowsInfo
-    $demoErrs = New-Object System.Collections.ArrayList
+    $demoErrs = [System.Collections.ArrayList]::new()
     $demoServer = ($demoWin.InstallationType -like 'Server*')
     if (-not $demoWin.InstallationType -and $null -ne $Domain) { $demoServer = ($true -eq (Get-CLSysValue -Object $Domain -Name 'IsServer')) }
     $demoCore = ($demoWin.InstallationType -eq 'Server Core')
@@ -45939,7 +46139,7 @@ function Get-CLDemoOpenRecords {
     # The changes this page made that are not put back yet, newest first. Never throws.
     # -> @{ Ok; Items (ConvertTo-CLDemoOpenRecord); Message; Moved } Ok $false: they cannot be read, Message says why.
     # Moved: what the store did with an unsafe folder just now, or ''.
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     $demoMoved = ''
     try {
         $demoStore = Get-CLDemoStoreCheck
@@ -46080,7 +46280,7 @@ function New-CLDemoLabTools {
     # Makes the Lab tools folder and its shortcuts, then reads each one back. Files that are already there are never
     # touched. -> @{ Ok; Message; Created [string[]]; FolderCreated } Throws when Windows cannot make a shortcut.
     param($Before, $Plan)
-    $demoMade = New-Object System.Collections.ArrayList
+    $demoMade = [System.Collections.ArrayList]::new()
     $demoSys = [Environment]::GetFolderPath('System')
     $demoMark = Get-CLDemoMarker
     if (-not $Before.FolderExisted) { New-CLDemoFolder -Path $Before.Folder }
@@ -46266,11 +46466,11 @@ function Invoke-CLDemoApply {
     # The only function the screens call to change something, after the person said Yes.
     # -> @{ Ok; Items (Invoke-CLDemoApplyItem results); Message; RestartNeeded; Changed; Failed }
     param([string[]]$ItemIds, $State, $Arc)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     $demoChanged = 0
     $demoFailed = 0
     $demoRestart = $false
-    $demoIds = New-Object System.Collections.ArrayList
+    $demoIds = [System.Collections.ArrayList]::new()
     foreach ($demoRow in (Get-CLDemoItemTable)) { if (@($ItemIds) -ccontains $demoRow.Id) { [void]$demoIds.Add($demoRow.Id) } }
     foreach ($demoId in @($ItemIds)) { if ($demoId -and $demoIds -cnotcontains $demoId) { [void]$demoIds.Add($demoId) } }
     foreach ($demoId in $demoIds) {
@@ -46354,7 +46554,7 @@ function Restore-CLDemoLabTools {
     $demoMark = Get-CLDemoMarker
     $demoGone = 0
     $demoKept = 0
-    $demoLeft = New-Object System.Collections.ArrayList
+    $demoLeft = [System.Collections.ArrayList]::new()
     $demoWhy = ''
     foreach ($demoName in @(Get-CLDemoMadeNames -Record $Record)) {
         $demoLnk = $Folder + '\' + $demoName
@@ -46472,7 +46672,7 @@ function Invoke-CLDemoRestoreMany {
     # The store hands back Ok and the lines only, so a restart after the Azure Arc set-up tool came back is read from
     # Windows again.
     param([object[]]$Records)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     $demoBad = 0
     $demoRestart = $false
     $demoAll = @(@($Records) | Where-Object { $null -ne $_ })
@@ -46582,7 +46782,7 @@ function Get-CLDemoFooter {
     # Pure: the short lines under the menu, joined with line breaks. -Moved: see Get-CLDemoDetailLines.
     param($State, [int]$RecordCount, [string]$RecordError, $Arc, [string]$Moved)
     $demoCount = Get-CLDemoCounts -Items (Get-CLDemoStateItems -State $State -Arc $Arc)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     [void]$demoOut.Add(('Set already: {0} of {1}. Can change: {2}.' -f $demoCount.Set, $demoCount.Total, $demoCount.Can))
     if ($RecordError) { [void]$demoOut.Add('Saved changes: could not be read.') }
     elseif ($RecordCount -gt 0) { [void]$demoOut.Add(('Saved changes: {0} (P puts {1} back).' -f $RecordCount, $(if ($RecordCount -eq 1) { 'it' } else { 'them' }))) }
@@ -46598,7 +46798,7 @@ function Get-CLDemoPickItems {
     # cannot change stays visible under a heading that says so - a word beside the label would not fit in an 80-column
     # window - and its own reason is its help text. The Azure Arc row is never ticked by itself.
     param($State, $Arc)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     $demoHeads = @(
         @{ Text = ''; Statuses = @('Change', 'Check') }, @{ Text = 'Already set'; Statuses = @('Done') },
         @{ Text = 'Not possible now'; Statuses = @('Blocked') }, @{ Text = 'State not known'; Statuses = @('Unknown') },
@@ -46648,7 +46848,7 @@ function Get-CLDemoPutBackItems {
     # the settings under it were changed: beside a label the date would not fit in an 80-column window. A change made
     # for another account, or one that does not look like the toolbox's, stays visible but cannot be ticked.
     param([object[]]$Records, [string]$CurrentSid)
-    $demoOut = New-Object System.Collections.ArrayList
+    $demoOut = [System.Collections.ArrayList]::new()
     foreach ($demoRec in @($Records)) {
         if ($null -eq $demoRec) { continue }
         $demoWhy = ''
@@ -46808,7 +47008,7 @@ function Invoke-CLDemoApplyFlow {
     }
     Clear-CLKeyBuffer
     if (-not (Read-CLYesNo -Title 'Change these settings now?' -Message (Get-CLDemoApplyLines -State $demoState -ItemIds $demoIds -Arc $demoArc -ArcNote $demoNote) -Default 'No' -Kind Warning)) { return }
-    $demoAll = New-Object System.Collections.ArrayList
+    $demoAll = [System.Collections.ArrayList]::new()
     $demoTable = Get-CLDemoItemTable
     $demoLight = [string[]]@($demoIds | Where-Object { $_ -cne 'Arc' })
     $demoData.State = $null
@@ -46858,7 +47058,7 @@ function Invoke-CLDemoPutBackFlow {
     if ($demoChosen.Count -eq 0) { Show-CLMessage -Title $demoTitle -Kind Info -Lines @('Nothing was ticked, so nothing changes.'); return }
     Clear-CLKeyBuffer
     if (-not (Read-CLYesNo -Title 'Put these settings back?' -Message (Get-CLDemoPutBackLines -Items $demoChosen) -Default 'No' -Kind Warning)) { return }
-    $demoAll = New-Object System.Collections.ArrayList
+    $demoAll = [System.Collections.ArrayList]::new()
     $demoQuick = @($demoChosen | Where-Object { $_.ItemId -ne 'Arc' })
     $demoSlow = @($demoChosen | Where-Object { $_.ItemId -eq 'Arc' })
     $demoData.State = $null
@@ -47057,7 +47257,7 @@ function ConvertTo-CLNfwList {
     # Pure. A filter's value as a list of texts; no value means 'Any' (Windows leaves it out). -Split also takes
     # comma lists apart ('Domain, Private') - not for adapter names, which may hold a comma.
     param($Values, [switch]$Split)
-    $nfwOut = New-Object System.Collections.Generic.List[string]
+    $nfwOut = [System.Collections.Generic.List[string]]::new()
     foreach ($nfwVal in @($Values)) {
         if ($null -eq $nfwVal) { continue }
         $nfwBits = @([string]$nfwVal)
@@ -47075,7 +47275,7 @@ function ConvertTo-CLNfwProfileList {
     if ($nfwText -notmatch '^[0-9]+$') { return (ConvertTo-CLNfwList -Values $Value -Split) }
     $nfwBits = [int64]$nfwText
     if ($nfwBits -eq 0 -or $nfwBits -eq 2147483647) { return 'Any' }
-    $nfwOut = New-Object System.Collections.Generic.List[string]
+    $nfwOut = [System.Collections.Generic.List[string]]::new()
     if ($nfwBits -le 7) {
         if ($nfwBits -band 1) { $nfwOut.Add('Domain') }
         if ($nfwBits -band 2) { $nfwOut.Add('Private') }
@@ -47124,7 +47324,7 @@ function Get-CLNfwSubnetList {
     # Pure. Every IPv4 subnet of an adapter, each once. A rule for "LocalSubnet" lets in all of them, so the texts
     # about the ping rule name all of them.
     param($Adapter)
-    $nfwOut = New-Object System.Collections.Generic.List[string]
+    $nfwOut = [System.Collections.Generic.List[string]]::new()
     foreach ($nfwIp in @($Adapter.IPv4)) {
         if ($null -eq $nfwIp) { continue }
         $nfwNet = ConvertTo-CLNfwSubnetText -Address ([string]$nfwIp.Address) -PrefixLength ([int]$nfwIp.PrefixLength)
@@ -47244,8 +47444,8 @@ function ConvertTo-CLNfwPortSet {
     # Teredo ...). $null and junk give an empty set, which holds no port.
     param([AllowNull()][object[]]$Values)
     $nfwAny = $false
-    $nfwRanges = New-Object System.Collections.Generic.List[object]
-    $nfwWords = New-Object System.Collections.Generic.List[string]
+    $nfwRanges = [System.Collections.Generic.List[object]]::new()
+    $nfwWords = [System.Collections.Generic.List[string]]::new()
     foreach ($nfwVal in @($Values)) {
         if ($null -eq $nfwVal) { continue }
         foreach ($nfwBit in ([string]$nfwVal).Split(',')) {
@@ -47360,8 +47560,8 @@ function Get-CLNfwRemoteScope {
     # addresses no other computer can have (0.x, 127.x, 224.x and up) are 'Any' too: rules that spare this computer
     # itself are written like that. Text: the first three values of 'Some'.
     param([AllowNull()][object[]]$Values)
-    $nfwSome = New-Object System.Collections.Generic.List[string]
-    $nfwRanges = New-Object System.Collections.Generic.List[object]
+    $nfwSome = [System.Collections.Generic.List[string]]::new()
+    $nfwRanges = [System.Collections.Generic.List[object]]::new()
     $nfwSubnet = $false
     foreach ($nfwVal in @($Values)) {
         if ($null -eq $nfwVal) { continue }
@@ -47437,7 +47637,7 @@ function New-CLNfwRuleIndex {
     foreach ($nfwR in @($Rules)) {
         if ($null -eq $nfwR -or $true -eq (Get-CLSysValue -Object $nfwR -Name 'IsAppContainer') -or $true -eq (Get-CLSysValue -Object $nfwR -Name 'SpecialTraffic')) { continue }
         $nfwKey = ConvertTo-CLNfwProtocol -Protocol ([string](Get-CLSysValue -Object $nfwR -Name 'Protocol'))
-        if (-not $nfwOut.ContainsKey($nfwKey)) { $nfwOut[$nfwKey] = New-Object System.Collections.Generic.List[object] }
+        if (-not $nfwOut.ContainsKey($nfwKey)) { $nfwOut[$nfwKey] = [System.Collections.Generic.List[object]]::new() }
         $nfwProg = [Environment]::ExpandEnvironmentVariables(([string](Get-CLSysValue -Object $nfwR -Name 'Program')).Trim())
         if ($nfwProg -eq 'Any') { $nfwProg = '' }
         $nfwOut[$nfwKey].Add(@{ Rule = $nfwR; Program = $nfwProg; Set = (ConvertTo-CLNfwPortSet -Values @(ConvertTo-CLNfwList -Values @(Get-CLSysValue -Object $nfwR -Name 'LocalPorts') -Split)) })
@@ -47544,14 +47744,14 @@ function Resolve-CLNfwInboundVerdict {
         return $nfwOut
     }
     if ($false -eq $nfwProf.Enabled) { $nfwOut.Verdict = 'FirewallOff'; $nfwOut.Scope = 'Any'; return $nfwOut }
-    $nfwAllow = @{ Any = (New-Object System.Collections.Generic.List[string]); LocalSubnet = (New-Object System.Collections.Generic.List[string]); Some = (New-Object System.Collections.Generic.List[string]) }
+    $nfwAllow = @{ Any = ([System.Collections.Generic.List[string]]::new()); LocalSubnet = ([System.Collections.Generic.List[string]]::new()); Some = ([System.Collections.Generic.List[string]]::new()) }
     $nfwSure = @{ Any = $false; LocalSubnet = $false; Some = $false }
     $nfwLimits = @{ Any = ''; LocalSubnet = ''; Some = '' }
     $nfwSomeText = ''
-    $nfwBlock = New-Object System.Collections.Generic.List[string]
+    $nfwBlock = [System.Collections.Generic.List[string]]::new()
     $nfwBlockSure = $false
     $nfwBlockLimit = ''
-    $nfwNotes = New-Object System.Collections.Generic.List[string]
+    $nfwNotes = [System.Collections.Generic.List[string]]::new()
     $nfwIndex = Get-CLSysValue -Object $Firewall -Name 'Index'
     if ($nfwIndex -isnot [hashtable]) { $nfwIndex = New-CLNfwRuleIndex -Rules $Firewall.Rules }
     foreach ($nfwR in @(Get-CLNfwCandidateRules -Index $nfwIndex -Target $Target)) {
@@ -47671,9 +47871,16 @@ function ConvertTo-CLNfwRuleRows {
         if ($null -ne $Filters -and $Filters.ContainsKey($nfwKind)) {
             foreach ($nfwF in @($Filters[$nfwKind])) {
                 if ($null -eq $nfwF) { continue }
-                $nfwId = [string](Get-CLSysValue -Object $nfwF -Name 'InstanceID')
+                # a plain server has some two thousand filters: Get-CLSysValue's own steps are written out here, and the
+                # lists are made without a cmdlet (that alone took a quarter of a second)
+                $nfwId = ''
+                if ($nfwF -is [System.Collections.IDictionary]) { $nfwId = [string](Get-CLSysValue -Object $nfwF -Name 'InstanceID') }
+                else {
+                    $nfwProp = $nfwF.PSObject.Properties['InstanceID']
+                    if ($null -ne $nfwProp) { $nfwId = [string]$nfwProp.Value }
+                }
                 if (-not $nfwId) { continue }
-                if (-not $nfwMap.ContainsKey($nfwId)) { $nfwMap[$nfwId] = New-Object System.Collections.Generic.List[object] }
+                if (-not $nfwMap.ContainsKey($nfwId)) { $nfwMap[$nfwId] = [System.Collections.Generic.List[object]]::new() }
                 $nfwMap[$nfwId].Add($nfwF)
             }
         }
@@ -47681,7 +47888,7 @@ function ConvertTo-CLNfwRuleRows {
     }
     $nfwWanted = @(@($Names) | Where-Object { $_ })
     $nfwSeen = @{}
-    $nfwRows = New-Object System.Collections.Generic.List[object]
+    $nfwRows = [System.Collections.Generic.List[object]]::new()
     foreach ($nfwR in @($Rules)) {
         if ($null -eq $nfwR) { continue }
         $nfwId = [string](Get-CLNfwField -Object $nfwR -Names 'InstanceID', 'Name')
@@ -47703,12 +47910,18 @@ function ConvertTo-CLNfwRuleRows {
         $nfwAuth = ConvertTo-CLNfwWord -Kind 'Authentication' -Value (Get-CLSysValue -Object $nfwPart.Security -Name 'Authentication')
         $nfwEnc = ConvertTo-CLNfwWord -Kind 'Encryption' -Value (Get-CLSysValue -Object $nfwPart.Security -Name 'Encryption')
         $nfwUsers = [string](Get-CLNfwField -Object $nfwPart.Security -Names 'LocalUsers', 'LocalUser')
-        $nfwPeers = @(@((Get-CLNfwField -Object $nfwPart.Security -Names 'RemoteUsers', 'RemoteUser'), (Get-CLNfwField -Object $nfwPart.Security -Names 'RemoteMachines', 'RemoteMachine')) | Where-Object { $_ -and [string]$_ -ne 'Any' })
+        $nfwPeers = 0
+        foreach ($nfwPeer in @((Get-CLNfwField -Object $nfwPart.Security -Names 'RemoteUsers', 'RemoteUser'), (Get-CLNfwField -Object $nfwPart.Security -Names 'RemoteMachines', 'RemoteMachine'))) {
+            if ($nfwPeer -and [string]$nfwPeer -ne 'Any') { $nfwPeers++ }
+        }
         # DynamicTransport of the port filter: 0 = ordinary traffic. Windows' module has no word for some of the other
         # numbers (32 and 64 among them) and its property is empty then, so the CIM object itself is asked.
         $nfwWay = $null
         if ($null -ne $nfwPart.Port -and $null -ne $nfwPart.Port.PSObject.Properties['CimInstanceProperties']) { $nfwWay = $nfwPart.Port.CimInstanceProperties['DynamicTransport'] }
-        $nfwApp = @(@((Get-CLSysValue -Object $nfwR -Name 'Owner'), (Get-CLSysValue -Object $nfwR -Name 'PackageFamilyName'), (Get-CLSysValue -Object $nfwPart.Application -Name 'Package')) | Where-Object { $_ })
+        $nfwApp = 0
+        foreach ($nfwOwner in @((Get-CLSysValue -Object $nfwR -Name 'Owner'), (Get-CLSysValue -Object $nfwR -Name 'PackageFamilyName'), (Get-CLSysValue -Object $nfwPart.Application -Name 'Package'))) {
+            if ($nfwOwner) { $nfwApp++ }
+        }
         $nfwRows.Add([pscustomobject]@{
                 Name            = $nfwId
                 DisplayName     = [string](Get-CLSysValue -Object $nfwR -Name 'DisplayName')
@@ -47718,7 +47931,7 @@ function ConvertTo-CLNfwRuleRows {
                 Action          = ConvertTo-CLNfwWord -Kind 'Action' -Value (Get-CLSysValue -Object $nfwR -Name 'Action')
                 Profiles        = [string[]]@(ConvertTo-CLNfwProfileList -Value (Get-CLNfwField -Object $nfwR -Names 'Profiles', 'Profile'))
                 Source          = ConvertTo-CLNfwWord -Kind 'Source' -Value (Get-CLSysValue -Object $nfwR -Name 'PolicyStoreSourceType')
-                IsAppContainer  = ($nfwApp.Count -gt 0)
+                IsAppContainer  = ($nfwApp -gt 0)
                 SpecialTraffic  = ($null -ne $nfwWay -and [long]$nfwWay.Value -ne 0)
                 Protocol        = [string]@(ConvertTo-CLNfwList -Values (Get-CLSysValue -Object $nfwPart.Port -Name 'Protocol'))[0]
                 LocalPorts      = [string[]]@(ConvertTo-CLNfwList -Values @(Get-CLSysValue -Object $nfwPart.Port -Name 'LocalPort') -Split)
@@ -47728,7 +47941,7 @@ function ConvertTo-CLNfwRuleRows {
                 Interfaces      = [string[]]@(ConvertTo-CLNfwList -Values @(Get-CLSysValue -Object $nfwPart.Interface -Name 'InterfaceAlias'))
                 Program         = [string]@(ConvertTo-CLNfwList -Values (Get-CLNfwField -Object $nfwPart.Application -Names 'AppPath', 'Program'))[0]
                 Service         = [string]@(ConvertTo-CLNfwList -Values (Get-CLNfwField -Object $nfwPart.Service -Names 'ServiceName', 'Service'))[0]
-                NeedsSecurity   = (($nfwAuth -and $nfwAuth -ne 'NotRequired') -or ($nfwEnc -and $nfwEnc -ne 'NotRequired') -or $nfwPeers.Count -gt 0)
+                NeedsSecurity   = (($nfwAuth -and $nfwAuth -ne 'NotRequired') -or ($nfwEnc -and $nfwEnc -ne 'NotRequired') -or $nfwPeers -gt 0)
                 UserLimited     = ($nfwUsers -and $nfwUsers -ne 'Any')
             })
     }
@@ -47769,7 +47982,7 @@ function Get-CLNfwFirewall {
                 return $nfwOut
             }
         }
-        $nfwProfiles = New-Object System.Collections.Generic.List[object]
+        $nfwProfiles = [System.Collections.Generic.List[object]]::new()
         foreach ($nfwP in $nfwGot.Profile.Output) {
             $nfwDefault = 'Block'
             if ((ConvertTo-CLNfwWord -Kind 'Action' -Value (Get-CLSysValue -Object $nfwP -Name 'DefaultInboundAction')) -eq 'Allow') { $nfwDefault = 'Allow' }
@@ -47867,7 +48080,7 @@ function Get-CLNfwAdapters {
             $nfwOut.Reason = ConvertTo-CLNfwReason -What 'The network types' -ErrorText $nfwCall.ErrorText
             Write-CLNfwLog -Message ('Network check: {0}' -f $nfwOut.Reason) -Level 'WARN'
         }
-        $nfwItems = New-Object System.Collections.Generic.List[object]
+        $nfwItems = [System.Collections.Generic.List[object]]::new()
         foreach ($nfwN in $nfwNics) {
             $nfwIdx = 0
             if ($null -ne $nfwN.InterfaceIndex) { $nfwIdx = [int]$nfwN.InterfaceIndex }
@@ -47950,14 +48163,14 @@ function ConvertTo-CLNfwListenerParts {
         if ($nfwE.Proto -eq 'UDP' -and [int]$nfwE.Port -ge 49152) { $nfwHigh++; continue }
         $nfwKey = '{0}|{1}|{2}' -f $nfwE.Proto, $nfwE.Port, $nfwE.Pid
         if (-not $nfwByKey.Contains($nfwKey)) {
-            $nfwByKey[$nfwKey] = @{ Proto = [string]$nfwE.Proto; Port = [int]$nfwE.Port; Pid = [int]$nfwE.Pid; Addresses = (New-Object System.Collections.Generic.List[string]) }
+            $nfwByKey[$nfwKey] = @{ Proto = [string]$nfwE.Proto; Port = [int]$nfwE.Port; Pid = [int]$nfwE.Pid; Addresses = ([System.Collections.Generic.List[string]]::new()) }
         }
         $nfwAddr = ([string]$nfwE.Address) -replace '%.*$', ''
         if ($nfwAddr -and -not $nfwByKey[$nfwKey].Addresses.Contains($nfwAddr)) { $nfwByKey[$nfwKey].Addresses.Add($nfwAddr) }
     }
-    $nfwTcp = New-Object System.Collections.Generic.List[object]
-    $nfwUdp = New-Object System.Collections.Generic.List[object]
-    $nfwDyn = New-Object System.Collections.Generic.List[object]
+    $nfwTcp = [System.Collections.Generic.List[object]]::new()
+    $nfwUdp = [System.Collections.Generic.List[object]]::new()
+    $nfwDyn = [System.Collections.Generic.List[object]]::new()
     $nfwRoot = [Environment]::ExpandEnvironmentVariables('%SystemRoot%\System32\')
     foreach ($nfwKey in @($nfwByKey.Keys)) {
         $nfwK = $nfwByKey[$nfwKey]
@@ -47979,7 +48192,7 @@ function ConvertTo-CLNfwListenerParts {
         if ($nfwItem.Port -ge 49152 -and $nfwProg.StartsWith($nfwRoot, [StringComparison]::OrdinalIgnoreCase)) { $nfwDyn.Add($nfwItem) }
         else { $nfwTcp.Add($nfwItem) }
     }
-    $nfwOwners = New-Object System.Collections.Generic.List[string]
+    $nfwOwners = [System.Collections.Generic.List[string]]::new()
     $nfwPorts = @($nfwDyn | ForEach-Object { $_.Port } | Sort-Object -Unique)
     foreach ($nfwGroup in @($nfwDyn | Group-Object -Property Process | Sort-Object -Property Name)) {
         $nfwSvc = @($nfwGroup.Group | ForEach-Object { $_.Services } | Where-Object { $_ } | Sort-Object -Unique)
@@ -48011,8 +48224,8 @@ function Get-CLNfwListeners {
     try {
         $nfwSt = $State
         if ($nfwSt -isnot [hashtable]) { $nfwSt = New-CLNfwState }
-        $nfwWhy = New-Object System.Collections.Generic.List[string]
-        $nfwEnds = New-Object System.Collections.Generic.List[object]
+        $nfwWhy = [System.Collections.Generic.List[string]]::new()
+        $nfwEnds = [System.Collections.Generic.List[object]]::new()
         $nfwNet = $null
         foreach ($nfwProto in @('TCP', 'UDP')) {
             if ($nfwProto -eq 'TCP') { $nfwCall = Invoke-CLNfwCommand -Command 'Get-NetTCPConnection' -Parameters @{ State = 'Listen' } -TimeoutSec 15 -State $nfwSt }
@@ -48049,7 +48262,7 @@ function Get-CLNfwListeners {
                         if ($null -eq $nfwS) { continue }
                         $nfwId = [int](Get-CLSysValue -Object $nfwS -Name 'ProcessId')
                         if ($nfwId -le 0) { continue }
-                        if (-not $nfwSvcs.ContainsKey($nfwId)) { $nfwSvcs[$nfwId] = New-Object System.Collections.Generic.List[string] }
+                        if (-not $nfwSvcs.ContainsKey($nfwId)) { $nfwSvcs[$nfwId] = [System.Collections.Generic.List[string]]::new() }
                         $nfwSvcs[$nfwId].Add([string](Get-CLSysValue -Object $nfwS -Name 'Name'))
                     }
                 } else {
@@ -48086,7 +48299,7 @@ function ConvertTo-CLNfwPlainIp {
 function Get-CLNfwSessions {
     # System seam. The open connections INTO this computer that a network interruption would drop: Remote Desktop, SSH
     # and WinRM, read with .NET (no WMI). Never throws -> list of @{ LocalAddress; LocalPort; RemoteAddress; RemotePort }.
-    $nfwOut = New-Object System.Collections.Generic.List[object]
+    $nfwOut = [System.Collections.Generic.List[object]]::new()
     try {
         foreach ($nfwC in @([System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpConnections())) {
             if ($nfwC.State -ne [System.Net.NetworkInformation.TcpState]::Established) { continue }
@@ -48108,7 +48321,7 @@ function Get-CLNfwARecords {
     [CmdletBinding()]
     param([string]$Name, [hashtable]$State)
     $nfwCall = Invoke-CLNfwCommand -Command 'Resolve-DnsName' -Parameters @{ Name = $Name; Type = 'A'; DnsOnly = $true; QuickTimeout = $true } -TimeoutSec 8 -State $State
-    $nfwList = New-Object System.Collections.Generic.List[string]
+    $nfwList = [System.Collections.Generic.List[string]]::new()
     foreach ($nfwR in $nfwCall.Output) {
         $nfwAddr = [string](Get-CLNfwField -Object $nfwR -Names 'IP4Address', 'IPAddress')
         if ($nfwAddr -match '^[0-9]{1,3}(\.[0-9]{1,3}){3}$' -and -not $nfwList.Contains($nfwAddr)) { $nfwList.Add($nfwAddr) }
@@ -48153,7 +48366,7 @@ function Find-CLNfwDomainController {
             Write-CLNfwLog -Message ('Network check: {0}' -f $nfwOut.Reason) -Level 'WARN'
             return $nfwOut
         }
-        $nfwAll = New-Object System.Collections.Generic.List[string]
+        $nfwAll = [System.Collections.Generic.List[string]]::new()
         if ($nfwOut.DcAddress -match '^[0-9]{1,3}(\.[0-9]{1,3}){3}$') { $nfwAll.Add($nfwOut.DcAddress) }
         $nfwDns = Get-CLNfwARecords -Name $nfwOut.DcName -State $State
         foreach ($nfwAddr in $nfwDns.Addresses) { if ($nfwAll.Count -lt 6 -and -not $nfwAll.Contains($nfwAddr)) { $nfwAll.Add($nfwAddr) } }
@@ -48179,7 +48392,7 @@ function Get-CLNfwRouteIndex {
     if ($null -eq $nfwTell) { $nfwTell = @{} }
     $nfwTell['Text'] = ''
     if ($null -eq (ConvertTo-CLSysIPv4Number -Address $Address)) { $nfwTell['Text'] = 'it is not an IPv4 address'; return 0 }
-    $nfwNear = New-Object System.Collections.Generic.List[int]
+    $nfwNear = [System.Collections.Generic.List[int]]::new()
     foreach ($nfwA in @($Adapters)) {
         if ($null -eq $nfwA) { continue }
         foreach ($nfwIp in @($nfwA.IPv4)) {
@@ -48212,10 +48425,10 @@ function Join-CLNfwGapText {
     foreach ($nfwG in @($Gaps)) {
         if ($null -eq $nfwG) { continue }
         $nfwKey = ([string]$nfwG.Why).Trim()
-        if (-not $nfwBy.Contains($nfwKey)) { $nfwBy[$nfwKey] = New-Object System.Collections.Generic.List[string] }
+        if (-not $nfwBy.Contains($nfwKey)) { $nfwBy[$nfwKey] = [System.Collections.Generic.List[string]]::new() }
         if (-not $nfwBy[$nfwKey].Contains([string]$nfwG.What)) { $nfwBy[$nfwKey].Add([string]$nfwG.What) }
     }
-    $nfwOut = New-Object System.Collections.Generic.List[string]
+    $nfwOut = [System.Collections.Generic.List[string]]::new()
     foreach ($nfwKey in @($nfwBy.Keys)) {
         $nfwWhat = Join-CLNfwWords -Items $nfwBy[$nfwKey].ToArray()
         $nfwOut.Add((ConvertTo-CLNfwReason -What ($nfwWhat.Substring(0, 1).ToUpperInvariant() + $nfwWhat.Substring(1)) -ErrorText $nfwKey))
@@ -48261,8 +48474,8 @@ function Test-CLNfwTcpPorts {
     # -> list of @{ Tag; Address; Port; LocalAddress; Status 'Open'|'Refused'|'NoAnswer'|'BlockedHere'|'NoRoute'|'Error'; Detail }
     [CmdletBinding()]
     param([AllowNull()][object[]]$Targets, [int]$TimeoutMs = 3000)
-    $nfwOut = New-Object System.Collections.Generic.List[object]
-    $nfwRun = New-Object System.Collections.Generic.List[object]
+    $nfwOut = [System.Collections.Generic.List[object]]::new()
+    $nfwRun = [System.Collections.Generic.List[object]]::new()
     $nfwWatch = [System.Diagnostics.Stopwatch]::StartNew()
     try {
         foreach ($nfwT in @($Targets)) {
@@ -48337,7 +48550,7 @@ function Get-CLNfwDcPorts {
     try {
         $nfwOut.DcName = [string]$Dc.DcName
         $nfwAddrs = @(@($Dc.Addresses) | Where-Object { $_ })
-        $nfwGaps = New-Object System.Collections.Generic.List[object]
+        $nfwGaps = [System.Collections.Generic.List[object]]::new()
         $nfwMiss = [string](Get-CLSysValue -Object $Dc -Name 'AddressError')
         if ($nfwMiss) { $nfwGaps.Add(@{ What = ('the other addresses of {0}' -f (Get-CLNfwShortName -Name $nfwOut.DcName)); Why = $nfwMiss }) }
         if ($nfwAddrs.Count -eq 0) {
@@ -48347,8 +48560,8 @@ function Get-CLNfwDcPorts {
             return $nfwOut
         }
         $nfwOut.Address = $nfwAddrs[0]
-        $nfwReach = New-Object System.Collections.Generic.List[object]
-        $nfwTargets = New-Object System.Collections.Generic.List[object]
+        $nfwReach = [System.Collections.Generic.List[object]]::new()
+        $nfwTargets = [System.Collections.Generic.List[object]]::new()
         $nfwCat = Get-CLNfwDcPortCatalog
         foreach ($nfwP in $nfwCat.Ports) { $nfwTargets.Add(@{ Address = $nfwOut.Address; Port = $nfwP.Port; LocalAddress = ''; Tag = ('p{0}' -f $nfwP.Port) }) }
         foreach ($nfwAddr in $nfwAddrs) {
@@ -48370,7 +48583,7 @@ function Get-CLNfwDcPorts {
         }
         $nfwRes = @{}
         foreach ($nfwT in @(Test-CLNfwTcpPorts -Targets $nfwTargets.ToArray() -TimeoutMs 3000)) { if ($null -ne $nfwT) { $nfwRes[[string]$nfwT.Tag] = $nfwT } }
-        $nfwPorts = New-Object System.Collections.Generic.List[object]
+        $nfwPorts = [System.Collections.Generic.List[object]]::new()
         foreach ($nfwP in $nfwCat.Ports) {
             $nfwStat = 'Error'
             $nfwText = 'the test failed'
@@ -48409,8 +48622,8 @@ function Get-CLNfwOwnDcState {
     try {
         $nfwDns = Get-CLNfwARecords -Name $Fqdn -State $State
         if ($nfwDns.Known) {
-            $nfwLocal = New-Object System.Collections.Generic.List[object]
-            $nfwGw = New-Object System.Collections.Generic.List[int]
+            $nfwLocal = [System.Collections.Generic.List[object]]::new()
+            $nfwGw = [System.Collections.Generic.List[int]]::new()
             foreach ($nfwA in @($Adapters)) {
                 if ($null -eq $nfwA) { continue }
                 foreach ($nfwIp in @($nfwA.IPv4)) { if ($null -ne $nfwIp) { $nfwLocal.Add([pscustomobject]@{ IPAddress = [string]$nfwIp.Address; InterfaceAlias = [string]$nfwA.Alias; InterfaceIndex = [int]$nfwA.InterfaceIndex }) } }
@@ -48460,7 +48673,7 @@ function Get-CLNfwAdapterState {
     $nfwCall = Invoke-CLNfwCommand -Command 'Get-NetAdapter' -Parameters @{} -TimeoutSec 15 -State $State -WaitOut:$WaitOut
     if (-not $nfwCall.Ok) { $nfwOut.Reason = $nfwCall.ErrorText; return $nfwOut }
     $nfwOut.Known = $true
-    $nfwNames = New-Object System.Collections.Generic.List[string]
+    $nfwNames = [System.Collections.Generic.List[string]]::new()
     foreach ($nfwA in $nfwCall.Output) {
         $nfwName = [string](Get-CLNfwField -Object $nfwA -Names 'Name', 'InterfaceAlias')
         $nfwNames.Add($nfwName)
@@ -48882,7 +49095,7 @@ function Resolve-CLNfwAdapterFlags {
     #   Checking       the domain controller part was not read (yet)
     #   Unknown        something needed for the answer could not be read
     param($Snapshot)
-    $nfwOut = New-Object System.Collections.Generic.List[object]
+    $nfwOut = [System.Collections.Generic.List[object]]::new()
     if ($null -eq $Snapshot -or $null -eq $Snapshot.Adapters) { return $nfwOut.ToArray() }
     if ($Snapshot.Role -eq 'Workgroup') {
         $nfwOut.Add((New-CLNfwFlag -Kind 'Workgroup' -Text 'This computer is not in a domain: its networks are Public or Private, and Windows uses those firewall rules.' -WhyNot 'This computer is not in a domain, so no adapter needs a restart for its network type.'))
@@ -48951,7 +49164,7 @@ function Resolve-CLNfwAdapterFlags {
             $nfwOut.Add((New-CLNfwFlag -Adapter $nfwA -Kind 'SecondNetwork' -Text $nfwText -WhyNot $nfwText)); continue
         }
         $nfwLabels = [ordered]@{ NTDS = 'Active Directory Domain Services'; Netlogon = 'Netlogon'; DNS = 'DNS Server' }
-        $nfwOff = New-Object System.Collections.Generic.List[string]
+        $nfwOff = [System.Collections.Generic.List[string]]::new()
         $nfwBlind = $false
         foreach ($nfwKey in @($nfwLabels.Keys)) {
             $nfwState = [string]$Snapshot.OwnDc.Services[$nfwKey]
@@ -49062,7 +49275,7 @@ function Get-CLNfwOfferLines {
         $nfwKey = @($nfwO.Reason, $nfwO.ProfileName, $nfwO.Scope, ($nfwRules -join '|')) -join '#'
         if (@('already-allowed', 'blocked-by-rule') -contains $nfwO.Reason) { $nfwKey = @($nfwO.Reason, $nfwO.Scope, ($nfwRules -join '|')) -join '#' }
         if (@('present', 'unknown') -contains $nfwO.Reason) { $nfwKey = $nfwO.Reason }
-        if (-not $nfwGroups.Contains($nfwKey)) { $nfwGroups[$nfwKey] = @{ Offer = $nfwO; Rules = $nfwRules; Names = (New-Object System.Collections.Generic.List[string]) } }
+        if (-not $nfwGroups.Contains($nfwKey)) { $nfwGroups[$nfwKey] = @{ Offer = $nfwO; Rules = $nfwRules; Names = ([System.Collections.Generic.List[string]]::new()) } }
         $nfwGroups[$nfwKey].Names.Add([string]$nfwO.Alias)
     }
     foreach ($nfwKey in @($nfwGroups.Keys)) {
@@ -49128,7 +49341,7 @@ function Get-CLNfwSessionList {
     # Pure. The open remote sessions that come in through this adapter (Get-CLNfwSessions + one adapter), each once
     # -> @{ Kind 'Remote Desktop'|'SSH'|'WinRM'; RemoteAddress }
     param([AllowNull()][object[]]$Sessions, $Adapter)
-    $nfwOut = New-Object System.Collections.Generic.List[object]
+    $nfwOut = [System.Collections.Generic.List[object]]::new()
     if ($null -eq $Adapter) { return $nfwOut.ToArray() }
     $nfwMine = @(@($Adapter.IPv4) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Address })
     $nfwKinds = @{ 22 = 'SSH'; 3389 = 'Remote Desktop'; 5985 = 'WinRM'; 5986 = 'WinRM' }
@@ -49150,7 +49363,7 @@ function ConvertTo-CLNfwListenRows {
     # Row: @{ Proto; Port; PortText; Label; Reach; ReachText; Owner; Text; Search; Dynamic [bool]; Addresses; Pid;
     # Process; Path; Services }. Windows' dynamic RPC ports are one row. -Labels: Get-CLNfwWellKnownPorts.
     param($Listeners, [hashtable]$Labels, [int]$Max = 1000)
-    $nfwRows = New-Object System.Collections.Generic.List[object]
+    $nfwRows = [System.Collections.Generic.List[object]]::new()
     if ($null -eq $Listeners) { return [pscustomobject]@{ Rows = [object[]]@(); More = 0 } }
     foreach ($nfwL in @(@($Listeners.Tcp) + @($Listeners.Udp))) {
         if ($null -eq $nfwL) { continue }
@@ -49226,7 +49439,7 @@ function Get-CLNfwAccessRow {
     # Pure. One line of the box ALLOWED IN: a service of Get-CLNfwServiceCatalog on one adapter
     # -> @{ Id; Key; Short; Detail; LetIn [bool]; Scope; Verdict; AllowRules }, or $null when the line is not shown.
     param($Snapshot, $Adapter, $Service)
-    $nfwAll = New-Object System.Collections.Generic.List[object]
+    $nfwAll = [System.Collections.Generic.List[object]]::new()
     foreach ($nfwT in @($Service.Targets)) { $nfwAll.Add((Get-CLNfwAccessVerdict -Snapshot $Snapshot -Adapter $Adapter -Target $nfwT)) }
     if ($Service.OnlyWhenListening -and $true -ne $nfwAll[0].Listens) { return $null }
     $nfwV = $nfwAll[0].Verdict
@@ -49288,7 +49501,7 @@ function Get-CLNfwReport {
     $nfwFwOk = ($null -ne $Snapshot.Firewall -and $Snapshot.Firewall.Status -eq 'ok')
 
     # what could not be read, once per reason
-    $nfwBad = New-Object System.Collections.Generic.List[string]
+    $nfwBad = [System.Collections.Generic.List[string]]::new()
     foreach ($nfwPart in @($Snapshot.Adapters, $Snapshot.Firewall, $Snapshot.ToolboxRule, $Snapshot.Listeners, $Snapshot.DcPorts, $Snapshot.OwnDc)) {
         if ($null -eq $nfwPart -or $nfwPart.Status -eq 'ok' -or -not $nfwPart.Reason) { continue }
         if ($nfwPart -eq $Snapshot.ToolboxRule -and -not $nfwFwOk) { continue }
@@ -49310,7 +49523,7 @@ function Get-CLNfwReport {
         foreach ($nfwA in $nfwAds) {
             $nfwRows = @(@(Get-CLNfwServiceCatalog) | ForEach-Object { Get-CLNfwAccessRow -Snapshot $Snapshot -Adapter $nfwA -Service $_ } | Where-Object { $null -ne $_ })
             $nfwKey = [string]$nfwA.ProfileName + '#' + (@($nfwRows | ForEach-Object { $_.Key + '=' + $_.Detail }) -join '#')
-            if (-not $nfwGroups.Contains($nfwKey)) { $nfwGroups[$nfwKey] = [pscustomobject]@{ Names = (New-Object System.Collections.Generic.List[string]); ProfileName = [string]$nfwA.ProfileName; Rows = [object[]]$nfwRows } }
+            if (-not $nfwGroups.Contains($nfwKey)) { $nfwGroups[$nfwKey] = [pscustomobject]@{ Names = ([System.Collections.Generic.List[string]]::new()); ProfileName = [string]$nfwA.ProfileName; Rows = [object[]]$nfwRows } }
             $nfwGroups[$nfwKey].Names.Add([string]$nfwA.Alias)
         }
         $nfwRep.Access = [object[]]@($nfwGroups.Values)
@@ -49375,8 +49588,8 @@ function Get-CLNfwFirewallFacts {
     param($Firewall, [AllowNull()][object[]]$Adapters)
     $nfwOut = [pscustomobject]@{ Status = [string]$Firewall.Status; Reason = [string]$Firewall.Reason; Rows = [object[]]@(); Notes = [string[]]@() }
     if ($Firewall.Status -ne 'ok') { return $nfwOut }
-    $nfwRows = New-Object System.Collections.Generic.List[object]
-    $nfwNotes = New-Object System.Collections.Generic.List[string]
+    $nfwRows = [System.Collections.Generic.List[object]]::new()
+    $nfwNotes = [System.Collections.Generic.List[string]]::new()
     foreach ($nfwP in @($Firewall.Profiles)) {
         if ($null -eq $nfwP) { continue }
         $nfwText = 'on - blocks incoming connections unless a rule allows them'
@@ -49423,8 +49636,8 @@ function Get-CLNfwDcFacts {
     # where in the menus the LDAPS check is.
     param($Snapshot, [AllowNull()][object[]]$Adapters)
     $nfwOut = [pscustomobject]@{ Status = 'reading'; Head = ''; Rows = [object[]]@(); Notes = [string[]]@(); Bad = [string[]]@(); Name = ''; OkText = '' }
-    $nfwRows = New-Object System.Collections.Generic.List[object]
-    $nfwBad = New-Object System.Collections.Generic.List[string]
+    $nfwRows = [System.Collections.Generic.List[object]]::new()
+    $nfwBad = [System.Collections.Generic.List[string]]::new()
     $nfwCat = Get-CLNfwDcPortCatalog
     $nfwTls = Get-CLNfwHomeText -Tag 'Ldap'
     if ($nfwTls) { $nfwTls = ('To check LDAPS itself: {0}.' -f $nfwTls) }
@@ -49488,7 +49701,7 @@ function Get-CLNfwDcFacts {
     }
     # the adapters its DNS name points to are the ones other computers use
     $nfwOwn = @(@($Snapshot.OwnDc.AddressList) | Where-Object { $null -ne $_ -and $_.IsLocal } | ForEach-Object { [string]$_.InterfaceAlias })
-    $nfwMain = New-Object System.Collections.Generic.List[string]
+    $nfwMain = [System.Collections.Generic.List[string]]::new()
     $nfwPortsKnown = ($null -ne $Snapshot.Listeners -and $Snapshot.Listeners.Status -ne 'unknown')
     $nfwUp = @(@($Adapters) | Where-Object { $null -ne $_ })
     $nfwIps = [string[]]@($nfwUp | ForEach-Object { $_.IPv4 } | ForEach-Object { [string]$_.Address })
@@ -49572,7 +49785,7 @@ function Get-CLNfwPingText {
 function Get-CLNfwSummaryRows {
     # Pure. The box SUMMARY: what matters first, at most 6 lines -> check rows @{ T = 'check'; R; K; V = '' }
     param($Snapshot, $Report)
-    $nfwOut = New-Object System.Collections.Generic.List[object]
+    $nfwOut = [System.Collections.Generic.List[object]]::new()
     foreach ($nfwF in @($Report.Flags)) {
         if ($null -eq $nfwF) { continue }
         if ($nfwF.Kind -eq 'WrongType') {
@@ -49639,12 +49852,12 @@ function Get-CLNfwSections {
     }
     $nfwWait = 'not read'
     if ($Reading) { $nfwWait = 'reading...' }
-    $nfwSum = New-Object System.Collections.Generic.List[object]
+    $nfwSum = [System.Collections.Generic.List[object]]::new()
     foreach ($nfwR in @($Report.Summary)) { if ($null -ne $nfwR) { $nfwSum.Add($nfwR) } }
     if ($Reading) { $nfwSum.Add(@{ T = 'note'; V = $Reading; Fg = $nfwFg }) }
     elseif ($nfwSum.Count -eq 0) { $nfwSum.Add(@{ T = 'note'; V = 'Nothing to report.'; Fg = $nfwFg }) }
 
-    $nfwNet = New-Object System.Collections.Generic.List[object]
+    $nfwNet = [System.Collections.Generic.List[object]]::new()
     if ($null -eq $Report.Networks) { $nfwNet.Add(@{ T = 'note'; V = $nfwWait; Fg = $nfwFg }) }
     elseif (@($Report.Networks).Count -eq 0) {
         $nfwText = 'No network adapter with an IPv4 address is up.'
@@ -49665,8 +49878,8 @@ function Get-CLNfwSections {
     }
     if ($nfwNo -gt 8) { $nfwNet.Add(@{ T = 'note'; V = ('... and {0} more adapters' -f ($nfwNo - 8)); Fg = $nfwFg }) }
 
-    $nfwWall = New-Object System.Collections.Generic.List[object]
-    $nfwIn = New-Object System.Collections.Generic.List[object]
+    $nfwWall = [System.Collections.Generic.List[object]]::new()
+    $nfwIn = [System.Collections.Generic.List[object]]::new()
     if ($null -eq $Report.Firewall) {
         $nfwWall.Add(@{ T = 'note'; V = $nfwWait; Fg = $nfwFg })
         $nfwIn.Add(@{ T = 'note'; V = $nfwWait; Fg = $nfwFg })
@@ -49694,7 +49907,7 @@ function Get-CLNfwSections {
         if ($nfwNo -eq 0) { $nfwIn.Add(@{ T = 'note'; V = 'No network adapter with an IPv4 address is up.'; Fg = $nfwFg }) }
     }
 
-    $nfwDc = New-Object System.Collections.Generic.List[object]
+    $nfwDc = [System.Collections.Generic.List[object]]::new()
     if ($null -eq $Report.Dc -or $Report.Dc.Status -eq 'reading') { $nfwDc.Add(@{ T = 'note'; V = $nfwWait; Fg = $nfwFg }) }
     else {
         if ($Report.Dc.Head) { $nfwDc.Add(@{ T = 'head'; V = $Report.Dc.Head }) }
@@ -49702,7 +49915,7 @@ function Get-CLNfwSections {
         foreach ($nfwR in @($Report.Dc.Notes)) { if ($nfwR) { $nfwDc.Add(@{ T = 'note'; V = $nfwR; Fg = $nfwFg }) } }
     }
 
-    $nfwLis = New-Object System.Collections.Generic.List[object]
+    $nfwLis = [System.Collections.Generic.List[object]]::new()
     if ($null -eq $Report.Listen) { $nfwLis.Add(@{ T = 'note'; V = $nfwWait; Fg = $nfwFg }) }
     elseif ($Report.Listen.Status -eq 'unknown') { $nfwLis.Add(@{ T = 'check'; R = '??'; K = $Report.Listen.Reason; V = '' }) }
     else {
@@ -49752,7 +49965,7 @@ function Get-CLNfwLines {
     # Pure. The boxes as plain text (the format of Get-CLOverviewLines). -ForClipboard starts with a line that says
     # which computer and when.
     param($Sections, [switch]$ForClipboard)
-    $nfwOut = New-Object System.Collections.Generic.List[string]
+    $nfwOut = [System.Collections.Generic.List[string]]::new()
     $nfwAll = @(@($Sections) | Where-Object { $null -ne $_ })
     if ($ForClipboard -and $nfwAll.Count -gt 0 -and $nfwAll[0].Header) { $nfwOut.Add([string]$nfwAll[0].Header) }
     foreach ($nfwS in $nfwAll) {
@@ -49778,7 +49991,7 @@ function Get-CLNfwListenDetail {
     # Pure. One row of the listening list in full, with what the firewall does with it on each adapter - lines for the
     # text viewer ([ OK ] = let in, [INFO], [ ?? ] = not known).
     param($Row, $Report)
-    $nfwOut = New-Object System.Collections.Generic.List[string]
+    $nfwOut = [System.Collections.Generic.List[string]]::new()
     if ($null -eq $Row) { return $nfwOut.ToArray() }
     $nfwHead = $Row.PortText
     if ($Row.Label) { $nfwHead += (' - ' + $Row.Label.ToUpperInvariant()) }
@@ -49927,7 +50140,7 @@ function Get-CLNfwAdapterItems {
     # Pure: menu items for a choice between adapters. The Tag is 'a' + the interface index. -Purpose 'ping' (which
     # adapter gets the rule) or 'restart'.
     param([AllowNull()][object[]]$Adapters, $Report, [string]$Purpose)
-    $nfwOut = New-Object System.Collections.ArrayList
+    $nfwOut = [System.Collections.ArrayList]::new()
     $nfwNo = 0
     foreach ($nfwA in @($Adapters)) {
         if ($null -eq $nfwA) { continue }
@@ -49959,7 +50172,7 @@ function Get-CLNfwListenItems {
     # Pure: the rows of ConvertTo-CLNfwListenRows as items for the filter list. The Tag is 'l' + the row number. The
     # Description names the program again: a small window cuts the line there, and shows only the Description under it.
     param([AllowNull()][object[]]$Rows, [int]$More)
-    $nfwOut = New-Object System.Collections.ArrayList
+    $nfwOut = [System.Collections.ArrayList]::new()
     $nfwNo = 0
     foreach ($nfwR in @($Rows)) {
         if ($null -eq $nfwR) { continue }
@@ -49983,7 +50196,7 @@ function Get-CLNfwPingQuestion {
     $nfwRow = @(Get-CLNfwRuleCatalog)[0]
     $nfwWho = 'this lab subnet'
     if (@(Get-CLNfwSubnetList -Adapter $Adapter).Count -gt 1) { $nfwWho = 'these subnets' }
-    $nfwOut = New-Object System.Collections.ArrayList
+    $nfwOut = [System.Collections.ArrayList]::new()
     [void]$nfwOut.Add('This is an opt-in. The toolbox adds ONE Windows Firewall rule:')
     [void]$nfwOut.Add(('   "{0}"' -f $nfwRow.DisplayName))
     [void]$nfwOut.Add(('   ping (ICMPv4 echo) in, only from {0}, only on "{1}", for every network type' -f $Offer.Subnet, $Adapter.Alias))
@@ -50004,7 +50217,7 @@ function Get-CLNfwPingQuestion {
 function Get-CLNfwRemoveQuestion {
     # Pure: the yes/no of the removal -> @{ Title; Lines; YesLabel; NoLabel }. -AfterLine: what ping does afterwards.
     param($Rule, [string]$AfterLine)
-    $nfwOut = New-Object System.Collections.ArrayList
+    $nfwOut = [System.Collections.ArrayList]::new()
     $nfwOn = Get-CLNfwNameList -Names @(@($Rule.Interfaces) | Where-Object { $_ -and $_ -ne 'Any' -and -not (Test-CLNfwAdapterId -Name $_) })
     if ($nfwOn) { $nfwOn = ' on ' + $nfwOn }
     [void]$nfwOut.Add(('The rule "{0}" (ping in from the local subnet{1}) is removed.' -f $Rule.DisplayName, $nfwOn))
@@ -50023,7 +50236,7 @@ function Get-CLNfwRestartQuestion {
     $nfwName = [string]$Adapter.Alias
     $nfwIp = [string]@($Adapter.IPv4)[0].Address
     $nfwType = Get-CLNfwCategoryText -Category $Adapter.Category
-    $nfwOut = New-Object System.Collections.ArrayList
+    $nfwOut = [System.Collections.ArrayList]::new()
     if ($Role -eq 'DC') { [void]$nfwOut.Add(('"{0}" ({1}) is on the {2} network type, but this domain controller''s name points to {3} in DNS, so other computers connect to it through "{0}".' -f $nfwName, $nfwIp, $nfwType, $Flag.DcText)) }
     else { [void]$nfwOut.Add(('"{0}" ({1}) is on the {2} network type, but the domain controller {3} answers through it, so Windows should treat it as a Domain network{4}.' -f $nfwName, $nfwIp, $nfwType, $Flag.DcText, $(if ($Domain) { ' (' + $Domain + ')' } else { '' }))) }
     [void]$nfwOut.Add('')
@@ -50204,7 +50417,7 @@ function Get-CLNfwFlagKey {
 function Get-CLNfwNoRestartLines {
     # Pure: why no adapter needs (or can use) a restart, one line per reason.
     param([AllowNull()][object[]]$Flags)
-    $nfwOut = New-Object System.Collections.Generic.List[string]
+    $nfwOut = [System.Collections.Generic.List[string]]::new()
     foreach ($nfwF in @($Flags)) {
         if ($null -eq $nfwF -or @('WrongType', 'NoDc', 'NotIdentified', 'Unknown', 'Workgroup') -notcontains $nfwF.Kind) { continue }
         if ($nfwF.WhyNot -and -not $nfwOut.Contains([string]$nfwF.WhyNot)) { $nfwOut.Add([string]$nfwF.WhyNot) }
@@ -50755,7 +50968,7 @@ function Get-CLBundleChannels {
     # Pure: the event logs a bundle can hold. Text: a readable copy of the errors and warnings goes next to the .evtx.
     # OptIn: only after the person adds it (key S). Where: 'all', 'dc' (domain controllers), 'dns' (DNS servers) or
     # 'adds' (where the AD DS role is installed) - and only when the log exists on this computer.
-    $bundleChOut = New-Object System.Collections.ArrayList
+    $bundleChOut = [System.Collections.ArrayList]::new()
     foreach ($bundleChRow in @(
             @('System', 'System.evtx', $true, $false, 'all'),
             @('Application', 'Application.evtx', $true, $false, 'all'),
@@ -50832,14 +51045,14 @@ function ConvertTo-CLBundleText {
     # Pure: objects as a plain table or list. A property can be a path ('IPv4Address.IPAddress'); a value that is a
     # list is joined with ', '. Nothing is cut.
     param([object[]]$Items, [string[]]$Property, [string]$View = 'Table')
-    $bundleTvRows = New-Object System.Collections.ArrayList
+    $bundleTvRows = [System.Collections.ArrayList]::new()
     foreach ($bundleTvItem in @($Items)) {
         if ($null -eq $bundleTvItem) { continue }
         $bundleTvRow = [ordered]@{}
         foreach ($bundleTvName in @($Property)) {
             $bundleTvNow = @($bundleTvItem)
             foreach ($bundleTvPart in $bundleTvName.Split('.')) {
-                $bundleTvNext = New-Object System.Collections.ArrayList
+                $bundleTvNext = [System.Collections.ArrayList]::new()
                 foreach ($bundleTvObj in $bundleTvNow) {
                     $bundleTvProp = $bundleTvObj.PSObject.Properties[$bundleTvPart]
                     if ($null -eq $bundleTvProp) { continue }
@@ -50876,7 +51089,7 @@ function ConvertFrom-CLBundleTranscript {
     # -> @{ Text ('' = nothing to keep); Parts; Kept; LeftOut; Cut } (numbers; Cut = kept parts without what came later)
     param([string]$Text)
     $bundleTr = [pscustomobject]@{ Text = ''; Parts = 0; Kept = 0; LeftOut = 0; Cut = 0 }
-    $bundleTrOut = New-Object System.Collections.Generic.List[string]
+    $bundleTrOut = [System.Collections.Generic.List[string]]::new()
     $bundleTrBuf = $null
     $bundleTrFoot = 0
     $bundleTrHead = 0                                                    # 1 = in the header, 2 = in the command line in it
@@ -50897,7 +51110,7 @@ function ConvertFrom-CLBundleTranscript {
             $bundleTrHead = 1
             $bundleTrStop = $false
             $bundleTrLost = $false
-            $bundleTrBuf = New-Object System.Collections.Generic.List[string]
+            $bundleTrBuf = [System.Collections.Generic.List[string]]::new()
             $bundleTrBuf.Add('**********************')
             $bundleTrBuf.Add($bundleTrLine)
             continue
@@ -51118,8 +51331,8 @@ function Get-CLBundleList {
         $bundleLsWhy = Test-CLBundleFolderSafe -Root $Root -UserSid ([string][System.Security.Principal.WindowsIdentity]::GetCurrent().User.Value)
         if ($null -ne $bundleLsWhy) { $bundleLs.Ok = $false; $bundleLs.Message = $bundleLsWhy; return $bundleLs }
         if (-not [System.IO.Directory]::Exists($Root)) { return $bundleLs }
-        $bundleLsItems = New-Object System.Collections.ArrayList
-        $bundleLsLeft = New-Object System.Collections.Generic.List[string]
+        $bundleLsItems = [System.Collections.ArrayList]::new()
+        $bundleLsLeft = [System.Collections.Generic.List[string]]::new()
         foreach ($bundleLsPath in [System.IO.Directory]::GetFiles($Root)) {
             $bundleLsFile = New-Object System.IO.FileInfo($bundleLsPath)
             if (($bundleLsFile.Attributes -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { continue }
@@ -51151,8 +51364,8 @@ function Remove-CLBundleLeftovers {
     $bundleLo = [pscustomobject]@{ Ok = $true; Message = ''; Removed = [string[]]@() }
     $bundleLoList = Get-CLBundleList -Root $Root
     if (-not $bundleLoList.Ok) { $bundleLo.Ok = $false; $bundleLo.Message = $bundleLoList.Message; return $bundleLo }
-    $bundleLoGone = New-Object System.Collections.Generic.List[string]
-    $bundleLoBad = New-Object System.Collections.Generic.List[string]
+    $bundleLoGone = [System.Collections.Generic.List[string]]::new()
+    $bundleLoBad = [System.Collections.Generic.List[string]]::new()
     # the .tmp.evtx files first, while their .zip.partial still shows whether the run is alive
     foreach ($bundleLoName in @($bundleLoList.Leftovers | Sort-Object)) {
         $bundleLoPath = Join-Path $Root $bundleLoName
@@ -51187,8 +51400,8 @@ function Remove-CLBundleFiles {
     $bundleRmHave = @($bundleRmList.Items | ForEach-Object { [string]$_.Name })
     $bundleRmWant = $bundleRmHave
     if (-not $All) { $bundleRmWant = @(@($Name) | Where-Object { $_ }) }
-    $bundleRmGone = New-Object System.Collections.Generic.List[string]
-    $bundleRmBad = New-Object System.Collections.Generic.List[string]
+    $bundleRmGone = [System.Collections.Generic.List[string]]::new()
+    $bundleRmBad = [System.Collections.Generic.List[string]]::new()
     foreach ($bundleRmOne in $bundleRmWant) {
         # only a name from the list just read: never a path, never another file
         if ($bundleRmHave -notcontains $bundleRmOne) { $bundleRmBad.Add([string]$bundleRmOne + ': there is no support bundle with this name'); continue }
@@ -51312,7 +51525,7 @@ function Get-CLBundleProgramLines {
     # only (never the uninstall commands). Not the WMI product class: asking it can start repairs. Throws when the
     # registry cannot be read. The lines go to the pipeline.
     param()
-    $bundlePgRows = New-Object System.Collections.ArrayList
+    $bundlePgRows = [System.Collections.ArrayList]::new()
     $bundlePgBase = [Microsoft.Win32.RegistryKey]::OpenBaseKey([Microsoft.Win32.RegistryHive]::LocalMachine, [Microsoft.Win32.RegistryView]::Registry64)
     try {
         foreach ($bundlePgPath in @('SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall', 'SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall')) {
@@ -51393,7 +51606,7 @@ function Get-CLBundleFacts {
     $bundleFtRead = Invoke-CLBundleNative -FilePath $bundleFtTool -Arguments 'el' -TimeoutSec 5
     if ($bundleFtRead.TimedOut) { $bundleFtSlow = $true }
     elseif ($bundleFtRead.ExitCode -eq 0) { $bundleFtNames = @($bundleFtRead.Output -split "`r`n" | ForEach-Object { $_.Trim() }) }
-    $bundleFtLogs = New-Object System.Collections.ArrayList
+    $bundleFtLogs = [System.Collections.ArrayList]::new()
     foreach ($bundleFtCh in (Get-CLBundleChannels)) {
         if ($null -ne $bundleFtNames) { $bundleFtHere = ($bundleFtNames -contains $bundleFtCh.Channel) }
         elseif ($bundleFtCh.Where -eq 'all') { $bundleFtHere = $true }
@@ -51417,7 +51630,7 @@ function Get-CLBundleFacts {
     foreach ($bundleFtPlace in @(
             @('SetupLogs', (Join-Path ([string]$env:SystemRoot) 'debug'), '^(NetSetup\.log|dcpromo[A-Za-z0-9._-]*\.log|netlogon\.(log|bak))$'),
             @('ToolboxLogs', [string]$script:CLLogDir, '^(toolbox-[A-Za-z0-9._-]+\.log|transcript-[A-Za-z0-9._-]+\.txt)$'))) {
-        $bundleFtFound = New-Object System.Collections.ArrayList
+        $bundleFtFound = [System.Collections.ArrayList]::new()
         try {
             if ([System.IO.Directory]::Exists($bundleFtPlace[1])) {
                 foreach ($bundleFtPath in [System.IO.Directory]::GetFiles($bundleFtPlace[1])) {
@@ -51500,8 +51713,8 @@ function New-CLBundlePlan {
     # Missing: what this computer does not have (for README.txt). Problems: why no bundle can be made here now.
     # -> @{ Facts; IncludeSecurity; Steps; Missing @{ What; Why }; UpToBytes; NeedBytes; Problems; WorstSeconds }
     param($Facts, [switch]$IncludeSecurity)
-    $bundlePlRows = New-Object System.Collections.ArrayList
-    $bundlePlMiss = New-Object System.Collections.ArrayList
+    $bundlePlRows = [System.Collections.ArrayList]::new()
+    $bundlePlMiss = [System.Collections.ArrayList]::new()
     $bundlePlDomain = [string]$Facts.Domain
     # only a normal DNS or NetBIOS name ever goes into a tool's arguments
     $bundlePlNamed = ($bundlePlDomain -match '^[A-Za-z0-9][A-Za-z0-9.-]*$')
@@ -51583,8 +51796,8 @@ function New-CLBundlePlan {
 
     # the copied log files: at most 20 MB of each, and 100 MB of toolbox logs in all, newest first
     foreach ($bundlePlSet in @(@('setup-logs', 'Set-up logs', $Facts.SetupLogs), @('toolbox-logs', 'Toolbox logs', $Facts.ToolboxLogs))) {
-        $bundlePlFiles = New-Object System.Collections.ArrayList
-        $bundlePlSkip = New-Object System.Collections.ArrayList
+        $bundlePlFiles = [System.Collections.ArrayList]::new()
+        $bundlePlSkip = [System.Collections.ArrayList]::new()
         $bundlePlRoom = [long]104857600
         foreach ($bundlePlFile in @($bundlePlSet[2])) {
             if ($null -eq $bundlePlFile) { continue }
@@ -51623,7 +51836,7 @@ function New-CLBundlePlan {
     [void]$bundlePlRows.Add(@('summary', '', 'summary.txt', 'summary', 'summary.txt', 10, @{ Part = 'summary' }))
     [void]$bundlePlRows.Add(@('readme', '', 'README.txt', 'summary', 'README.txt', 10, @{ Part = 'readme' }))
 
-    $bundlePlSteps = New-Object System.Collections.ArrayList
+    $bundlePlSteps = [System.Collections.ArrayList]::new()
     $bundlePlWorst = 0
     foreach ($bundlePlRow in $bundlePlRows) {
         $bundlePlLabel = [string]$bundlePlRow[2]
@@ -51635,7 +51848,7 @@ function New-CLBundlePlan {
     }
     $bundlePlSizes = Measure-CLBundleSize -Facts $Facts -Steps $bundlePlSteps.ToArray()
 
-    $bundlePlStop = New-Object System.Collections.Generic.List[string]
+    $bundlePlStop = [System.Collections.Generic.List[string]]::new()
     if (-not $Facts.Ok) { $bundlePlStop.Add('The toolbox could not read what to collect: ' + [string]$Facts.Message) }
     elseif ($Facts.FolderProblem) { $bundlePlStop.Add([string]$Facts.FolderProblem) }
     elseif ([long]$Facts.FreeBytes -lt $bundlePlSizes.NeedBytes) {
@@ -51659,7 +51872,7 @@ function Get-CLBundleSummaryReads {
     # others still count. -> @{ Snapshot; Checks (rows); Licence; Pending; TimeZone; Problems [string[]] }
     param($Plan)
     $bundleSr = [pscustomobject]@{ Snapshot = $null; Checks = @(); Licence = $null; Pending = $null; TimeZone = ''; Problems = [string[]]@() }
-    $bundleSrBad = New-Object System.Collections.Generic.List[string]
+    $bundleSrBad = [System.Collections.Generic.List[string]]::new()
     if ($null -ne $Plan -and $Plan.Facts.RoleProblem) { $bundleSrBad.Add('role and domain: ' + $Plan.Facts.RoleProblem) }
     try {
         $bundleSr.Snapshot = Get-CLSystemSnapshot
@@ -51695,7 +51908,7 @@ function Get-CLBundleSummaryLines {
     param($Plan, $Reads, [object[]]$Updates)
     $bundleSlFacts = $Plan.Facts
     $bundleSlCi = [System.Globalization.CultureInfo]::InvariantCulture
-    $bundleSlOut = New-Object System.Collections.Generic.List[string]
+    $bundleSlOut = [System.Collections.Generic.List[string]]::new()
     $bundleSlOut.Add(('CyberLAB support bundle - summary of {0}' -f $bundleSlFacts.ComputerName))
     $bundleSlOut.Add('')
     $bundleSlRow = '{0,-31} {1}'
@@ -51804,7 +52017,7 @@ function Get-CLBundleChangeLines {
         if ($bundleClNew.Count -gt 0) { throw ('The folder with the change records was not safe: somebody else could have written to it. The toolbox has set it aside and does not use what is in it (files: {0}): {1}' -f $bundleClHave.Count, ($bundleClNew -join ', ')) }
         throw ('There are change records in {0} (files: {1}), but not one could be read. Either the folder cannot be used, or they are damaged (the toolbox log names those) or written by another version of the toolbox.' -f $bundleClHave.Path, $bundleClHave.Count)
     }
-    $bundleClOut = New-Object System.Collections.Generic.List[string]
+    $bundleClOut = [System.Collections.Generic.List[string]]::new()
     if ($bundleClRows.Count -gt 0) { $bundleClOut.Add(('{0} change records, as the toolbox keeps them (the newest 200 at most; the saved values are left out)' -f $bundleClRows.Count)) }
     elseif ($bundleClAside.Count -eq 0) { return 'The toolbox has not changed anything on this computer that it keeps a record of.' }
     else { $bundleClOut.Add('The toolbox has no change record it can use.') }
@@ -52027,13 +52240,13 @@ function Invoke-CLBundleStep {
     # once. Here every item is a question of its own: that pause ends before each one, or one slow answer would empty
     # the items after it. The reader's other limits stay: 10 seconds while an old question hangs, none when 3 hang.
     param($Step, [hashtable]$Context)
-    $bundleStRows = New-Object System.Collections.ArrayList
+    $bundleStRows = [System.Collections.ArrayList]::new()
     $bundleStClock = [System.Diagnostics.Stopwatch]::StartNew()
     $bundleStRow = [pscustomobject]@{ Id = [string]$Step.Id; Label = [string]$Step.Label; Entry = [string]$Step.Entry; Status = 'done'; Seconds = 0.0; Bytes = [long]0; Note = '' }
     $bundleStSpec = $Step.Spec
     $bundleStText = $null
-    $bundleStNotes = New-Object System.Collections.Generic.List[string]
-    $bundleStSaid = New-Object System.Collections.Generic.List[string]
+    $bundleStNotes = [System.Collections.Generic.List[string]]::new()
+    $bundleStSaid = [System.Collections.Generic.List[string]]::new()
     try {
         Clear-CLTimedCoolOff
         if ($Step.Kind -eq 'copy') {
@@ -52085,7 +52298,7 @@ function Invoke-CLBundleStep {
             if ($Step.Id -eq 'updates') { $Context['Updates'] = @($bundleStGot.Items) }
         } else {
             # one or more console tools or commands, one after the other in one file
-            $bundleStParts = New-Object System.Collections.Generic.List[string]
+            $bundleStParts = [System.Collections.Generic.List[string]]::new()
             $bundleStSeen = @{ done = 0; failed = 0; timedout = 0 }
             foreach ($bundleStRun in @($bundleStSpec['Runs'])) {
                 $bundleStOne = 'done'
@@ -52157,7 +52370,7 @@ function Get-CLBundleReadmeLines {
     param($Plan, [object[]]$Rows, [string]$ZipName)
     $bundleRmFacts = $Plan.Facts
     $bundleRmCi = [System.Globalization.CultureInfo]::InvariantCulture
-    $bundleRmOut = New-Object System.Collections.Generic.List[string]
+    $bundleRmOut = [System.Collections.Generic.List[string]]::new()
     $bundleRmOut.Add(('CyberLAB support bundle - {0} - {1}' -f $bundleRmFacts.ComputerName, $bundleRmFacts.ReadAt.ToString('yyyy-MM-dd HH:mm (\U\T\Czzz)', $bundleRmCi)))
     $bundleRmOut.Add(('Made by {0} with CyberLAB Toolbox {1}. {2}.' -f $bundleRmFacts.UserName, $script:ToolboxVersion, (Get-CLBundleMemberText -Facts $bundleRmFacts)))
     $bundleRmOut.Add(('Send this ZIP ({0}) to {1} and keep {2} on CC.' -f $ZipName, $script:CLContact, $script:CLSupportCc))
@@ -52283,8 +52496,8 @@ function Invoke-CLBundleCollect {
         if ($null -ne $bundleCoWhy) { throw $bundleCoWhy }
 
         $bundleCoZip = New-Object System.IO.Compression.ZipArchive($bundleCoFile, [System.IO.Compression.ZipArchiveMode]::Create, $false)
-        $bundleCoCtx = @{ Archive = $bundleCoZip; Top = $bundleCoBase; Root = $bundleCoRoot; Base = $bundleCoBase; Plan = $Plan; Entries = (New-Object System.Collections.ArrayList)
-            Rows = (New-Object System.Collections.ArrayList); Reads = $null; Updates = @(); ZipError = $null; Work = (New-Object System.Collections.Generic.List[string]) }
+        $bundleCoCtx = @{ Archive = $bundleCoZip; Top = $bundleCoBase; Root = $bundleCoRoot; Base = $bundleCoBase; Plan = $Plan; Entries = ([System.Collections.ArrayList]::new())
+            Rows = ([System.Collections.ArrayList]::new()); Reads = $null; Updates = @(); ZipError = $null; Work = ([System.Collections.Generic.List[string]]::new()) }
         for ($bundleCoI = 0; $bundleCoI -lt $bundleCoSteps.Count; $bundleCoI++) {
             $bundleCoStep = $bundleCoSteps[$bundleCoI]
             if ($ShowSteps) { '  [{0,2}/{1}] {2}' -f ($bundleCoI + 1), $bundleCoSteps.Count, $bundleCoStep.Label }
@@ -52467,7 +52680,7 @@ function Get-CLBundlePageLines {
             [void]$bundlePgRows.Add(@($bundlePgText, 2))
         }
     }
-    $bundlePgOut = New-Object 'System.Collections.Generic.List[string]'
+    $bundlePgOut = [System.Collections.Generic.List[string]]::new()
     foreach ($bundlePgRow in $bundlePgRows) {
         $bundlePgHang = [int]$bundlePgRow[1]
         if ($bundlePgHang * 3 -gt $Width) { $bundlePgHang = 2 }          # a narrow window: no room for a column
@@ -52533,7 +52746,7 @@ function Get-CLBundleSecurityLines {
     # this computer records right now. -Where: where the toolbox puts back what it switched on ('': not in this build).
     # With every kind of logging on it still fits an 80 x 24 window (16 rows): keep these sentences short.
     param($Facts, [string]$Where)
-    $bundleScOut = New-Object System.Collections.Generic.List[string]
+    $bundleScOut = [System.Collections.Generic.List[string]]::new()
     $bundleScText = 'These logs are left out unless you add them: Security, Windows PowerShell and PowerShell Operational.'
     if (@($Facts.ToolboxLogs | Where-Object { $null -ne $_ -and [string]$_.Path -match '\\transcript-[^\\]*$' }).Count -gt 0) { $bundleScText += ' So are toolbox transcripts without an end (like the one being written now).' }
     $bundleScOut.Add($bundleScText)
@@ -52554,7 +52767,7 @@ function Get-CLBundleSecurityLines {
 function Get-CLBundleResultLines {
     # Pure: the message after a bundle was made: where it is, how it went, where to send it.
     param($Result)
-    $bundleRsOut = New-Object System.Collections.Generic.List[string]
+    $bundleRsOut = [System.Collections.Generic.List[string]]::new()
     $bundleRsOut.Add('The support bundle is ready:')
     $bundleRsOut.Add([string]$Result.ZipPath)
     $bundleRsOut.Add(('{0}, {1} files.' -f (Format-CLBundleSize -Bytes $Result.Bytes), $Result.Entries))
@@ -52591,7 +52804,7 @@ function Get-CLBundleDeleteItems {
     if ($bundleDiAll.Count -eq 0) { $bundleDiText = 'Delete the unfinished files'; $bundleDiMore = 'Deletes the files that an unfinished run has left' }
     if ($bundleDiAll.Count -gt 0) { $bundleDiMore += ' in ' + (Split-Path -Parent ([string]$bundleDiAll[0].Path)) }
     if ($bundleDiAll.Count -gt 0 -and $bundleDiOld -gt 0) { $bundleDiMore += ', and the files that an unfinished run has left there' }
-    $bundleDiOut = New-Object System.Collections.ArrayList
+    $bundleDiOut = [System.Collections.ArrayList]::new()
     [void]$bundleDiOut.Add(@{ Hotkey = 'A'; Label = $bundleDiText; Tag = 'all'; Description = $bundleDiMore + '. Asks first.' })
     if ($bundleDiAll.Count -gt 0) { [void]$bundleDiOut.Add(@{ Label = '-' }) }
     for ($bundleDiI = 0; $bundleDiI -lt [Math]::Min(9, $bundleDiAll.Count); $bundleDiI++) {
@@ -52843,7 +53056,7 @@ function Get-CLAuditField {
 function Get-CLAuditList {
     # Pure: the list under -Name as one array without empty entries (never $null).
     param($From, [string]$Name)
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditI in (Get-CLAuditField -From $From -Name $Name)) {
         if ($null -ne $auditI) { [void]$auditOut.Add($auditI) }
     }
@@ -52933,7 +53146,7 @@ function Get-CLAuditSubcategoryTable {
         @('9240', 'Kerberos Service Ticket Operations', 'Account Logon', '4769, 4770'),
         @('9242', 'Kerberos Authentication Service', 'Account Logon', '4768')
     )
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditD in $auditDefs) {
         [void]$auditOut.Add([pscustomobject]@{ Guid = (Get-CLAuditGuid -Code $auditD[0]); Name = $auditD[1]; Category = $auditD[2]; Events = $auditD[3] })
     }
@@ -52971,9 +53184,9 @@ function Get-CLAuditProfileTable {
             Purpose = 'The eight audit settings Microsoft lists for domain controllers with Microsoft Defender for Identity.'
             Wants = @(@('923F', 3), @('9236', 3), @('9238', 3), @('9237', 3), @('9235', 3), @('923C', 3), @('9211', 3), @('923B', 3)) }
     )
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditD in $auditDefs) {
-        $auditRows = New-Object System.Collections.ArrayList
+        $auditRows = [System.Collections.ArrayList]::new()
         foreach ($auditW in $auditD.Wants) { [void]$auditRows.Add([pscustomobject]@{ Guid = (Get-CLAuditGuid -Code $auditW[0]); Want = [int]$auditW[1] }) }
         [void]$auditOut.Add([pscustomobject]@{ Id = $auditD.Id; Name = $auditD.Name; ShortName = $auditD.ShortName; Heading = $auditD.Heading
                 DcOnly = [bool]$auditD.DcOnly; WhyDc = $auditD.WhyDc; Purpose = $auditD.Purpose; Rows = $auditRows.ToArray() })
@@ -53075,7 +53288,7 @@ function ConvertFrom-CLAuditBackupCsv {
     }
     $auditCsv = @()
     try { $auditCsv = @($auditLines[1..($auditLines.Count - 1)] | ConvertFrom-Csv -Header 'Machine', 'Target', 'Subcategory', 'Guid', 'Inclusion', 'Exclusion', 'Value') } catch { $auditCsv = @() }
-    $auditKeep = New-Object System.Collections.ArrayList
+    $auditKeep = [System.Collections.ArrayList]::new()
     $auditTargets = @{}
     foreach ($auditR in $auditCsv) {
         $auditG = ([string]$auditR.Guid).Trim()
@@ -53206,7 +53419,7 @@ function Get-CLAuditRegSnapshot {
     if ($auditItem.ValueExists) {
         if ($auditItem.Value -is [int]) { $auditKind = 'DWord' } elseif ($auditItem.Value -is [string]) { $auditKind = 'String' } else { $auditKind = 'Other' }
     }
-    $auditGone = New-Object System.Collections.ArrayList
+    $auditGone = [System.Collections.ArrayList]::new()
     foreach ($auditK in $auditD.Keys) { if (-not (Get-CLSysRegItem -Path $auditK).KeyExists) { [void]$auditGone.Add($auditK) } }
     return [pscustomobject]@{ Target = $auditD.Target; Path = $auditD.Path; Name = $auditD.Name; KeyExisted = [bool]$auditItem.KeyExists
         ValueExisted = [bool]$auditItem.ValueExists; Value = $auditItem.Value; Kind = $auditKind
@@ -53253,7 +53466,7 @@ function Get-CLAuditGpEvidence {
     # GPOs that did; the local security policy keeps its own audit.csv. Windows clears settings made on the computer
     # when such a policy is applied again. -> @{ AuditByGp; GpoNames [string[]]; LocalAuditRows }
     $auditRoot = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Group Policy\History\{F3CCC681-B74C-4060-9F26-CD84525DCA2A}'
-    $auditNames = New-Object System.Collections.ArrayList
+    $auditNames = [System.Collections.ArrayList]::new()
     $auditKeys = Get-CLAuditRegSubKeyNames -Path $auditRoot
     foreach ($auditK in $auditKeys) {
         $auditN = ([string](Get-CLSysRegItem -Path ($auditRoot + '\' + $auditK) -Name 'DisplayName').Value).Trim()
@@ -53326,8 +53539,8 @@ function ConvertFrom-CLAuditLogSddl {
         'AC' = 'app packages'; 'S-1-15-2-1' = 'app packages'
     }
     $auditWide = @('everyone', 'anonymous sign-ins', 'authenticated users', 'interactive users', 'network sign-ins', 'Domain Users', 'Users', 'Guests')
-    $auditFirst = New-Object System.Collections.ArrayList
-    $auditRest = New-Object System.Collections.ArrayList
+    $auditFirst = [System.Collections.ArrayList]::new()
+    $auditRest = [System.Collections.ArrayList]::new()
     foreach ($auditM in [regex]::Matches(([string]$Sddl), '\(A;[^;()]*;([^;()]*);[^;()]*;[^;()]*;([^;()]+)[^()]*\)')) {
         if (-not (Test-CLAuditSddlRead -Rights $auditM.Groups[1].Value)) { continue }
         $auditSid = $auditM.Groups[2].Value.Trim()
@@ -53362,7 +53575,7 @@ function Get-CLAuditProfileRows {
     # 'Unknown' (the policy could not be read, or auditpol does not list this subcategory here).
     # -> one array of @{ Guid; Name; Events; Want; Now; Add; Status }
     param([string]$ProfileId, $Values, [bool]$PolicyOk = $true)
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditP in (Get-CLAuditProfileTable)) {
         if ($auditP.Id -ne $ProfileId) { continue }
         foreach ($auditW in $auditP.Rows) {
@@ -53413,7 +53626,7 @@ function Get-CLAuditState {
         $auditSt.OsText = Get-CLAuditOsText -Build $auditSt.Build -DomainRole $DomainRole
         $auditSt.Profiles = Get-CLAuditStateProfiles -Values $auditSt.Values -PolicyOk $auditSt.PolicyOk -DomainRole $DomainRole -PromotionPending:$PromotionPending
         if ($auditSt.PolicyOk) {
-            $auditGone = New-Object System.Collections.ArrayList
+            $auditGone = [System.Collections.ArrayList]::new()
             foreach ($auditS in (Get-CLAuditSubcategoryTable)) { if (-not $auditSt.Values.ContainsKey($auditS.Guid)) { [void]$auditGone.Add($auditS.Name) } }
             if ($auditGone.Count -gt 0) { Write-CLAuditLog -Message ('not listed by auditpol on this server: ' + ($auditGone.ToArray() -join ', ')) }
         }
@@ -53438,7 +53651,7 @@ function Get-CLAuditStateProfiles {
     # Unlisted = how many of its settings auditpol does not list here (0 when the audit settings were not read at all).
     # -> one array of @{ Id; Name; ShortName; Heading; DcOnly; Purpose; Applies; NotHereReason; Rows; Missing; Unlisted; Total }
     param($Values, [bool]$PolicyOk, [int]$DomainRole = -1, [switch]$PromotionPending)
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditP in (Get-CLAuditProfileTable)) {
         $auditWhy = ''
         if ($auditP.DcOnly) {
@@ -53487,7 +53700,7 @@ function Get-CLAuditPlan {
     # -> @{ ProfileId; Rows = @(@{ Guid; Name; Before; Add; After }); Excluded = @(@{ Name; Reason }); Count }
     param($State, [string]$ProfileId)
     $auditRows = New-Object System.Collections.Specialized.OrderedDictionary
-    $auditLeft = New-Object System.Collections.ArrayList
+    $auditLeft = [System.Collections.ArrayList]::new()
     $auditSaid = @{}
     foreach ($auditP in $State.Profiles) {
         if ($ProfileId -ne 'all' -and $auditP.Id -ne $ProfileId) { continue }
@@ -53541,7 +53754,7 @@ function Get-CLAuditSizeChoices {
     if ($null -eq $auditMax) { $auditMax = 0 }
     if ($null -eq $auditFile) { $auditFile = 0 }
     $auditInv = [System.Globalization.CultureInfo]::InvariantCulture
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditD in @(@(201326592, 'The CIS and DISA STIG minimum for the Security log.'), @(536870912, 'Room for several days of a busy lab domain controller.'), @(1073741824, 'The most this screen offers.'))) {
         $auditB = [long]$auditD[0]
         if ($auditB -le $auditMax) { continue }
@@ -53572,7 +53785,7 @@ function Get-CLAuditSecretRisk {
             $auditPc = Get-CLAuditGuid -Code '922B'
             if ($auditPol.Ok -and $auditPol.Values.ContainsKey($auditPc) -and ($auditPol.Values[$auditPc] -band 1) -eq 0) { $auditRes.CommandLine = $false }
         }
-        $auditL = New-Object System.Collections.ArrayList
+        $auditL = [System.Collections.ArrayList]::new()
         if ($auditRes.CommandLine) { [void]$auditL.Add('Command lines in process events are recorded here, so the Security log in this bundle may hold passwords typed in commands.') }
         if ($auditRes.ScriptBlock) { [void]$auditL.Add('PowerShell script blocks are recorded here, so the PowerShell log in this bundle may hold passwords written in scripts.') }
         if ($auditRes.ModuleLogging) { [void]$auditL.Add('PowerShell module logging is on here, so the PowerShell log in this bundle may hold parameter values, passwords included.') }
@@ -53594,13 +53807,13 @@ function ConvertTo-CLAuditSetArguments {
     # with at most 10 GUIDs each. auditpol leaves the bit alone that is not named. -Mode 'Enable' uses each row's Add
     # bits, 'Disable' its Bits. -> one [string[]]
     param([object[]]$Rows, [string]$Mode)
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     $auditFrom = ''
     if ($Mode -eq 'Enable') { $auditFrom = 'Add' } elseif ($Mode -eq 'Disable') { $auditFrom = 'Bits' }
     if ($auditFrom) {
         $auditWord = $Mode.ToLowerInvariant()
         foreach ($auditB in @(1, 2, 3)) {
-            $auditG = New-Object System.Collections.ArrayList
+            $auditG = [System.Collections.ArrayList]::new()
             foreach ($auditR in $Rows) {
                 if ($null -ne $auditR -and ([int](Get-CLAuditField -From $auditR -Name $auditFrom -Default 0) -band 3) -eq $auditB) { [void]$auditG.Add([string](Get-CLAuditField -From $auditR -Name 'Guid')) }
             }
@@ -53621,7 +53834,7 @@ function Invoke-CLAuditSetCalls {
     foreach ($auditC in $Calls) {
         $auditWhy = Get-CLAuditPolProblem -Run (Invoke-CLAuditPol -Arguments $auditC)
         if ($auditWhy) {
-            $auditN = New-Object System.Collections.ArrayList
+            $auditN = [System.Collections.ArrayList]::new()
             foreach ($auditG in (ConvertFrom-CLAuditListOutput -Text $auditC)) {
                 $auditS = Get-CLAuditSubcategory -Guid $auditG
                 if ($null -ne $auditS) { [void]$auditN.Add($auditS.Name) }
@@ -53646,8 +53859,8 @@ function Add-CLAuditSubcategories {
         if (-not $auditRun.Ok) { $auditRes.Message = $auditRun.Message; return $auditRes }
         $auditPol = Get-CLAuditPolicy
         if (-not $auditPol.Ok) { $auditRes.Message = 'The audit settings could not be read again afterwards: ' + $auditPol.Message; return $auditRes }
-        $auditAfter = New-Object System.Collections.ArrayList
-        $auditBad = New-Object System.Collections.ArrayList
+        $auditAfter = [System.Collections.ArrayList]::new()
+        $auditBad = [System.Collections.ArrayList]::new()
         foreach ($auditR in $Rows) {
             $auditNow = 0
             if ($auditPol.Values.ContainsKey($auditR.Guid)) { $auditNow = [int]$auditPol.Values[$auditR.Guid] }
@@ -53969,7 +54182,7 @@ function Get-CLAuditNewerRecords {
     param($Record, $Records)
     $auditId = [string](Get-CLAuditField -From $Record -Name 'Id')
     $auditT = ConvertTo-CLAuditTime -Text (Get-CLAuditField -From $Record -Name 'Created')
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditN in $Records) {
         if ($null -eq $auditN) { continue }
         $auditNid = [string](Get-CLAuditField -From $auditN -Name 'Id')
@@ -53988,7 +54201,7 @@ function Get-CLAuditNewerSizeChanges {
     # Pure: the open Security log size changes made after -Record. -Records are newest first, as the change store lists
     # them, and so is the result: [0] is the newest one, the last is the one made right after -Record. -> one array
     param($Record, $Records)
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditN in (Get-CLAuditNewerRecords -Record $Record -Records $Records)) {
         if ([string](Get-CLAuditField -From $auditN -Name 'Kind') -eq 'SecurityLogSize') { [void]$auditOut.Add($auditN) }
     }
@@ -54046,7 +54259,7 @@ function Get-CLAuditRestorePlan {
     # on, and that no newer open change claims too. Note: 'Remove', 'AlreadyOff', 'NewerOwns' (some or all of its bits
     # stay on for a newer change) or 'Unknown' (auditpol does not list it now). -> @{ Rows = @(@{ Guid; Name; Bits; Note }) }
     param($Record, $Values, [object[]]$Newer)
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditR in (Get-CLAuditList -From (Get-CLAuditField -From $Record -Name 'Before') -Name 'Rows')) {
         $auditG = [string](Get-CLAuditField -From $auditR -Name 'Guid')
         $auditAdd = [int](Get-CLAuditField -From $auditR -Name 'Add' -Default 0)
@@ -54100,7 +54313,7 @@ function Get-CLAuditRecordValue {
 
 function New-CLAuditPartResult {
     # The result of one part of a put back. It is never written to the pipeline of a screen (see Restore-CLAuditChange).
-    return [pscustomobject]@{ Ok = $true; Partial = $false; Message = ''; Lines = (New-Object System.Collections.ArrayList); Restored = 0; AlreadyBack = 0; LeftAlone = 0 }
+    return [pscustomobject]@{ Ok = $true; Partial = $false; Message = ''; Lines = ([System.Collections.ArrayList]::new()); Restored = 0; AlreadyBack = 0; LeftAlone = 0 }
 }
 
 function Restore-CLAuditBits {
@@ -54125,7 +54338,7 @@ function Restore-CLAuditBits {
             if (-not $auditPart.Message) { $auditPart.Message = 'The audit settings could not be read again afterwards: ' + $auditPol.Message }
         }
     }
-    $auditBad = New-Object System.Collections.ArrayList
+    $auditBad = [System.Collections.ArrayList]::new()
     foreach ($auditR in $auditPlan.Rows) {
         if ($auditR.Note -eq 'Unknown') {
             $auditPart.Ok = $false
@@ -54260,13 +54473,13 @@ function Restore-CLAuditChange {
             return $auditRes
         }
         $auditKind = [string](Get-CLAuditField -From $Record -Name 'Kind')
-        $auditParts = New-Object System.Collections.ArrayList
+        $auditParts = [System.Collections.ArrayList]::new()
         if ($auditKind -eq 'SecurityLogSize') { [void]$auditParts.Add((Restore-CLAuditLogSize -Record $Record)) }
         if ($auditKind -eq 'CommandLineLogging') { [void]$auditParts.Add((Restore-CLAuditValue -Record $Record -Target 'CommandLine')) }
         if ($auditKind -eq 'ScriptBlockLogging') { [void]$auditParts.Add((Restore-CLAuditValue -Record $Record -Target 'ScriptBlock')) }
         if ((Get-CLAuditList -From (Get-CLAuditField -From $Record -Name 'Before') -Name 'Rows').Count -gt 0) { [void]$auditParts.Add((Restore-CLAuditBits -Record $Record)) }
-        $auditLines = New-Object System.Collections.ArrayList
-        $auditMsg = New-Object System.Collections.ArrayList
+        $auditLines = [System.Collections.ArrayList]::new()
+        $auditMsg = [System.Collections.ArrayList]::new()
         $auditBad = $false
         $auditN = @(0, 0, 0)
         foreach ($auditP in $auditParts) {
@@ -54328,7 +54541,7 @@ function Get-CLAuditActiveRecords {
     try {
         $auditRes.Message = Get-CLAuditStoreProblem
         if ($auditRes.Message) { return $auditRes }
-        $auditOut = New-Object System.Collections.ArrayList
+        $auditOut = [System.Collections.ArrayList]::new()
         $auditAll = Get-CLChangeRecord -Feature 'audit'
         foreach ($auditR in $auditAll) {
             if ($null -ne $auditR -and $auditOut.Count -lt 30 -and (Test-CLAuditOpenRecord -Record $auditR)) { [void]$auditOut.Add($auditR) }
@@ -54346,11 +54559,11 @@ function Get-CLAuditDrift {
     # for example a Group Policy refresh) or 'Unknown' (not finished, or nothing to compare with). The rows have no Ok.
     # -> one array of @{ Id; Kind; Target; When; Status; Detail }
     param($State, [object[]]$Records)
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditR in $Records) {
         if ($null -eq $auditR) { continue }
         $auditStat = 'AsLeft'
-        $auditD = New-Object System.Collections.ArrayList
+        $auditD = [System.Collections.ArrayList]::new()
         $auditKind = [string](Get-CLAuditField -From $auditR -Name 'Kind')
         $auditIs = [string](Get-CLAuditField -From $auditR -Name 'Status')
         $auditB = Get-CLAuditField -From $auditR -Name 'Before'
@@ -54430,7 +54643,7 @@ function Join-CLAuditNames {
 function Get-CLAuditGpText {
     # Pure: which policies set audit settings on this server, for a sentence; '' when none does
     param($State)
-    $auditN = New-Object System.Collections.ArrayList
+    $auditN = [System.Collections.ArrayList]::new()
     if ($State.Gp.AuditByGp) { [void]$auditN.Add((Join-CLAuditNames -Names $State.Gp.GpoNames)) }
     if ($State.Gp.LocalAuditRows -gt 0) { [void]$auditN.Add('local security policy') }
     return ($auditN.ToArray() -join ', ')
@@ -54531,7 +54744,7 @@ function Get-CLAuditReportLines {
     # Pure: the whole report. [ OK ] as needed, [MISS] missing, [FAIL] not readable or changed since, [ ?? ] not known,
     # [INFO] to know. -State $null: only the reason (-ErrorLines). -> one [string[]]
     param($State, [object[]]$Drift, [datetime]$Now = (Get-Date), [string[]]$ErrorLines, [bool]$StoreReady = $true, [string]$RecordsProblem)
-    $auditL = New-Object System.Collections.ArrayList
+    $auditL = [System.Collections.ArrayList]::new()
     if ($null -eq $State) {
         [void]$auditL.Add('SECURITY LOGGING')
         [void]$auditL.Add('  [FAIL] The current settings could not be read:')
@@ -54564,7 +54777,7 @@ function Get-CLAuditReportLines {
 function Get-CLAuditProfileLines {
     # Pure: the report part of one profile: its audit settings here next to what it needs. -> one [string[]]
     param($State, $ProfileState)
-    $auditL = New-Object System.Collections.ArrayList
+    $auditL = [System.Collections.ArrayList]::new()
     [void]$auditL.Add('')
     [void]$auditL.Add($ProfileState.Heading)
     if (-not $ProfileState.Applies) {
@@ -54610,7 +54823,7 @@ function Get-CLAuditOwnTextSize {
 function Get-CLAuditLogLines {
     # Pure: the report parts about the opt-ins and the two event logs. -> one [string[]]
     param($State)
-    $auditL = New-Object System.Collections.ArrayList
+    $auditL = [System.Collections.ArrayList]::new()
     $auditR = $State.Reg
     [void]$auditL.Add('')
     [void]$auditL.Add('EXTRA LOGGING (OPT-INS)')
@@ -54655,7 +54868,7 @@ function Get-CLAuditLogLines {
 function Get-CLAuditPolicyLines {
     # Pure: the report part about policies that can change audit settings behind the toolbox's back. -> one [string[]]
     param($State)
-    $auditL = New-Object System.Collections.ArrayList
+    $auditL = [System.Collections.ArrayList]::new()
     [void]$auditL.Add('')
     [void]$auditL.Add('GROUP POLICY')
     if (-not (Get-CLAuditGpText -State $State)) { [void]$auditL.Add('  [ OK ] No Group Policy sets audit settings here.') }
@@ -54675,7 +54888,7 @@ function Get-CLAuditPolicyLines {
 function Get-CLAuditProfileItems {
     # Pure: the profile menu of item 2: what each demo is for and how much is missing here. -> one array of items
     param($State)
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     $auditN = 0
     foreach ($auditP in $State.Profiles) {
         $auditN++
@@ -54704,7 +54917,7 @@ function Get-CLAuditRowLines {
     # Pure: one line per audit setting: '- Logon: add Success' (-Word 'add', the Add bits), '- Logon: remove Success'
     # (-Word 'remove'), '- Logon: Success and Failure' (no word: the After value). -Max 0 = all of them. -> one [string[]]
     param([object[]]$Rows, [string]$Word, [int]$Max = 0, [string]$MoreText = 'more')
-    $auditL = New-Object System.Collections.ArrayList
+    $auditL = [System.Collections.ArrayList]::new()
     foreach ($auditR in $Rows) {
         if ($Max -gt 0 -and $auditL.Count -ge $Max) { [void]$auditL.Add(('- ... and {0} {1}' -f ($Rows.Count - $Max), $MoreText)); break }
         $auditBits = 'Add'
@@ -54734,7 +54947,7 @@ function Get-CLAuditSizeTip {
 function Get-CLAuditPlanLines {
     # Pure: the question of item 2: exactly what is added, what is left out and why, and what to expect. -> one [string[]]
     param($Plan, $State, [int]$Max = 10)
-    $auditL = New-Object System.Collections.ArrayList
+    $auditL = [System.Collections.ArrayList]::new()
     [void]$auditL.Add('Only these audit settings are added. Nothing is turned off.')
     foreach ($auditT in (Get-CLAuditRowLines -Rows $Plan.Rows -Word 'add' -Max $Max -MoreText 'more (listed on the previous page)')) { [void]$auditL.Add($auditT) }
     foreach ($auditX in $Plan.Excluded) { [void]$auditL.Add(('Left out: {0} - {1}' -f $auditX.Name, $auditX.Reason)) }
@@ -54761,7 +54974,7 @@ function Get-CLAuditReaderLine {
 function Get-CLAuditCommandLineWarning {
     # Pure: the question of item 3 (opt-in, command lines). -> one [string[]]
     param($State, [bool]$AddProcessCreation)
-    $auditL = New-Object System.Collections.ArrayList
+    $auditL = [System.Collections.ArrayList]::new()
     [void]$auditL.Add('WARNING: this is an opt-in. Windows will store the full command line of every program that starts (event 4688 in the Security log).')
     [void]$auditL.Add('Passwords typed on a command line, for example net user alice <password> /add, are then kept in that log.')
     [void]$auditL.Add((Get-CLAuditReaderLine -Log $State.SecurityLog -LogText 'the Security log'))
@@ -54801,7 +55014,7 @@ function Get-CLAuditSizeItems {
     # Pure: the size menu of item 5. The keys belong to the size: 1 = 192 MB, 2 = 512 MB, 3 = 1 GB. -> one array of items
     param([object[]]$Choices)
     $auditKeys = @{ '201326592' = '1'; '536870912' = '2'; '1073741824' = '3' }
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     foreach ($auditC in $Choices) {
         [void]$auditOut.Add(@{ Hotkey = $auditKeys[[string]$auditC.Bytes]; Label = $auditC.Label; Tag = ('audit:s:' + $auditC.Bytes); Description = $auditC.Description; Disabled = $auditC.Disabled; DisabledReason = $auditC.Reason })
     }
@@ -54848,7 +55061,7 @@ function Get-CLAuditUndoItems {
     # Listed, but not to be picked: a record that does not look like one of ours, and a change that has to wait for a newer
     # one (Get-CLAuditOrderText: that put back could only fail). -> one array of items
     param([object[]]$Records, [object[]]$Drift)
-    $auditOut = New-Object System.Collections.ArrayList
+    $auditOut = [System.Collections.ArrayList]::new()
     $auditN = 0
     foreach ($auditR in $Records) {
         $auditItem = @{ Hotkey = ''; Tag = ('audit:r:' + $auditN); Label = 'Unreadable saved change'; Description = ''; Disabled = $true; DisabledReason = '' }
@@ -54857,7 +55070,7 @@ function Get-CLAuditUndoItems {
         $auditWhy = Test-CLAuditRecord -Record $auditR
         if ($null -ne $auditWhy) { $auditItem.DisabledReason = ('This saved change does not look like one the toolbox wrote ({0}).' -f $auditWhy) }
         else {
-            $auditT = New-Object System.Collections.ArrayList
+            $auditT = [System.Collections.ArrayList]::new()
             [void]$auditT.Add('Made ' + (ConvertTo-CLAuditWhen -Text (Get-CLAuditField -From $auditR -Name 'Created')) + '.')
             foreach ($auditL in (Get-CLAuditUndoLines -Record $auditR -Short)) { [void]$auditT.Add($auditL) }
             foreach ($auditD in $Drift) {
@@ -54879,7 +55092,7 @@ function Get-CLAuditUndoLines {
     # Pure: what putting this change back does. -Short: for the menu's help; else: the question (more than 10 audit
     # settings: the flow shows the whole list on a page before it). -> one [string[]]
     param($Record, [switch]$Short, $FileBytes)
-    $auditL = New-Object System.Collections.ArrayList
+    $auditL = [System.Collections.ArrayList]::new()
     $auditKind = [string](Get-CLAuditField -From $Record -Name 'Kind')
     $auditB = Get-CLAuditField -From $Record -Name 'Before'
     $auditStat = [string](Get-CLAuditField -From $Record -Name 'Status')
@@ -54941,7 +55154,7 @@ function Get-CLAuditLateText {
 function Get-CLAuditResultLines {
     # Pure: the result of a put back (Restore-CLChange) as message lines. -> one [string[]]
     param($Result)
-    $auditL = New-Object System.Collections.ArrayList
+    $auditL = [System.Collections.ArrayList]::new()
     $auditMsg = [string](Get-CLAuditField -From $Result -Name 'Message')
     $auditMore = Get-CLAuditList -From $Result -Name 'FriendlyLines'
     if ($true -eq (Get-CLAuditField -From $Result -Name 'Ok')) {
@@ -55139,7 +55352,7 @@ function Invoke-CLAuditProfileFlow {
     $auditId = ([string]$auditPick).Substring(8)
     $auditPlan = Get-CLAuditPlan -State $auditSt -ProfileId $auditId
     if ($auditPlan.Count -eq 0) {
-        $auditL = New-Object System.Collections.ArrayList
+        $auditL = [System.Collections.ArrayList]::new()
         if ($auditPlan.Excluded.Count -eq 0) { [void]$auditL.Add('Nothing to add: every setting this profile needs is already on.') } else { [void]$auditL.Add('Nothing to add here: everything else this profile needs is already on.') }
         foreach ($auditX in $auditPlan.Excluded) { [void]$auditL.Add(('Left out: {0} - {1}' -f $auditX.Name, $auditX.Reason)) }
         Show-CLMessage -Title 'Add missing audit settings' -Kind Info -Lines $auditL.ToArray()
@@ -55596,7 +55809,7 @@ foreach ($s in @($Request.Sids)) {
     if (-not $s) { continue }
     try { $all.Add((New-Object System.Security.Principal.SecurityIdentifier([string]$s))) } catch { $out.Unresolved += [string]$s }
 }
-$todo = New-Object System.Collections.ArrayList
+$todo = [System.Collections.ArrayList]::new()
 if ($all.Count -gt 0) { [void]$todo.Add($all) }
 $first = $true
 while ($todo.Count -gt 0) {
@@ -55666,7 +55879,7 @@ function Invoke-CLRdpWorker {
     $rdpAns = [pscustomobject]@{ Ok = $false; TimedOut = $false; Result = $null; ErrorText = ''; Seconds = [double]0 }
     $rdpClock = [System.Diagnostics.Stopwatch]::StartNew()
     try {
-        $rdpLeft = New-Object System.Collections.ArrayList
+        $rdpLeft = [System.Collections.ArrayList]::new()
         foreach ($rdpOld in @($script:CLRdpAbandoned)) {
             if ($null -eq $rdpOld) { continue }
             $rdpEnded = $false
@@ -55979,7 +56192,7 @@ function ConvertTo-CLRdpMemberItems {
     # -> items @{ Sid; Name; Kind; AllUsers; Broad; Resolved; AddedOn; AddedBy }
     param([string[]]$Sids, $Names, [string]$DomainSid, [string]$MachineSid, $Added)
     $rdpWide = @('S-1-1-0', 'S-1-2-0', 'S-1-5-2', 'S-1-5-4', 'S-1-5-7', 'S-1-5-11', 'S-1-5-14', 'S-1-5-113', 'S-1-5-114', 'S-1-5-32-545', 'S-1-5-32-546')
-    $rdpRows = New-Object System.Collections.ArrayList
+    $rdpRows = [System.Collections.ArrayList]::new()
     foreach ($rdpSid in @($Sids)) {
         if (-not $rdpSid) { continue }
         $rdpKind = 'Other'
@@ -56087,7 +56300,7 @@ function ConvertTo-CLRdpFirewallState {
     $rdpRes = [pscustomobject]@{ Known = $false; TcpOn = $false; UdpOn = $false; Profiles = ''; Text = 'could not be read' }
     if ($null -eq $Rules) { return $rdpRes }
     $rdpRes.Known = $true
-    $rdpNets = New-Object System.Collections.ArrayList
+    $rdpNets = [System.Collections.ArrayList]::new()
     foreach ($rdpRule in @($Rules)) {
         if ($null -eq $rdpRule) { continue }
         $rdpId = [string](Get-CLSysValue -Object $rdpRule -Name 'Name')
@@ -56326,7 +56539,7 @@ function ConvertTo-CLRdpSessionItems {
     # -> items @{ SessionId; Who; UserName; Domain; State; StateText; IsRemote; IsConsole; IsOwn; Offer; Reason;
     #    ClientName; ClientAddress; LogonTicks; DisconnectTicks; IdleSeconds (-1 = not known); CurrentTicks }
     param($Rows, [int]$OwnId, [int]$ConsoleId)
-    $rdpItems = New-Object System.Collections.ArrayList
+    $rdpItems = [System.Collections.ArrayList]::new()
     foreach ($rdpRow in @($Rows)) {
         if ($null -eq $rdpRow) { continue }
         $rdpId = [int]$rdpRow.SessionId
@@ -56492,7 +56705,7 @@ function Get-CLRdpLocalAccounts {
             return $rdpRes
         }
         $rdpAdm = Get-CLRdpGroupMembers -GroupSid $rdpLim.AdminSid -Max $rdpLim.ChangeReadMax -NoNames
-        $rdpList = New-Object System.Collections.ArrayList
+        $rdpList = [System.Collections.ArrayList]::new()
         foreach ($rdpItem in @($rdpAsk.Items)) {
             if ($null -eq $rdpItem) { continue }
             $rdpIsAdm = (@($rdpAdm.Sids) -contains [string](Get-CLSysValue -Object $rdpItem -Name 'Sid'))
@@ -56545,7 +56758,7 @@ function Get-CLRdpState {
         Members = $null; MemberItems = @(); Admins = $null; Sessions = $null; Marks = @{}; OpenRecords = $null
         Rights = $null; Firewall = $null; Mode = $null; Names = @{}; NamesRead = $false; NamesLate = $false; Problems = [string[]]@()
     }
-    $rdpBad = New-Object System.Collections.ArrayList
+    $rdpBad = [System.Collections.ArrayList]::new()
     if ($null -eq $rdpState.Role) { $rdpState.Role = Get-CLRdpRole }
     if (-not $rdpState.Role.Ok) { [void]$rdpBad.Add('role: ' + $rdpState.Role.Message) }
     $rdpState.Lsa = Get-CLRdpLsaInfo
@@ -56695,7 +56908,7 @@ function Get-CLRdpRefusalNotes {
         $rdpListed = $rdpHit.Sid
         if ($rdpHit.Sid -eq $rdpHit.Own) { $rdpListed = '' }                # listed by name
         $rdpKey = $rdpHit.Right + ' ' + $rdpListed
-        if (-not $rdpWhys.Contains($rdpKey)) { $rdpWhys[$rdpKey] = @{ Right = $rdpHit.Right; Listed = $rdpListed; Names = (New-Object System.Collections.ArrayList) } }
+        if (-not $rdpWhys.Contains($rdpKey)) { $rdpWhys[$rdpKey] = @{ Right = $rdpHit.Right; Listed = $rdpListed; Names = ([System.Collections.ArrayList]::new()) } }
         [void]$rdpWhys[$rdpKey].Names.Add($rdpHit.Name)
     }
     foreach ($rdpWhy in $rdpWhys.Values) {
@@ -56736,8 +56949,8 @@ function Get-CLRdpPlanNotes {
     param($State, [string]$Action)
     $rdpLim = Get-CLRdpLimits
     $rdpPc = $State.Role.ComputerName
-    $rdpStop = New-Object System.Collections.ArrayList
-    $rdpOut = New-Object System.Collections.ArrayList
+    $rdpStop = [System.Collections.ArrayList]::new()
+    $rdpOut = [System.Collections.ArrayList]::new()
     $rdpHave = ($null -ne $State.Rights -and $State.Rights.Ok)
     if ($Action -eq 'Add') {
         if ($null -ne $State.Settings -and -not $State.Settings.RdpOn) {
@@ -56816,11 +57029,11 @@ function Get-CLRdpAddPlan {
 
     $rdpSeen = @{}
     $rdpPicked = 0
-    $rdpToAdd = New-Object System.Collections.ArrayList
-    $rdpHas = New-Object System.Collections.ArrayList
-    $rdpBoss = New-Object System.Collections.ArrayList
-    $rdpOff = New-Object System.Collections.ArrayList
-    $rdpNo = New-Object System.Collections.ArrayList
+    $rdpToAdd = [System.Collections.ArrayList]::new()
+    $rdpHas = [System.Collections.ArrayList]::new()
+    $rdpBoss = [System.Collections.ArrayList]::new()
+    $rdpOff = [System.Collections.ArrayList]::new()
+    $rdpNo = [System.Collections.ArrayList]::new()
     foreach ($rdpCand in @($Candidates)) {
         if ($null -eq $rdpCand) { continue }
         $rdpSid = [string](Get-CLSysValue -Object $rdpCand -Name 'Sid')
@@ -56845,8 +57058,8 @@ function Get-CLRdpAddPlan {
         elseif ($rdpAdm.ContainsKey($rdpSid)) { [void]$rdpBoss.Add($rdpEntry) }
         else { [void]$rdpToAdd.Add($rdpEntry) }
     }
-    $rdpLines = New-Object System.Collections.ArrayList
-    $rdpNotes = New-Object System.Collections.ArrayList
+    $rdpLines = [System.Collections.ArrayList]::new()
+    $rdpNotes = [System.Collections.ArrayList]::new()
     $rdpMany = ($rdpToAdd.Count -gt $rdpLim.PickMax)
     if ($rdpMany) {
         [void]$rdpLines.Add(('That is {0} accounts; the toolbox adds at most {1} at once.' -f $rdpToAdd.Count, $rdpLim.PickMax))
@@ -56862,15 +57075,15 @@ function Get-CLRdpAddPlan {
     # who still cannot connect after it: everybody (a setting), or the ones a deny right refuses. Nothing below may promise
     # those that they can.
     $rdpShared = Get-CLRdpPlanNotes -State $State -Action 'Add'
-    $rdpHits = New-Object System.Collections.ArrayList
-    $rdpFree = New-Object System.Collections.ArrayList
+    $rdpHits = [System.Collections.ArrayList]::new()
+    $rdpFree = [System.Collections.ArrayList]::new()
     foreach ($rdpEntry in $rdpToAdd) {
         $rdpBan = Get-CLRdpRefusal -Sid $rdpEntry.Sid -Local:$rdpEntry.Local -State $State
         if ($null -eq $rdpBan) { [void]$rdpFree.Add($rdpEntry.Name) }
         else { [void]$rdpHits.Add([pscustomobject]@{ Name = $rdpEntry.Name; Own = $rdpEntry.Sid; Sid = $rdpBan.Sid; Right = $rdpBan.Right }) }
     }
     $rdpBlocked = ($rdpToAdd.Count -gt 0 -and ($rdpShared.Blocked -or $rdpFree.Count -eq 0))
-    $rdpStill = New-Object System.Collections.ArrayList
+    $rdpStill = [System.Collections.ArrayList]::new()
     # 1. what is added
     $rdpDns = $State.Role.DomainDns
     if (-not $rdpDns) { $rdpDns = $State.Role.DomainNetbios }
@@ -56987,13 +57200,13 @@ function Get-CLRdpRemovePlan {
     $rdpPc = $State.Role.ComputerName
     $rdpBySid = @{}
     foreach ($rdpItem in @($State.MemberItems)) { if ($null -ne $rdpItem) { $rdpBySid[$rdpItem.Sid] = $rdpItem } }
-    $rdpGo = New-Object System.Collections.ArrayList
-    $rdpNot = New-Object System.Collections.ArrayList
+    $rdpGo = [System.Collections.ArrayList]::new()
+    $rdpNot = [System.Collections.ArrayList]::new()
     foreach ($rdpSid in @($Sids | Where-Object { $_ } | Select-Object -Unique)) {
         if ($rdpBySid.ContainsKey($rdpSid)) { [void]$rdpGo.Add($rdpBySid[$rdpSid]) } else { [void]$rdpNot.Add($rdpSid) }
     }
-    $rdpLines = New-Object System.Collections.ArrayList
-    $rdpNotes = New-Object System.Collections.ArrayList
+    $rdpLines = [System.Collections.ArrayList]::new()
+    $rdpNotes = [System.Collections.ArrayList]::new()
     $rdpWhat = ''
     $rdpNever = @()
     if ($rdpGo.Count -eq 1) { $rdpWhat = $rdpGo[0].Name } elseif ($rdpGo.Count -gt 1) { $rdpWhat = ('{0} entries' -f $rdpGo.Count) }
@@ -57129,7 +57342,7 @@ function Get-CLRdpDone {
     foreach ($rdpSid in @($Before)) { if ($rdpSid) { $rdpB[$rdpSid] = $true } }
     $rdpA = @{}
     foreach ($rdpSid in @($After)) { if ($rdpSid) { $rdpA[$rdpSid] = $true } }
-    $rdpOut = New-Object System.Collections.ArrayList
+    $rdpOut = [System.Collections.ArrayList]::new()
     foreach ($rdpSid in @($Wanted)) {
         if (-not $rdpSid) { continue }
         if ($Action -eq 'Add') { if ($rdpA.ContainsKey($rdpSid) -and -not $rdpB.ContainsKey($rdpSid)) { [void]$rdpOut.Add($rdpSid) } }
@@ -57336,9 +57549,9 @@ function Get-CLRdpRestorePlan {
         $rdpRes.Reason = ('This record names more than {0} entries, so it is damaged and not used.' -f $rdpLim.PickMax)
         return $rdpRes
     }
-    $rdpGo = New-Object System.Collections.ArrayList
-    $rdpSkip = New-Object System.Collections.ArrayList
-    $rdpNo = New-Object System.Collections.ArrayList
+    $rdpGo = [System.Collections.ArrayList]::new()
+    $rdpSkip = [System.Collections.ArrayList]::new()
+    $rdpNo = [System.Collections.ArrayList]::new()
     foreach ($rdpSid in $rdpAim) {
         if (-not (Test-CLRdpSid -Sid $rdpSid)) { [void]$rdpNo.Add([pscustomobject]@{ Sid = $rdpSid; Why = 'not a SID' }); continue }
         if ($rdpAdded) {
@@ -57371,7 +57584,7 @@ function Invoke-CLRdpAddBack {
     $rdpRes = [pscustomobject]@{ Set = $null; Lost = @{} }
     $rdpClock = [System.Diagnostics.Stopwatch]::StartNew()
     $rdpCalls = 0
-    $rdpTodo = New-Object System.Collections.Queue
+    $rdpTodo = [System.Collections.Queue]::new()
     $rdpTodo.Enqueue([string[]]$Sids)
     while ($rdpTodo.Count -gt 0) {
         $rdpPart = [string[]]$rdpTodo.Dequeue()
@@ -57395,7 +57608,7 @@ function Get-CLRdpGoneSids {
     # although the domain answers (it names its Domain Users). Without an answer from the domain nobody can tell: not in
     # the list. -Lost: SID -> code. -> SIDs
     param([hashtable]$Lost, [string]$MachineSid)
-    $rdpGone = New-Object System.Collections.ArrayList
+    $rdpGone = [System.Collections.ArrayList]::new()
     $rdpAsk = @{}
     foreach ($rdpSid in @($Lost.Keys)) {
         if ([int]$Lost[$rdpSid] -eq 1388 -or ($MachineSid -and $rdpSid.StartsWith($MachineSid + '-', [StringComparison]::Ordinal))) { [void]$rdpGone.Add($rdpSid) }
@@ -57603,7 +57816,7 @@ function Get-CLRdpDirectorySids {
         $rdpRes.Expires = ConvertTo-CLRdpExpiry -Value $rdpRow['accountexpires']
         $rdpValues = $rdpRow['tokengroups']
         if ($rdpValues -is [byte[]]) { $rdpValues = @(, $rdpValues) }
-        $rdpOut = New-Object System.Collections.ArrayList
+        $rdpOut = [System.Collections.ArrayList]::new()
         foreach ($rdpValue in @($rdpValues)) {
             if ($null -eq $rdpValue) { continue }
             $rdpText = ConvertTo-CLRdpSidText -Value $rdpValue
@@ -57629,7 +57842,7 @@ function Get-CLRdpLocalGroupHits {
     foreach ($rdpSid in @($Sids)) { if ($rdpSid) { $rdpMine[$rdpSid] = $true } }
     $rdpLook = @($rdpLim.GroupSid, $rdpLim.AdminSid)
     if ($null -ne $State.Rights -and $State.Rights.Ok) { $rdpLook += @(@($State.Rights.Allow) + @($State.Rights.Deny) + @($State.Rights.Network) + @($State.Rights.DenyNetwork)) }
-    $rdpFound = New-Object System.Collections.ArrayList
+    $rdpFound = [System.Collections.ArrayList]::new()
     foreach ($rdpGroup in @($rdpLook | Where-Object { $_ } | Select-Object -Unique)) {
         $rdpBuilt = ($rdpGroup -like 'S-1-5-32-*')
         $rdpHere = ([bool]$State.Role.MachineSid -and $rdpGroup.StartsWith($State.Role.MachineSid + '-', [StringComparison]::Ordinal))
@@ -57672,7 +57885,7 @@ function Get-CLRdpPersonSids {
             $rdpRes.Message = $rdpHere.Message
             if ($rdpSet.Contains($rdpLim.AdminSid)) { $rdpSet['S-1-5-114'] = $true }
         } else {
-            $rdpTry = New-Object System.Collections.ArrayList
+            $rdpTry = [System.Collections.ArrayList]::new()
             $rdpUpn = [string](Get-CLSysValue -Object $Person -Name 'Upn')
             $rdpPlain = ('{0}@{1}' -f (Get-CLSysValue -Object $Person -Name 'SamAccountName'), (Get-CLSysValue -Object $Person -Name 'Domain'))
             if ($rdpUpn) { [void]$rdpTry.Add($rdpUpn) }
@@ -57853,8 +58066,8 @@ function Get-CLRdpPersonCheck {
     $rdpSure = ($rdpKnown -and $Complete)
     $rdpFails = New-Object System.Collections.ArrayList          # certain
     $rdpMaybe = New-Object System.Collections.ArrayList          # as far as the toolbox can see
-    $rdpRows = New-Object System.Collections.ArrayList
-    $rdpToDo = New-Object System.Collections.ArrayList
+    $rdpRows = [System.Collections.ArrayList]::new()
+    $rdpToDo = [System.Collections.ArrayList]::new()
     $rdpHead = @{}                                              # the RESULT words of each failed check
     $rdpAddAt = -1
     # Windows refused a sign-in token for a reason of its own; 1312 is only about the account the toolbox runs with
@@ -58024,7 +58237,7 @@ function Get-CLRdpPersonCheck {
     if ($rdpOdd) { [void]$rdpRows.Add((Format-CLRdpRow -Tag '??' -Key 'Sign-in test' -Text ('Windows did not make a test sign-in for this account: {0}' -f $NoToken))) }
 
     # the verdict
-    $rdpNotSure = New-Object System.Collections.ArrayList
+    $rdpNotSure = [System.Collections.ArrayList]::new()
     if ($null -eq $State.Settings) { [void]$rdpNotSure.Add('the Remote Desktop settings could not be read') }
     if ($rdpNoSvc) { [void]$rdpNotSure.Add('the service could not be read') }
     if (-not $rdpKnown) { [void]$rdpNotSure.Add(('the rights could not be read: {0}' -f $rdpWhyRights)) }
@@ -58088,7 +58301,7 @@ function Get-CLRdpPersonCheck {
 function Get-CLRdpSettingLines {
     # Pure. The rows of THIS COMPUTER.
     param($State, [switch]$Reading)
-    $rdpOut = New-Object System.Collections.ArrayList
+    $rdpOut = [System.Collections.ArrayList]::new()
     $rdpSet = $State.Settings
     if ($State.Role.Role -eq 'Unknown') {
         [void]$rdpOut.Add((Format-CLRdpRow -Tag '??' -Key 'This computer' -Text ('could not be read: {0} The toolbox changes nothing here until it knows whether this is a domain controller (R reads again).' -f $State.Role.Message)))
@@ -58160,7 +58373,7 @@ function Get-CLRdpAccessLines {
     # Pure. The rows of WHO MAY CONNECT.
     param($State, [switch]$Reading)
     $rdpLim = Get-CLRdpLimits
-    $rdpOut = New-Object System.Collections.ArrayList
+    $rdpOut = [System.Collections.ArrayList]::new()
     $rdpDc = ($State.Role.Role -eq 'DC')
     $rdpRight = '(the right "Allow log on through Remote Desktop Services")'
     $rdpRefuse = '(the right "Deny log on through Remote Desktop Services")'
@@ -58219,7 +58432,7 @@ function Get-CLRdpAccessLines {
     else {
         [void]$rdpOut.Add((Format-CLRdpRow -Tag 'OK' -Key 'Members' -Text ('Remote Desktop Users has {0}:' -f $rdpNum)))
         # by name, but the entry that lets every account of the domain in comes first: it must not hide behind "... and 5 more"
-        $rdpShow = New-Object System.Collections.ArrayList
+        $rdpShow = [System.Collections.ArrayList]::new()
         foreach ($rdpItem in $rdpItems) { if ($rdpItem.AllUsers) { [void]$rdpShow.Add($rdpItem) } }
         foreach ($rdpItem in $rdpItems) {
             if ($rdpShow.Count -ge $rdpLim.MembersShown) { break }
@@ -58303,7 +58516,7 @@ function Get-CLRdpSessionFacts {
 function Get-CLRdpSessionLines {
     # Pure. The rows of SIGNED IN NOW.
     param($State)
-    $rdpOut = New-Object System.Collections.ArrayList
+    $rdpOut = [System.Collections.ArrayList]::new()
     if ($null -eq $State.Sessions -or -not $State.Sessions.Ok) {
         $rdpText = 'could not be read'
         if ($null -ne $State.Sessions -and $State.Sessions.Message) { $rdpText += (': {0}' -f $State.Sessions.Message) }
@@ -58336,7 +58549,7 @@ function Get-CLRdpLines {
         return @('THIS COMPUTER', (Format-CLRdpRow -Tag '??' -Key 'Remote Desktop' -Text 'could not be read. R reads everything again.'))
     }
     $rdpRole = $State.Role.Role
-    $rdpOut = New-Object System.Collections.ArrayList
+    $rdpOut = [System.Collections.ArrayList]::new()
     [void]$rdpOut.Add('THIS COMPUTER')
     foreach ($rdpLine in @(Get-CLRdpSettingLines -State $State -Reading:$Reading)) { [void]$rdpOut.Add($rdpLine) }
     [void]$rdpOut.Add('')
@@ -58739,7 +58952,7 @@ function Invoke-CLRdpChangeStep {
     if ($rdpEnd.Ok) {
         $rdpNames = @($rdpEnd.Done | ForEach-Object { [string](Get-CLSysValue -Object $rdpPlan.Names -Name $_) } | Where-Object { $_ })
         $rdpList = Format-CLRdpNameList -Names $rdpNames -Max 5
-        $rdpLines = New-Object System.Collections.ArrayList
+        $rdpLines = [System.Collections.ArrayList]::new()
         if ($rdpAdd) {
             if ($rdpPlan.AllUsers -and -not $rdpPlan.Blocked) { [void]$rdpLines.Add(('{0} is now in Remote Desktop Users on {1}: every account of {2} can connect with Remote Desktop.' -f $rdpList, $rdpPlan.Computer, $rdpPlan.Domain)) }
             elseif ($rdpNames.Count -eq 1) { [void]$rdpLines.Add(('{0} is now in Remote Desktop Users on {1}.' -f $rdpList, $rdpPlan.Computer)) }
@@ -58773,7 +58986,7 @@ function Invoke-CLRdpChangeStep {
         Show-CLMessage -Title 'Not sure it worked' -Kind Warning -Lines @($rdpEnd.Message, $rdpText)
         return $true
     }
-    $rdpLines = New-Object System.Collections.ArrayList
+    $rdpLines = [System.Collections.ArrayList]::new()
     [void]$rdpLines.Add($rdpEnd.Message)
     if ($rdpEnd.PutBack -eq 'done') { [void]$rdpLines.Add('The toolbox put back what it had changed, so Remote Desktop Users is as it was.') }
     elseif ($rdpEnd.PutBack -eq 'partly') { [void]$rdpLines.Add(('The toolbox put back what it could. {0}' -f $rdpEnd.PutBackMessage)) }
@@ -58801,7 +59014,7 @@ function Get-CLRdpMemberPickItems {
         AllUsers = 'Every account of the domain (Domain Users), accounts made later included.'; Domain = 'An account or group of a domain.'
         Local = 'An account of this computer.'; BuiltIn = 'A built-in group of Windows.'; WellKnown = 'A name Windows itself fills in.'; Other = 'Not an account of this computer or domain.'
     }
-    $rdpOut = New-Object System.Collections.ArrayList
+    $rdpOut = [System.Collections.ArrayList]::new()
     $rdpTotal = 0
     foreach ($rdpItem in @($State.MemberItems)) {
         if ($null -eq $rdpItem) { continue }
@@ -58811,7 +59024,7 @@ function Get-CLRdpMemberPickItems {
         $rdpMark = $State.Marks[$rdpItem.Sid]
         $rdpNote = ''
         $rdpFind = $rdpItem.Sid
-        $rdpSay = New-Object System.Collections.ArrayList
+        $rdpSay = [System.Collections.ArrayList]::new()
         [void]$rdpSay.Add($rdpKinds[$rdpItem.Kind])
         if ($rdpItem.Broad) { [void]$rdpSay.Add('Very broad: every account that can sign in here may use Remote Desktop.') }
         if (-not $rdpItem.Resolved) { [void]$rdpSay.Add('Windows found no name for it (deleted, or the domain did not answer).') }
@@ -58942,7 +59155,7 @@ function Invoke-CLRdpSignOutFlow {
     $rdpSes = @($rdpAll | Where-Object { $_.Offer -and ('session:{0}' -f $_.SessionId) -eq [string]$rdpTag }) | Select-Object -First 1
     if ($null -eq $rdpTag -or $null -eq $rdpSes) { return $false }
     $rdpWho = $rdpSes.Who
-    $rdpLines = New-Object System.Collections.ArrayList
+    $rdpLines = [System.Collections.ArrayList]::new()
     [void]$rdpLines.Add(('Session {0}: {1}.' -f $rdpSes.SessionId, (Get-CLRdpSessionFacts -Session $rdpSes -Now (Get-Date))))
     if ($rdpSes.State -ne 4) { [void]$rdpLines.Add(('{0} is connected right now: the session ends at once.' -f $rdpWho)) }
     [void]$rdpLines.Add('Every program open in that session is closed. Anything not saved there is lost.')
@@ -59202,7 +59415,7 @@ function Get-CLShrSddlPeople {
     # Pure. The people in the share's security text -> @{ Sid; Write } per allowed entry; Administrators and SYSTEM left out.
     # Windows writes some accounts as two letters there (DU = Domain Users); .NET turns them back into SIDs.
     param([string]$Sddl)
-    $shrOut = New-Object System.Collections.ArrayList
+    $shrOut = [System.Collections.ArrayList]::new()
     if (-not $Sddl) { return , $shrOut.ToArray() }
     try { $shrD = New-Object -TypeName System.Security.AccessControl.RawSecurityDescriptor -ArgumentList $Sddl } catch { return , $shrOut.ToArray() }
     if ($null -eq $shrD.DiscretionaryAcl) { [void]$shrOut.Add([pscustomobject]@{ Sid = 'S-1-1-0'; Write = $true }) }
@@ -59235,7 +59448,7 @@ function Invoke-CLShrFolderWorker {
     $shrSidType = [System.Security.Principal.SecurityIdentifier]
     $shrTexts = {
         param($shrSec, [string]$shrSid)
-        $shrL = New-Object System.Collections.ArrayList
+        $shrL = [System.Collections.ArrayList]::new()
         foreach ($shrR in $shrSec.GetAccessRules($true, $false, $shrSidType)) {
             if ($shrR.IdentityReference.Value -eq $shrSid) { [void]$shrL.Add(('{0}|{1}|{2}|{3}' -f $shrR.AccessControlType, [int]$shrR.FileSystemRights, [int]$shrR.InheritanceFlags, [int]$shrR.PropagationFlags)) }
         }
@@ -59254,7 +59467,7 @@ function Invoke-CLShrFolderWorker {
         if ($shrOp -eq 'Look') {
             $shrAns.Exists = [System.IO.Directory]::Exists($shrPath)
             $shrUp = $shrPath
-            $shrMiss = New-Object System.Collections.ArrayList
+            $shrMiss = [System.Collections.ArrayList]::new()
             while ($shrUp.Length -gt 3 -and -not [System.IO.Directory]::Exists($shrUp)) { $shrMiss.Insert(0, $shrUp); $shrUp = [System.IO.Path]::GetDirectoryName($shrUp) }
             $shrAns.Missing = [string[]]$shrMiss.ToArray()
         }
@@ -59267,7 +59480,7 @@ function Invoke-CLShrFolderWorker {
                 foreach ($shrE in [System.IO.Directory]::EnumerateFileSystemEntries($shrPath)) { $shrN++; if ($shrN -ge 1000) { break } }
                 $shrAns.Count = $shrN
             }
-            $shrOut = New-Object System.Collections.ArrayList
+            $shrOut = [System.Collections.ArrayList]::new()
             $shrTouched = $false
             if ($shrOp -eq 'Look' -or $shrOp -eq 'Add') {
                 $shrNeed = [int]$Request.Mask
@@ -59313,7 +59526,7 @@ function Invoke-CLShrFolderWorker {
             if ($shrTouched) { $shrDir.SetAccessControl($shrSec) }
             if ($shrOp -eq 'Take') { $shrAns.Left = $shrOut.ToArray() } else { $shrAns.Entries = $shrOut.ToArray() }
         } elseif ($shrOp -eq 'Make') {
-            $shrMade = New-Object System.Collections.ArrayList
+            $shrMade = [System.Collections.ArrayList]::new()
             foreach ($shrF in @($Request.Folders)) {
                 if ([System.IO.Directory]::Exists([string]$shrF.Path)) { continue }
                 $shrSec = New-Object -TypeName System.Security.AccessControl.DirectorySecurity
@@ -59328,8 +59541,8 @@ function Invoke-CLShrFolderWorker {
             $shrSec.SetSecurityDescriptorSddlForm([string]$Request.Sddl, $shrAcc)
             $shrDir.SetAccessControl($shrSec)
         } elseif ($shrOp -eq 'Drop') {
-            $shrKept = New-Object System.Collections.ArrayList
-            $shrDone = New-Object System.Collections.ArrayList
+            $shrKept = [System.Collections.ArrayList]::new()
+            $shrDone = [System.Collections.ArrayList]::new()
             foreach ($shrF in @($Request.Folders | Where-Object { $_ })) {
                 if (-not [System.IO.Directory]::Exists([string]$shrF)) { continue }
                 $shrAny = $false
@@ -59499,9 +59712,9 @@ function ConvertTo-CLShrFirewallFacts {
     # Smb [bool] = one of On is for port 445; Reach [bool] = any rule lets port 445 in }. The groups are "File and Printer
     # Sharing", its "(Restrictive)" form of 2025, and the role's own, which Windows switches on by itself some time later.
     param([hashtable]$Values)
-    $shrOn = New-Object System.Collections.ArrayList
-    $shrRole = New-Object System.Collections.ArrayList
-    $shrLeave = New-Object System.Collections.ArrayList
+    $shrOn = [System.Collections.ArrayList]::new()
+    $shrRole = [System.Collections.ArrayList]::new()
+    $shrLeave = [System.Collections.ArrayList]::new()
     $shrReach = $false
     $shrSmb = $false
     foreach ($shrId in @($Values.Keys)) {
@@ -59710,7 +59923,7 @@ function Set-CLShrPlanFolder {
 function Get-CLShrSteps {
     # Pure. The steps of a plan in their order, with the words shown while they run.
     param($Plan)
-    $shrOut = New-Object System.Collections.ArrayList
+    $shrOut = [System.Collections.ArrayList]::new()
     $shrMode = [string](Get-CLSysValue -Object $Plan.Group -Name 'Mode')
     if ($shrMode -eq 'Make') { [void]$shrOut.Add(@{ Step = 'Group'; Text = ('Making the group {0}...' -f [string]$Plan.Group.Name) }) }
     elseif ($shrMode -eq 'Sync') { [void]$shrOut.Add(@{ Step = 'Group'; Text = ('Bringing the group {0} up to date...' -f [string]$Plan.Group.Name) }) }
@@ -59808,8 +60021,8 @@ function Restore-CLShrChange {
     # half-way too. -> @{ Ok; Message; FriendlyLines; Partial }
     param($Record)
     $shrRes = [pscustomobject]@{ Ok = $false; Message = ''; FriendlyLines = [string[]]@(); Partial = $false }
-    $shrSay = New-Object System.Collections.ArrayList
-    $shrBad = New-Object System.Collections.ArrayList
+    $shrSay = [System.Collections.ArrayList]::new()
+    $shrBad = [System.Collections.ArrayList]::new()
     try {
         $shrP = $Record.Before
         $shrA = $Record.After
@@ -59950,7 +60163,7 @@ function Get-CLShrAddress {
 function Get-CLShrPeopleText {
     # Pure. The people of a share in words: at most three names, then how many more. -Names: SID -> name.
     param($People, $Names)
-    $shrOut = New-Object System.Collections.ArrayList
+    $shrOut = [System.Collections.ArrayList]::new()
     foreach ($shrP in @($People)) {
         if ($null -eq $shrP) { continue }
         $shrSid = [string]$shrP.Sid
@@ -59982,11 +60195,11 @@ function Get-CLShrState {
         if ($shrPol.Ok) { $shrOut.Policy = $shrPol } else { $shrOut.PolicyMessage = $shrPol.Message; $shrOut.PolicyCode = $shrPol.Code }
     }
     $shrPlain = @($shrNow.Items | Where-Object { -not $_.System })
-    $shrSids = New-Object System.Collections.ArrayList
+    $shrSids = [System.Collections.ArrayList]::new()
     foreach ($shrS in $shrPlain) { foreach ($shrP in (Get-CLShrSddlPeople -Sddl $shrS.Sddl)) { [void]$shrSids.Add($shrP.Sid) } }
     $shrNames = @{}
     if ($shrSids.Count -gt 0) { $shrNames = (Resolve-CLRdpNames -Sids ([string[]]$shrSids.ToArray()) -TimeoutSec 8).Names }
-    $shrRows = New-Object System.Collections.ArrayList
+    $shrRows = [System.Collections.ArrayList]::new()
     $shrHere = '\\' + [string]$env:COMPUTERNAME + '\'
     $shrItems = @()
     if ($null -ne $shrOut.Policy) { $shrItems = @($shrOut.Policy.Items) } else { $shrItems = @($shrOpen | ForEach-Object { $_.Plan.Item } | Where-Object { $null -ne $_ }) }
@@ -60108,7 +60321,7 @@ function Get-CLShrQuestion {
     # Pure. The one question before a plan is carried out -> @{ Title; Lines }. -Exists, -Count: the folder is there already,
     # with so many things in it. -Domain: its short name. -Cover: the shared folder it lies in ('' = none).
     param($Plan, [bool]$Exists, [int]$Count, [string]$Domain, [string]$Cover)
-    $shrL = New-Object System.Collections.ArrayList
+    $shrL = [System.Collections.ArrayList]::new()
     $shrPc = [string]$env:COMPUTERNAME
     $shrMode = [string](Get-CLSysValue -Object $Plan.Group -Name 'Mode')
     $shrTitle = 'Share it?'
@@ -60170,7 +60383,7 @@ function Get-CLShrQuestion {
 function Get-CLShrResultLines {
     # Pure. What is true now, after a plan was carried out. -Here: $true the signed-in person has the letter already.
     param($Plan, $Done, [bool]$Here, [bool]$Workgroup)
-    $shrL = New-Object System.Collections.ArrayList
+    $shrL = [System.Collections.ArrayList]::new()
     $shrKind = [string]$Plan.Kind
     $shrMade = ([string](Get-CLSysValue -Object $Plan.Group -Name 'Mode') -eq 'Make')
     if ($shrKind -eq 'Desktop file') {
@@ -60502,7 +60715,7 @@ function Invoke-CLShrBrowse {
     $shrAt = ''
     $shrMax = (Get-CLShrLimits).ListMax
     while ($true) {
-        $shrItems = New-Object System.Collections.ArrayList
+        $shrItems = [System.Collections.ArrayList]::new()
         $shrWhy = ''
         if (-not $shrAt) {
             foreach ($shrD in [System.IO.DriveInfo]::GetDrives()) {
@@ -60557,7 +60770,7 @@ function Select-CLShrPath {
     $shrSpList = @()
     if ($Shared) { $shrSpList = @(Get-CLShrFolderChoices) }
     while ($true) {
-        $shrItems = New-Object System.Collections.ArrayList
+        $shrItems = [System.Collections.ArrayList]::new()
         for ($shrI = 0; $shrI -lt $shrSpList.Count -and $shrI -lt 9; $shrI++) {
             [void]$shrItems.Add(@{ Hotkey = [string]($shrI + 1); Label = ('{0}  ({1})' -f $shrSpList[$shrI].Name, $shrSpList[$shrI].Path); Tag = ('s|' + $shrI); Description = ([string]$shrSpList[$shrI].Note) })
         }
@@ -60607,7 +60820,7 @@ function Invoke-CLShrSettings {
     $shrStGo = $Go
     $shrAt = 0
     while ($true) {
-        $shrItems = New-Object System.Collections.ArrayList
+        $shrItems = [System.Collections.ArrayList]::new()
         [void]$shrItems.Add(@{ Hotkey = '1'; Label = $shrStGo; Tag = 'go'; Description = 'You see everything once more before anything is changed.' })
         [void]$shrItems.Add(@{ Label = '-' })
         [void]$shrItems.Add(@{ Hotkey = 'N'; Label = (Format-CLShrSetting -Name 'Name' -Value $shrStSet.Name); Tag = 'name'; Description = 'The name people see.' })
@@ -60805,7 +61018,7 @@ function Invoke-CLShrFolderFlow {
 function Get-CLShrOnceItems {
     # Pure. The ways to say who may open a folder that is shared once.
     param($Domain)
-    $shrOut = New-Object System.Collections.ArrayList
+    $shrOut = [System.Collections.ArrayList]::new()
     if ($Domain.Joined) {
         [void]$shrOut.Add(@{ Hotkey = '1'; Label = ('Everyone in {0}' -f $Domain.NetBios); Tag = 'all'; Description = 'Every account of the domain.' })
         [void]$shrOut.Add(@{ Hotkey = '2'; Label = 'A group'; Tag = 'group'; Description = 'One group of the domain.' })
@@ -60925,7 +61138,7 @@ function Get-CLShrRowItems {
     # Pure. The page What is shared now as lines for a list, with headings. -State: Get-CLShrState; -Drives: Get-CLMapDrives
     # or $null. The Tag is r<number of the row>, d<number of the drive> or signin.
     param($State, $Drives, [switch]$SignIn)
-    $shrOut = New-Object System.Collections.ArrayList
+    $shrOut = [System.Collections.ArrayList]::new()
     $shrAll = @($State.Rows)
     $shrPc = [string]$env:COMPUTERNAME
     # the names get as much room as the longest one needs, so that there is room for who it is shared with
@@ -60950,7 +61163,7 @@ function Get-CLShrRowItems {
             $shrNote = 'only read'
             if ($shrR.Write) { $shrNote = 'change' }
             if (@('Letter', 'File', 'Ended') -contains $shrR.Kind) { $shrNote = '' } elseif ($shrR.Temporary) { $shrNote = 'until restart' }
-            $shrD = New-Object System.Collections.ArrayList
+            $shrD = [System.Collections.ArrayList]::new()
             [void]$shrD.Add('For       ' + $shrR.People)
             if ($shrNote) { [void]$shrD.Add('They can  ' + (Get-CLShrRightText -Write ([bool]$shrR.Write))) }
             if ($shrR.Address) { [void]$shrD.Add('Address   ' + $shrR.Address) }
@@ -61015,7 +61228,7 @@ function Invoke-CLShrRowMenu {
     $shrRow = $Row
     $shrOpen = @(Get-CLShrOpen)
     $shrRec = @($shrOpen | Where-Object { $_.Id -eq $shrRow.Id }) | Select-Object -First 1
-    $shrItems = New-Object System.Collections.ArrayList
+    $shrItems = [System.Collections.ArrayList]::new()
     if ($null -ne $shrRec) {
         $shrText = 'Stop sharing it'
         $shrHelp = 'Nobody gets in any more. The files stay where they are.'
@@ -61056,7 +61269,7 @@ function Get-CLShrStopLines {
     # Pure. What stopping means, for the question. -List: entries of Get-CLShrOpen; -Users: how many are connected now;
     # -Logged: in how many of these folders the toolbox logs who opens files; -Ended: the restart ended it already.
     param($List, [int]$Users, [int]$Logged, [switch]$Ended)
-    $shrL = New-Object System.Collections.ArrayList
+    $shrL = [System.Collections.ArrayList]::new()
     foreach ($shrO in @($List)) {
         $shrP = $shrO.Plan
         if ($null -ne $shrP.Item -and [string]$shrP.Item.Type -eq 'File') { [void]$shrL.Add(('- {0} goes from the desktops when people sign in again' -f [string]$shrP.Item.FileName)) }
@@ -61093,8 +61306,8 @@ function Invoke-CLShrTakeBack {
             if ($null -eq (Read-CLShrDomain -Request @{ Op = 'Read' } -Busy 'Asking the domain...' -Title $shrTbTitle -Need ([string[]]@($shrNeed | Select-Object -Unique)) -NetBios $shrLsa.DomainNetbios)) { return $false }
         }
     }
-    $shrSay = New-Object System.Collections.ArrayList
-    $shrBad = New-Object System.Collections.ArrayList
+    $shrSay = [System.Collections.ArrayList]::new()
+    $shrBad = [System.Collections.ArrayList]::new()
     $shrDone = 0
     foreach ($shrId in $Ids) {
         $shrTbId = $shrId
@@ -61314,7 +61527,7 @@ function ConvertFrom-CLShrItemXml {
     # Pure. The items of a policy's Drives.xml (-Type Drive) or Files.xml (-Type File) as plain rows. Mine = it carries the
     # toolbox's mark. Throws when the text is no XML. -> object[] (never $null)
     param([string]$Text, [string]$Type)
-    $shrOut = New-Object System.Collections.ArrayList
+    $shrOut = [System.Collections.ArrayList]::new()
     $shrBody = ([string]$Text).Trim([char[]]@([char]0xFEFF, ' ', "`r", "`n", "`t"))
     if (-not $shrBody) { return , $shrOut.ToArray() }
     $shrMark = (Get-CLShrDomNames).Mark
@@ -61455,7 +61668,7 @@ function Search-CLShrDomEntry {
             $shrRow = @{}
             foreach ($shrA in $Attributes) {
                 $shrKey = $shrA.ToLowerInvariant()
-                $shrList = New-Object System.Collections.ArrayList
+                $shrList = [System.Collections.ArrayList]::new()
                 foreach ($shrV in $shrR.Properties[$shrKey]) {
                     if ($shrV -is [byte[]] -and $shrKey -eq 'objectsid') { $shrV = (New-Object -TypeName System.Security.Principal.SecurityIdentifier -ArgumentList @($shrV, 0)).Value }
                     [void]$shrList.Add($shrV)
@@ -61536,7 +61749,7 @@ function Find-CLShrDomSameGroup {
         foreach ($shrG in @($shrP.Groups)) { if ($shrG) { $shrCount[$shrG] = 1 + [int]$shrCount[$shrG] } }
     }
     $shrTry = @($shrCount.Keys | Where-Object { $shrCount[$_] -eq $shrWant.Count } | Sort-Object | Select-Object -First 25)
-    $shrRows = New-Object System.Collections.ArrayList
+    $shrRows = [System.Collections.ArrayList]::new()
     foreach ($shrDn in $shrTry) {
         $shrRow = @(Search-CLShrDomEntry -Place $Place -Filter ('(&(objectCategory=group)(distinguishedName=' + (ConvertTo-CLShrDomFilter -Value $shrDn) + '))') `
                 -Attributes @('sAMAccountName', 'distinguishedName', 'objectSid', 'info', 'groupType', 'adminCount', 'isCriticalSystemObject')) | Select-Object -First 1
@@ -61667,7 +61880,7 @@ function Get-CLShrDomPolicy {
         $shrDir = [System.IO.Path]::Combine($Place.Policies, [string]$shrR['cn'][0])
         $shrSaid = ''
         $shrHold = @{ Drives = ''; Files = '' }
-        $shrMine = New-Object System.Collections.ArrayList
+        $shrMine = [System.Collections.ArrayList]::new()
         try {
             $shrCmt = [System.IO.Path]::Combine($shrDir, 'GPO.cmt')
             if ([System.IO.File]::Exists($shrCmt)) { $shrSaid = [System.IO.File]::ReadAllText($shrCmt, [System.Text.Encoding]::Unicode) }
@@ -61705,7 +61918,7 @@ function Get-CLShrDomPolicy {
 function Get-CLShrDomOthers {
     # Worker. The drive letters other policies hand out: @{ Letter; Policy; Path }. A file that cannot be read is passed over.
     param($Place, [string]$OwnId)
-    $shrOut = New-Object System.Collections.ArrayList
+    $shrOut = [System.Collections.ArrayList]::new()
     $shrNames = @{}
     foreach ($shrR in @(Search-CLShrDomEntry -Place $Place -Base ('CN=Policies,CN=System,' + $Place.Dn) -Filter '(objectClass=groupPolicyContainer)' -Attributes @('cn', 'displayName'))) {
         $shrNames[[string]$shrR['cn'][0]] = [string](@($shrR['displayname'])[0])
@@ -61939,7 +62152,7 @@ function Invoke-CLShrDomWorker {
 
 function Get-CLShrDomWorkerScript {
     # Pure. The worker as one script text: the functions above and the one call. It gets the request and the path of a file.
-    $shrParts = New-Object System.Collections.Generic.List[string]
+    $shrParts = [System.Collections.Generic.List[string]]::new()
     $shrParts.Add('param($RequestText, $SourceFile)')
     foreach ($shrName in @('Get-CLShrDomNames', 'Merge-CLShrExtensionNames', 'ConvertFrom-CLShrItemXml', 'ConvertTo-CLShrItemXml', 'ConvertTo-CLShrDomFilter', 'Get-CLShrDomPlace',
             'Get-CLShrDomEntry', 'Search-CLShrDomEntry', 'ConvertTo-CLShrDomGroup', 'Get-CLShrDomOwnGroups', 'Get-CLShrDomPeople', 'Get-CLShrDomMembers', 'Find-CLShrDomSameGroup',
@@ -63313,7 +63526,7 @@ function Get-CLSmpFinance {
     # Pure. The documents of Finance (shape: Get-CLSmpCatalog).
     $smpNo = Get-CLSmpNumbers
     $smpWho = Get-CLSmpPeople
-    $smpRows = New-Object System.Collections.ArrayList
+    $smpRows = [System.Collections.ArrayList]::new()
     for ($smpI = 0; $smpI -lt 33; $smpI++) {
         $smpK = ($smpI * 4) % 11                                       # every card three times, never twice in a row
         [void]$smpRows.Add(@(('2026-06-{0:00}' -f (1 + [Math]::Floor($smpI * 29 / 32))), ('R-{0}' -f (20481 + $smpI)), $smpWho[$smpK], $smpNo.CardTypes[$smpK], $smpNo.Cards[$smpK], $smpNo.Expiries[$smpK],
@@ -63324,7 +63537,7 @@ function Get-CLSmpFinance {
 
     $smpJobs = @(@('Sales', 'Account manager', 78000), @('Finance', 'Accountant', 74500), @('IT', 'System administrator', 81000), @('Operations', 'Planner', 66500),
         @('HR', 'HR adviser', 70000), @('Legal', 'Contract manager', 88500), @('Sales', 'Sales assistant', 58000))
-    $smpRows = New-Object System.Collections.ArrayList
+    $smpRows = [System.Collections.ArrayList]::new()
     for ($smpI = 0; $smpI -lt 28; $smpI++) {
         $smpJob = $smpJobs[$smpI % 7]
         $smpPay = [int]($smpJob[2] + [Math]::Floor($smpI / 7) * 1800 + ($smpI % 3) * 600)
@@ -63334,7 +63547,7 @@ function Get-CLSmpFinance {
         Parts = @('Finance and HR only. Do not share.', [pscustomobject]@{ Header = @('Employee', 'Name', 'Department', 'Job title', 'Salary per year', 'Pay per month', 'Bank account (IBAN)'); Rows = $smpRows.ToArray() }) }
 
     $smpSells = @('Paper', 'Office Cleaning', 'Courier', 'Printer Lease', 'Coffee', 'Travel', 'Training', 'Furniture', 'Packaging', 'Garden Care')
-    $smpRows = New-Object System.Collections.ArrayList
+    $smpRows = [System.Collections.ArrayList]::new()
     for ($smpI = 0; $smpI -lt 10; $smpI++) {
         [void]$smpRows.Add(@(('S-{0}' -f (301 + $smpI)), ('Sample {0} Ltd' -f $smpSells[$smpI]), $smpNo.Ibans[$smpI % 5], ('{0} days' -f @(14, 30, 30, 45)[$smpI % 4]), $smpWho[20 + $smpI]))
     }
@@ -63353,7 +63566,7 @@ function Get-CLSmpPeopleTeam {
     $smpNo = Get-CLSmpNumbers
     $smpWho = Get-CLSmpPeople
     $smpTeams = @('Sales', 'Finance', 'IT', 'Operations', 'Legal')
-    $smpRows = New-Object System.Collections.ArrayList
+    $smpRows = [System.Collections.ArrayList]::new()
     for ($smpI = 0; $smpI -lt 10; $smpI++) {
         $smpName = $smpWho[30 + $smpI]
         [void]$smpRows.Add(@($smpName, ($smpName.ToLowerInvariant().Replace(' ', '.') + '@example.com'), $smpTeams[$smpI % 5], ('2026-{0:00}-01' -f (7 + [Math]::Floor($smpI / 3))), [int](56000 + (($smpI * 7) % 10) * 2500), $smpNo.SocialNumbers[$smpI]))
@@ -63361,7 +63574,7 @@ function Get-CLSmpPeopleTeam {
     [pscustomobject]@{ Name = 'HR - New starters 2026 (sample).csv'; Title = 'New starters 2026'
         Parts = @([pscustomobject]@{ Header = @('Name', 'Email', 'Department', 'First day', 'Salary', 'Social security number'); Rows = $smpRows.ToArray() }) }
 
-    $smpRows = New-Object System.Collections.ArrayList
+    $smpRows = [System.Collections.ArrayList]::new()
     for ($smpI = 0; $smpI -lt 14; $smpI++) {
         $smpPay = 60000 + (($smpI * 5) % 14) * 2200
         $smpUp = @(2, 3, 4, 3, 5)[$smpI % 5]
@@ -63381,7 +63594,7 @@ function Get-CLSmpBusiness {
     # Pure. The documents of Sales, IT and Legal (shape: Get-CLSmpCatalog).
     $smpNo = Get-CLSmpNumbers
     $smpWho = Get-CLSmpPeople
-    $smpRows = New-Object System.Collections.ArrayList
+    $smpRows = [System.Collections.ArrayList]::new()
     for ($smpI = 0; $smpI -lt 11; $smpI++) {
         [void]$smpRows.Add(@(('C-{0}' -f (5001 + $smpI * 7)), $smpWho[$smpI], ($smpWho[$smpI].ToLowerInvariant().Replace(' ', '.') + '@example.com'), $smpNo.CardTypes[$smpI], $smpNo.Cards[$smpI], $smpNo.Expiries[$smpI],
                 [int](1200 + (($smpI * 5) % 11) * 850)))
@@ -63390,7 +63603,7 @@ function Get-CLSmpBusiness {
         Parts = @('For the order desk only. Do not share.', [pscustomobject]@{ Header = @('Customer', 'Cardholder', 'Email', 'Card type', 'Card number', 'Expiry date', 'Bought in 2025'); Rows = $smpRows.ToArray() }) }
 
     $smpItems = @('Desk lamp', 'Office chair', 'Standing desk', 'Monitor arm', 'Whiteboard', 'Filing cabinet', 'Headset')
-    $smpRows = New-Object System.Collections.ArrayList
+    $smpRows = [System.Collections.ArrayList]::new()
     for ($smpI = 0; $smpI -lt 22; $smpI++) {
         $smpK = ($smpI * 3) % 11
         [void]$smpRows.Add(@(('P-{0}' -f (7710 + $smpI)), ('{0} June' -f (1 + [Math]::Floor($smpI / 4.5))), $smpWho[$smpK], $smpItems[$smpI % 7], $smpNo.Cards[$smpK], $smpNo.Expiries[$smpK], [decimal](49.9 + (($smpI * 11) % 17) * 21)))
@@ -63400,7 +63613,7 @@ function Get-CLSmpBusiness {
             [pscustomobject]@{ Header = @('Order', 'Date', 'Cardholder', 'Item', 'Card number', 'Expiry', 'Amount'); Rows = $smpRows.ToArray() },
             'Shred the printed list on Friday. Do not share it outside the order desk.') }
 
-    $smpLines = New-Object System.Collections.ArrayList
+    $smpLines = [System.Collections.ArrayList]::new()
     [void]$smpLines.Add('Server web01.example.com, payment service, 5 June 2026. Debug logging was left on, so whole card numbers were written.')
     [void]$smpLines.Add('')
     for ($smpI = 0; $smpI -lt 11; $smpI++) {
@@ -63473,7 +63686,7 @@ function Get-CLSmpWidths {
 function ConvertTo-CLSmpPlainText {
     # Pure. A document as a text file, or its table as CSV with -Csv. The first line says that it is made up. -> [byte[]]
     param([string]$Title, [object[]]$Parts, [switch]$Csv)
-    $smpOut = New-Object System.Collections.ArrayList
+    $smpOut = [System.Collections.ArrayList]::new()
     [void]$smpOut.Add((Get-CLSmpLimits).Notice)
     if (-not $Csv) { [void]$smpOut.Add($Title) }
     foreach ($smpPart in $Parts) {
@@ -63547,7 +63760,7 @@ function ConvertTo-CLSmpDocx {
     # Pure. A document as a Word file. -> [byte[]]
     param([string]$Title, [object[]]$Parts)
     $smpNs = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"'
-    $smpBody = New-Object System.Text.StringBuilder
+    $smpBody = [System.Text.StringBuilder]::new()
     [void]$smpBody.Append((Get-CLSmpWordText -Text (Get-CLSmpLimits).Notice))
     [void]$smpBody.Append((Get-CLSmpWordText -Text $Title -Style 'Heading1'))
     foreach ($smpPart in $Parts) {
@@ -63594,7 +63807,7 @@ function ConvertTo-CLSmpXlsx {
     param([string]$Title, [object[]]$Parts)
     $smpNs = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
     # every row: whether it is bold, and its values
-    $smpRows = New-Object System.Collections.ArrayList
+    $smpRows = [System.Collections.ArrayList]::new()
     [void]$smpRows.Add(@{ Bold = $false; Values = @((Get-CLSmpLimits).Notice) })
     [void]$smpRows.Add(@{ Bold = $true; Values = @($Title) })
     $smpCols = ''
@@ -63605,7 +63818,7 @@ function ConvertTo-CLSmpXlsx {
         $smpWide = Get-CLSmpWidths -Table $smpPart
         for ($smpC = 0; $smpC -lt $smpWide.Length; $smpC++) { $smpCols += '<col min="{0}" max="{0}" width="{1}" customWidth="1"/>' -f ($smpC + 1), ($smpWide[$smpC] + 3) }
     }
-    $smpSheet = New-Object System.Text.StringBuilder
+    $smpSheet = [System.Text.StringBuilder]::new()
     for ($smpR = 1; $smpR -le $smpRows.Count; $smpR++) {
         [void]$smpSheet.Append(('<row r="{0}">' -f $smpR))
         $smpC = 0
@@ -63662,14 +63875,14 @@ function ConvertTo-CLSmpPdf {
     # Pure. A document as a PDF file with as many A4 pages as it needs. All of it is ASCII, so a place in the text is the
     # same number as a place in the file; the table at the end lists where every object starts. -> [byte[]]
     param([string]$Title, [object[]]$Parts)
-    $smpPages = New-Object System.Collections.ArrayList
-    $smpPage = New-Object System.Text.StringBuilder
+    $smpPages = [System.Collections.ArrayList]::new()
+    $smpPage = [System.Text.StringBuilder]::new()
     $smpY = 780
     foreach ($smpLine in @(Get-CLSmpPdfLines -Title $Title -Parts $Parts)) {
         $smpY -= $smpLine.Step
         if ($smpY -lt 50) {
             [void]$smpPages.Add($smpPage.ToString())
-            $smpPage = New-Object System.Text.StringBuilder
+            $smpPage = [System.Text.StringBuilder]::new()
             $smpY = 780
         }
         foreach ($smpCell in $smpLine.Cells) {
@@ -63678,7 +63891,7 @@ function ConvertTo-CLSmpPdf {
     }
     [void]$smpPages.Add($smpPage.ToString())
 
-    $smpObjects = New-Object System.Collections.ArrayList
+    $smpObjects = [System.Collections.ArrayList]::new()
     $smpKids = @(for ($smpI = 0; $smpI -lt $smpPages.Count; $smpI++) { '{0} 0 R' -f (5 + 2 * $smpI) }) -join ' '
     [void]$smpObjects.Add('<< /Type /Catalog /Pages 2 0 R >>')
     [void]$smpObjects.Add(('<< /Type /Pages /Count {0} /Kids [{1}] >>' -f $smpPages.Count, $smpKids))
@@ -63687,7 +63900,7 @@ function ConvertTo-CLSmpPdf {
         [void]$smpObjects.Add(('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents {0} 0 R >>' -f (6 + 2 * $smpI)))
         [void]$smpObjects.Add(("<< /Length {0} >>`nstream`n{1}`nendstream" -f $smpPages[$smpI].Length, $smpPages[$smpI]))
     }
-    $smpOut = New-Object System.Text.StringBuilder
+    $smpOut = [System.Text.StringBuilder]::new()
     [void]$smpOut.Append("%PDF-1.4`n")
     $smpTable = "0000000000 65535 f `n"                                # every line of the table is exactly 20 bytes long
     for ($smpI = 0; $smpI -lt $smpObjects.Count; $smpI++) {
@@ -63981,7 +64194,7 @@ function Restore-CLSmpChange {
             if ($smpWhy) { $smpRes.Message = $smpWhy + '. Nothing was deleted.' }
         }
         if (-not $smpRes.Message) {
-            $smpFailed = New-Object System.Collections.ArrayList
+            $smpFailed = [System.Collections.ArrayList]::new()
             foreach ($smpRow in $smpRows) {
                 $smpAt = [System.IO.Path]::Combine($smpFolder, $smpRow.Name)
                 $smpMark = Get-CLSmpFileMark -Path $smpAt
@@ -63996,7 +64209,7 @@ function Restore-CLSmpChange {
                 # an empty folder that stays because somebody looks into it is no reason to fail
                 try { [System.IO.Directory]::Delete($smpFolder); $smpGone = $true } catch { Write-CLSmpLog -Message ('Sample files: the empty folder {0} stays: {1}' -f $smpFolder, (Get-CLSysErrorText -InputError $_)) -Level 'WARN' }
             }
-            $smpSay = New-Object System.Collections.ArrayList
+            $smpSay = [System.Collections.ArrayList]::new()
             if ($smpRes.Deleted.Count -gt 0) { [void]$smpSay.Add(('{0} deleted from {1}.' -f (Get-CLSmpCountText -Count $smpRes.Deleted.Count), $smpFolder)) }
             elseif ($smpRes.Kept.Count -eq 0 -and $smpFailed.Count -eq 0) { [void]$smpSay.Add('The sample files were gone already.') }
             if ($smpGone) { [void]$smpSay.Add('The empty folder is gone too.') }
@@ -64196,7 +64409,7 @@ function Get-CLFlogEntry {
     $flogRule = Get-CLFlogRule
     $flogNeed = [int]$flogRule.FileSystemRights
     $flogRes = [pscustomobject]@{ On = $false; Own = $false; Other = $false; Parent = $false; Keys = [string[]]@() }
-    $flogKeys = New-Object System.Collections.ArrayList
+    $flogKeys = [System.Collections.ArrayList]::new()
     foreach ($flogA in $Security.GetAuditRules($true, $true, [System.Security.Principal.SecurityIdentifier])) {
         $flogSame = ($flogA.IdentityReference.Value -eq $flogRule.IdentityReference.Value -and $flogA.InheritanceFlags -eq $flogRule.InheritanceFlags -and $flogA.PropagationFlags -eq $flogRule.PropagationFlags)
         $flogMask = [int]$flogA.FileSystemRights
@@ -64312,7 +64525,7 @@ $flogOut
         $flogBody = @'
 $flogOut = @{ Rows = @(); Dirs = @(); Names = @{}; More = $false; Error = '' }
 $flogClock = [System.Diagnostics.Stopwatch]::StartNew()
-$flogRows = New-Object System.Collections.ArrayList
+$flogRows = [System.Collections.ArrayList]::new()
 $flogLogons = @{}
 $flogSeen = @{}
 $flogFrom = (Get-Date).AddMinutes(-1 * [int]$flogAsk.Minutes)
@@ -64639,8 +64852,8 @@ function Restore-CLFlogChange {
         if ($flogRes.Message) { Write-CLFlogLog -Message ('put back of record {0} refused: {1}' -f $flogId, $flogRes.Message) -Level 'WARN'; return $flogRes }
         $flogB = $Record.Before
         $flogP = [string]$flogB.Path
-        $flogBad = New-Object System.Collections.ArrayList
-        $flogSaid = New-Object System.Collections.ArrayList
+        $flogBad = [System.Collections.ArrayList]::new()
+        $flogSaid = [System.Collections.ArrayList]::new()
         # ---- the entry on the folder
         if ($flogB.EntryAdded) {
             $flogSet = Invoke-CLFlogFolderStep -Paths @($flogP) -Action 'Remove'
@@ -64735,7 +64948,7 @@ function ConvertTo-CLFlogRows {
     $flogIsDir = @{}
     foreach ($flogD in @(@($flogTops | ForEach-Object { $_.Path }) + @($Dirs))) { if ($flogD) { $flogIsDir[$flogD.TrimEnd('\')] = $true } }
     $flogAddr = @{}
-    $flogActs = New-Object System.Collections.ArrayList
+    $flogActs = [System.Collections.ArrayList]::new()
     $flogOpen = @{}
     # ---- oldest first: which 4663 belongs to which 4660, and what is a folder
     $flogAll = @($Events | Where-Object { $null -ne $_ })
@@ -64773,7 +64986,7 @@ function ConvertTo-CLFlogRows {
         $flogActs.Reverse()
     }
     # ---- in words; repeats within a few seconds are one row
-    $flogRows = New-Object System.Collections.ArrayList
+    $flogRows = [System.Collections.ArrayList]::new()
     $flogLast = @{}
     foreach ($flogA in $flogActs) {
         $flogDir = $flogIsDir.ContainsKey($flogA.Path)
@@ -65191,7 +65404,7 @@ function Get-CLRdfValueTable {
 function Get-CLRdfListenerDefaults {
     # Pure. The values of Windows' own entry for Remote Desktop (the key RDP-Tcp) without which it does not listen or
     # refuses everybody, as every fresh Server 2022 and 2025 has them. -> rows @{ Name; Kind; Data }
-    $rdfOut = New-Object System.Collections.ArrayList
+    $rdfOut = [System.Collections.ArrayList]::new()
     $rdfNum = [ordered]@{
         fEnableWinStation = 1; PdClass = 2; PdFlag = 78; PdClass1 = 11; PdFlag1 = 0; WdFlag = 54; PortNumber = 3389; UserAuthentication = 1; SecurityLayer = 2
         MinEncryptionLevel = 2; MaxInstanceCount = 4294967295; LanAdapter = 0; OutBufCount = 6; OutBufDelay = 100; OutBufLength = 530; InputBufferLength = 2048
@@ -65515,7 +65728,7 @@ function Get-CLRdfPortUsers {
         $rdfOut.Own = (@($rdfSocks.Items | Where-Object { $_.Address -eq '0.0.0.0' }).Count -gt 0)
         return $rdfOut
     }
-    $rdfRows = New-Object System.Collections.ArrayList
+    $rdfRows = [System.Collections.ArrayList]::new()
     foreach ($rdfId in @($rdfSocks.Items | Where-Object { $_.ProcessId -ne $OwnPid } | ForEach-Object { $_.ProcessId } | Select-Object -Unique)) {
         $rdfP = Get-CLRdfProcess -ProcessId $rdfId
         $rdfName = 'a program that has ended'
@@ -65545,7 +65758,7 @@ function Get-CLRdfForwards {
     # Seam (registry, read only). Port forwardings of Windows (netsh interface portproxy) that take this port.
     # -> rows @{ Path; Name; Kind; Data; From; To }
     param([int]$Port)
-    $rdfOut = New-Object System.Collections.ArrayList
+    $rdfOut = [System.Collections.ArrayList]::new()
     foreach ($rdfWay in @('v4tov4', 'v4tov6', 'v6tov4', 'v6tov6')) {
         try {
             $rdfPath = (Get-CLRdfLimits).PortProxy + '\' + $rdfWay + '\tcp'
@@ -65696,7 +65909,7 @@ function Resolve-CLRdfDoor {
     $rdfTarget = @{ Protocol = 'TCP'; Port = $Port; Program = (Get-CLRdfLimits).Program; Service = (Get-CLRdfLimits).Service }
     $rdfAddr = [string[]]@($Adapter.IPv4 | ForEach-Object { [string]$_.Address })
     $rdfV = Resolve-CLNfwInboundVerdict -Firewall $Firewall -ProfileName $Adapter.ProfileName -InterfaceAlias $Adapter.Alias -AdapterAddresses $rdfAddr -Target $rdfTarget
-    $rdfBlocks = New-Object System.Collections.ArrayList
+    $rdfBlocks = [System.Collections.ArrayList]::new()
     $rdfProf = @($Firewall.Profiles | Where-Object { $null -ne $_ -and $_.Name -eq $Adapter.ProfileName }) | Select-Object -First 1
     foreach ($rdfR in @($Firewall.Rules)) {
         if ($null -eq $rdfR -or [string]$rdfR.Action -ne 'Block' -or (Test-CLNfwRuleTarget -Rule $rdfR -Target $rdfTarget) -eq 'no') { continue }
@@ -65828,7 +66041,7 @@ function Get-CLRdfPeople {
     # -> rows @{ Who 'me'|'desktop'; Name; Sid; IsLocal; Sids [string[]]; Complete; Known (its state could be read); Message;
     #            State (the Sign-in check's account state, or $null); NoDc (its domain does not answer) }
     param($Role, $Rights, $Context)
-    $rdfRows = New-Object System.Collections.ArrayList
+    $rdfRows = [System.Collections.ArrayList]::new()
     $rdfMe = Get-CLRdfToken
     $rdfAll = @(@{ Who = 'me'; Token = $rdfMe })
     $rdfDesk = Get-CLRdfDesktopProcess
@@ -65941,8 +66154,8 @@ function Get-CLRdfEvents {
     # not write, is named.
     # -> @{ Rows; Unread [string[]] }
     param([datetime]$SinceUtc, [int]$BudgetMs = 4000)
-    $rdfRows = New-Object System.Collections.ArrayList
-    $rdfNot = New-Object System.Collections.ArrayList
+    $rdfRows = [System.Collections.ArrayList]::new()
+    $rdfNot = [System.Collections.ArrayList]::new()
     $rdfFrom = $SinceUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
     foreach ($rdfAsk in (Get-CLRdfEventAsks)) {
         $rdfPick = @($rdfAsk.Ids | ForEach-Object { 'EventID={0}' -f $_ }) -join ' or '
@@ -65974,7 +66187,7 @@ function ConvertTo-CLRdfTries {
     #   Code 'copy' at stage 1 or 2: the other computer is a copy of this one
     # -Own: this computer's own addresses; what comes from them is the toolbox's own test connection.
     param([AllowNull()][object[]]$Rows, [AllowNull()][string[]]$Own)
-    $rdfOut = New-Object System.Collections.ArrayList
+    $rdfOut = [System.Collections.ArrayList]::new()
     foreach ($rdfE in @($Rows)) {
         if ($null -eq $rdfE) { continue }
         $rdfD = $rdfE.Data
@@ -66053,7 +66266,7 @@ function Get-CLRdfGuards {
 function Get-CLRdfSignInExtras {
     # Seam (registry and files, read only). Programs of other makers that are part of Windows' sign-in, for example a second
     # factor: Windows' lists of sign-in programs and of the filters that can hide the normal ones. -> [string[]] names
-    $rdfOut = New-Object System.Collections.ArrayList
+    $rdfOut = [System.Collections.ArrayList]::new()
     foreach ($rdfList in @('Credential Providers', 'Credential Provider Filters')) {
         $rdfKey = $null
         try {
@@ -66691,7 +66904,7 @@ function Get-CLRdfPersonFindings {
 function Get-CLRdfFindings {
     # Pure. Every row of the page in its order: the parts 'windows', 'me' and 'desktop'.
     param($State)
-    $rdfRows = New-Object System.Collections.ArrayList
+    $rdfRows = [System.Collections.ArrayList]::new()
     $rdfAdd = { param($rdfMore) foreach ($rdfOne in @($rdfMore)) { if ($null -ne $rdfOne) { [void]$rdfRows.Add($rdfOne) } } }
     & $rdfAdd (Get-CLRdfWindowsFindings -State $State)
     & $rdfAdd (Get-CLRdfPortFindings -State $State -Before (@($rdfRows | Where-Object { $_.Stops }).Count -gt 0))
@@ -66711,7 +66924,7 @@ function Get-CLRdfPlan {
     param($State, [switch]$Every)
     $rdfLim = Get-CLRdfLimits
     $rdfFound = Get-CLRdfFindings -State $State
-    $rdfAll = New-Object System.Collections.ArrayList
+    $rdfAll = [System.Collections.ArrayList]::new()
     # nothing the toolbox can change opens Windows Home
     if ($State.Os.Home) { $Every = $false; $rdfFound = @($rdfFound | ForEach-Object { $_ } | Where-Object { $_.Key -eq 'Windows' }) }
     foreach ($rdfF in $rdfFound) { foreach ($rdfS in $rdfF.Steps) { [void]$rdfAll.Add($rdfS) } }
@@ -66872,7 +67085,7 @@ function Test-CLRdfListening {
 function Set-CLRdfValues {
     # Writes or takes out the registry values of one step, only those of Test-CLRdfRegTarget. -> @{ Ok; Message }
     param([object[]]$Changes)
-    $rdfBad = New-Object System.Collections.ArrayList
+    $rdfBad = [System.Collections.ArrayList]::new()
     foreach ($rdfC in @($Changes | Where-Object { $null -ne $_ })) {
         if (-not (Test-CLRdfRegTarget -Path $rdfC.Path -Name $rdfC.Name)) { [void]$rdfBad.Add(('{0} is not one of the values this function changes.' -f $rdfC.Name)); continue }
         if ($rdfC.Remove) {
@@ -66948,7 +67161,7 @@ function Open-CLRdfWall {
     # computer do not count, so the two go into this computer's own policy, where they do. -> @{ Ok; Message }
     param([int]$Port, [switch]$Policy)
     $rdfLim = Get-CLRdfLimits
-    $rdfBad = New-Object System.Collections.ArrayList
+    $rdfBad = [System.Collections.ArrayList]::new()
     foreach ($rdfName in $rdfLim.WindowsRules) {
         $rdfQ = Invoke-CLRdfWall -Command 'Get-NetFirewallRule' -Parameters @{ Name = $rdfName; PolicyStore = 'PersistentStore' }
         if ($rdfQ.NotFound -or ($rdfQ.Ok -and @($rdfQ.Items).Count -eq 0)) { continue }             # gone: the toolbox's own does it
@@ -67003,7 +67216,7 @@ function Set-CLRdfRuleState {
     # Switches firewall rules of this computer on or off by their name. -Policy: those of this computer's own policy, which count
     # when Windows has read its policies again (-NoRefresh: the caller sees to that). -> @{ Ok; Message }
     param([AllowNull()][string[]]$Names, [bool]$On, [switch]$Policy, [switch]$NoRefresh)
-    $rdfBad = New-Object System.Collections.ArrayList
+    $rdfBad = [System.Collections.ArrayList]::new()
     $rdfStore = 'PersistentStore'
     if ($Policy) { $rdfStore = 'localhost' }
     if (@($Names | Where-Object { $_ }).Count -eq 0) { return (New-CLRdfDone -Ok $true) }
@@ -67289,7 +67502,7 @@ function Undo-CLRdfStep {
     try {
         switch ($Kind) {
             'reg' {
-                $rdfBad = New-Object System.Collections.ArrayList
+                $rdfBad = [System.Collections.ArrayList]::new()
                 foreach ($rdfS in @($Back.States | Where-Object { $null -ne $_ })) {
                     if ([string]$rdfS.Hive -ne 'HKLM' -or @($rdfS.Values | Where-Object { -not (Test-CLRdfRegTarget -Path ([string]$rdfS.Path) -Name ([string]$_.Name)) }).Count -gt 0) { [void]$rdfBad.Add('The record names a value this function never changes, so it was left alone.'); continue }
                     $rdfDid = Restore-CLChgRegistryState -State $rdfS
@@ -67322,7 +67535,7 @@ function Undo-CLRdfStep {
                 return $rdfDid
             }
             { $_ -eq 'free' -or $_ -eq 'service' } {
-                $rdfBad = New-Object System.Collections.ArrayList
+                $rdfBad = [System.Collections.ArrayList]::new()
                 $rdfAll = @($Back.Services | Where-Object { $null -ne $_ })
                 if ($rdfAll.Count -eq 0) { return (New-CLRdfDone -Ok $true) }
                 # removed since then: nothing is left to put back
@@ -67354,7 +67567,7 @@ function Undo-CLRdfStep {
                 return (New-CLRdfDone -Ok ($rdfBad.Count -eq 0) -Message $rdfT)
             }
             'wall-all' {
-                $rdfBad = New-Object System.Collections.ArrayList
+                $rdfBad = [System.Collections.ArrayList]::new()
                 $rdfAgain = $false
                 foreach ($rdfPart in @(@('PersistentStore', $Back.Own), @('localhost', $Back.Policy))) {
                     $rdfNow = Get-CLRdfWallShut -Store $rdfPart[0]
@@ -67417,8 +67630,8 @@ function Restore-CLRdfChange {
     # When the service does not start again afterwards, Message is Get-CLRdfDownText and the FIRST of the FriendlyLines says why.
     param($Record)
     $rdfRes = [pscustomobject]@{ Ok = $false; Message = ''; FriendlyLines = [string[]]@(); Partial = $false }
-    $rdfSay = New-Object System.Collections.ArrayList
-    $rdfBad = New-Object System.Collections.ArrayList
+    $rdfSay = [System.Collections.ArrayList]::new()
+    $rdfBad = [System.Collections.ArrayList]::new()
     $rdfStill = $false
     try {
         $rdfRows = @($Record.Before.Steps | Where-Object { $null -ne $_ })
@@ -67493,13 +67706,13 @@ function Invoke-CLRdfRun {
     param($Plan, [scriptblock]$Say)
     $rdfTell = { param($rdfWhat) if ($null -ne $Say) { & $Say $rdfWhat } }
     $rdfOut = [pscustomobject]@{ Ok = $false; Saved = $false; RecordId = ''; Message = ''; Rows = [object[]]@(); Probe = $null }
-    $rdfRows = New-Object System.Collections.ArrayList
+    $rdfRows = [System.Collections.ArrayList]::new()
     # where Remote Desktop listens after this plan: N leaves a port that somebody chose as it is
     $rdfPort = [int]$Plan.Port
     if ($rdfPort -le 0) { $rdfPort = (Get-CLRdfLimits).Port }
     & $rdfTell 'Saving how it is now...'
-    $rdfSteps = New-Object System.Collections.ArrayList
-    $rdfKeep = New-Object System.Collections.ArrayList
+    $rdfSteps = [System.Collections.ArrayList]::new()
+    $rdfKeep = [System.Collections.ArrayList]::new()
     foreach ($rdfS in @($Plan.Steps)) {
         try {
             $rdfWas = Get-CLRdfBack -Step $rdfS
@@ -68069,7 +68282,7 @@ function Invoke-CLRdfPutBackFlow {
     if (@($rdfSee.Items | Where-Object { $null -ne $_ -and $_.IsOwn -and $_.IsRemote }).Count -gt 0) { $rdfLines += 'You are connected with Remote Desktop yourself: you may not get in again. Make sure you have another way to this computer, for example the console.' }
     Clear-CLKeyBuffer
     if (-not (Read-CLYesNo -Title 'Put it back?' -Message $rdfLines -Default 'No' -Kind Warning)) { return }
-    $rdfSay = New-Object System.Collections.ArrayList
+    $rdfSay = [System.Collections.ArrayList]::new()
     $rdfBad = $false
     $rdfStill = ''
     $rdfWhy = ''
@@ -68185,7 +68398,7 @@ function Get-CLStartParamText {
     # The start parameters as one log line (names and values; nothing secret is ever a parameter).
     param($Params)
     if ($null -eq $Params -or $Params.Count -eq 0) { return 'none' }
-    $ptOut = New-Object System.Collections.ArrayList
+    $ptOut = [System.Collections.ArrayList]::new()
     foreach ($ptK in @($Params.Keys | Sort-Object)) {
         $ptV = $Params[$ptK]
         if ($ptV -is [System.Management.Automation.SwitchParameter]) { [void]$ptOut.Add(('-{0}:{1}' -f $ptK, [bool]$ptV)) }
