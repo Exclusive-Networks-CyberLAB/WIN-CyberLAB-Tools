@@ -18,6 +18,18 @@ Nothing is installed:
 Set-ExecutionPolicy Bypass -Scope Process -Force; & { $ProgressPreference='SilentlyContinue'; iwr https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1 -UseBasicParsing } | iex
 ```
 
+**Security software blocks this line or reports it?** It can look malicious, because malware also downloads a script and runs it
+in one go. Then download the toolbox and run it the normal way:
+
+1. Open [CyberLAB-quickstart.ps1](https://github.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/blob/main/CyberLAB-quickstart.ps1),
+   click the download button (**Download raw file**) and put the file on the VM.
+2. Open **PowerShell as administrator**, go to the folder with the file (for example `cd $env:USERPROFILE\Downloads`) and run
+   the line below. It allows PowerShell scripts for this one start; without that, Windows refuses to run a downloaded script.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\CyberLAB-quickstart.ps1
+```
+
 Using it more often on the same VM? In the toolbox, choose **Toolbox > Install the 'cyberlab' command and desktop shortcut**.
 That saves a copy on the VM, also when you started with the line above. After that, typing `cyberlab` in a new PowerShell
 window starts it, even without internet.
