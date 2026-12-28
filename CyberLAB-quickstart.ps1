@@ -10,7 +10,7 @@
 #                                                  #
 ####################################################
 #                                                  #
-#  CyberLAB Toolbox v2.3.1 (2026-12-28)            #
+#  CyberLAB Toolbox v2.6.0 (2026-12-28)            #
 #  github.com/Exclusive-Networks-CyberLAB/         #
 #             WIN-CyberLAB-Tools                   #
 #                                                  #
@@ -32,7 +32,7 @@
     Run it in Windows PowerShell 5.1 (powershell.exe) as an administrator.
 
     From the web, in a PowerShell window of an administrator (always the newest version; nothing stays installed):
-        Set-ExecutionPolicy Bypass -Scope Process -Force; & { $ProgressPreference='SilentlyContinue'; iwr https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1 -UseBasicParsing } | iex
+        Set-ExecutionPolicy Bypass -Scope Process -Force; 'CyberLAB Toolbox is starting, please wait...'; & { $ProgressPreference='SilentlyContinue'; iwr https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1 -UseBasicParsing } | iex
 
     From a downloaded copy (does not change the execution policy of the computer):
         powershell -ExecutionPolicy Bypass -File .\CyberLAB-quickstart.ps1
@@ -89,6 +89,9 @@
       DesktopFile      put a file on the desktop of many people
       ShareUndo        take back what was set up under Shared folders
       ForceRDP         Remote Desktop does not connect: find out why, and force it on
+      StillOn          what the toolbox changed on this server and has not put back
+      LastCheck        five minutes before a demo: what can interrupt the next two hours
+      EventWatch       what this server wrote to its event logs in the last minutes
 
 .PARAMETER Country
     With -Run Country: the country, by name or two-letter code (AU, Germany, 'New Zealand'). The toolbox
@@ -156,7 +159,7 @@ param(
 #   12 forcing Remote Desktop on
 
 # ---- constants ------------------------------------------------------------------------------------------
-$script:ToolboxVersion = '2.3.1'
+$script:ToolboxVersion = '2.6.0'
 $script:ToolboxDate    = '2026-12-28'
 $script:CLRepoUrl  = 'https://github.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools'
 $script:CLRawUrl   = 'https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1'
@@ -307,7 +310,7 @@ if (-not (Test-Path variable:script:CLStatus) -or $null -eq $script:CLStatus) {
 }
 foreach ($clVarName in @('CLKeyQueue', 'CLKeyPending', 'CLTestSize', 'CLFrames', 'CLLastFrame', 'CLLastCanvas', 'CLPrev',
         'CLSaved', 'CLBackdrop', 'CLOpenPage', 'CLBlank', 'CLArtCache', 'CLMenuMemory', 'CLLongTaskLog', 'CLTestRestarts', 'CLSavedProgress',
-        'CLGuardLog', 'CLNeedClear', 'CLStartNote', 'CLTermNative', 'CLTranscriptOn', 'CLLastKey',
+        'CLGuardLog', 'CLNeedClear', 'CLStartNote', 'CLTermNative', 'CLTranscriptOn', 'CLLastKey', 'CLKeyLost',
         # worker runspaces, the time-limited questions, the own screen
         'CLSysOrphans', 'CLTimedWorker', 'CLTimedStuck', 'CLTimedOpen', 'CLTimedNextId', 'CLTimedSkipLogAt',
         'CLTimedCoolUntil', 'CLTimedNotice', 'CLTimedTest', 'CLTimedWarm', 'CLInLongTask', 'CLOwnScreenOff', 'CLOwnScreenNative',
@@ -2099,6 +2102,7 @@ function Resume-CLUi {
     # the cursor off before AND after the switch: see Enter in Get-CLOwnScreenNative
     try { [Console]::CursorVisible = $false } catch { }
     if ($null -ne $script:CLSaved -and $null -ne $script:CLSaved['Screen']) { [void](Enter-CLOwnScreen -State $script:CLSaved['Screen']) }
+    if ($null -ne $script:CLStartState) { Resume-CLStartLine }   # the own screen is empty until the first page is drawn
     try { [Console]::TreatControlCAsInput = $true } catch { }
     try { [Console]::CursorVisible = $false } catch { }
     try { $Host.UI.RawUI.ForegroundColor = $script:CLTheme.DesktopFg; $Host.UI.RawUI.BackgroundColor = $script:CLTheme.DesktopBg } catch { }
@@ -2444,6 +2448,7 @@ function Enter-CLOwnScreen {
         $sbFg = -1
         $sbBg = -1
         try { $sbFg = [int]$script:CLTheme.DesktopFg; $sbBg = [int]$script:CLTheme.DesktopBg } catch { }
+        if ($null -ne $script:CLStartState) { Clear-CLStartLine }   # "starting, please wait": not left behind in the window
         $sbCode = Invoke-CLOwnScreenSwitch -Native $State.Native -Fg $sbFg -Bg $sbBg
         $sbAfter = Get-CLOwnScreenGeometry
         if ($sbCode -eq 0 -and (Test-CLOwnScreenGeometry -Geometry $sbAfter -Expect 'own')) {
@@ -2819,7 +2824,16 @@ function Read-CLKey {
                 if ($rkCh -and $null -ne $OnResize) { & $OnResize }
             }
         }
-        try { $rkKi = [Console]::ReadKey($true) } catch { return New-CLKeyInfo -Key 'Escape' }
+        try { $rkKi = [Console]::ReadKey($true) } catch {
+            # No key can be read: the window is gone (its host was ended or crashed). Esc leads out of every page and answers
+            # every question with No. After 50 times in a row, 5 seconds, nobody is there: the toolbox ends and does not go
+            # round for ever on a full processor core.
+            $script:CLKeyLost++
+            if ($script:CLKeyLost -ge 50) { [Environment]::Exit(1) }
+            Start-Sleep -Milliseconds 100
+            return New-CLKeyInfo -Key 'Escape'
+        }
+        $script:CLKeyLost = 0
         $rkKey = ConvertFrom-CLConsoleKey $rkKi
         $rkSz = Get-CLWindowSize
         if (-not (Test-CLKeyBlocked -Key $rkKey -Width $rkSz.W -Height $rkSz.H)) { return $rkKey }
@@ -3600,7 +3614,16 @@ function Show-CLPanelScreen {
             foreach ($uiL in $uiOut) { if ($uiL -is [string]) { Write-CLClassicText -Text ('  ' + $uiL) } }
             $uiPrompt = 'Press Enter to go back'
             $uiKh = Get-CLPanelKeyHints -Keys $Keys
-            if ($uiKh.Count -gt 0) { $uiPrompt += ', or type ' + ((@($uiKh | ForEach-Object { ($_[0] + ' = ' + $_[1]).Trim(' ', '=') })) -join ', ') }
+            # many keys: all but the last line of the list is printed, so the console never splits it. A line ends between two keys, not inside
+            # "C = Copy summary": [char]1 holds such words together while the text is wrapped (6 = ': ' and the answer)
+            if ($uiKh.Count -gt 0) { $uiPrompt += ', or type ' + ((@($uiKh | ForEach-Object { ($_[0] + ' = ' + $_[1]).Trim(' ', '=').Replace(' ', [string][char]1) })) -join ', ') }
+            $uiCw = Get-CLClassicWidth
+            if ($uiCw -gt 40 -and ($uiPrompt.Length + 6) -gt $uiCw) {
+                $uiPl = @(Format-CLWrap -Text $uiPrompt -Width ($uiCw - 6) -HangIndent 0 -KeepWords)
+                foreach ($uiPw in @($uiPl | Select-Object -SkipLast 1)) { Write-CLClassicText -Text $uiPw.Replace([string][char]1, ' ') }
+                $uiPrompt = $uiPl[$uiPl.Count - 1]
+            }
+            $uiPrompt = $uiPrompt.Replace([string][char]1, ' ')
             $uiA = Read-CLClassicAnswer -Prompt $uiPrompt
             if ($null -eq $uiA) { return }
             $uiA = $uiA.Trim()
@@ -9380,6 +9403,7 @@ function Wait-CLTimedWorker {
             $tqSlice = [Math]::Min($tqSlice, $tqToNotice)
         }
         if ($Handle.Async.AsyncWaitHandle.WaitOne($tqSlice)) { return $true }
+        if ($null -ne $script:CLStartState) { Step-CLStartWait }   # the bar of the start page (src/42-start.ps1)
     }
 }
 
@@ -19011,9 +19035,20 @@ function Get-CLPowerShellExe {
     return 'powershell.exe'
 }
 
+function Get-CLFileStartCommand {
+    # Pure: the PowerShell text that starts the toolbox from the file at Path, for a window that is still empty. Reading
+    # the file takes Windows some seconds, so the first thing in the text says that the toolbox is starting.
+    # -Extra: parameters for the toolbox, ready to use (ConvertTo-CLArgumentString -Style Command).
+    param([string]$Path, [string]$Extra)
+    $text = "Write-Host '" + $script:CLStartText + "'; & '" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Path) + "'"
+    if ($Extra) { $text = $text + ' ' + $Extra }
+    return $text
+}
+
 function Get-CLElevationCommand {
     # What Start-CLElevated starts (this function itself starts nothing): @{ FilePath; ArgumentList; Mode; Url }.
-    #   Mode 'file': powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<path>" <original parameters>
+    #   Both modes first say that the toolbox is starting (the new window would stay empty for some seconds).
+    #   Mode 'file': powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "& '<path>' <original parameters>"
     #   Mode 'web' : powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "iwr '<url>' -UseBasicParsing | iex"
     #                (TLS 1.2 switched on first; if the download fails the error stays on screen until Enter;
     #                with parameters to pass on, the code runs as a script block so they can be passed). The download
@@ -19036,9 +19071,8 @@ function Get-CLElevationCommand {
     }
     $exe = Get-CLPowerShellExe
     if ($RunInfo.FromFile -and $RunInfo.Path) {
-        $argList = '-NoProfile -ExecutionPolicy Bypass -File "' + $RunInfo.Path + '"'
-        $extra = ConvertTo-CLArgumentString -Parameters $pass -Style 'File'
-        if ($extra) { $argList = $argList + ' ' + $extra }
+        $command = Get-CLFileStartCommand -Path $RunInfo.Path -Extra (ConvertTo-CLArgumentString -Parameters $pass -Style 'Command')
+        $argList = '-NoProfile -ExecutionPolicy Bypass -Command "' + $command.Replace('"', '\"') + '"'
         return [pscustomobject]@{ FilePath = $exe; ArgumentList = $argList; Mode = 'file'; Url = $Url }
     }
     $quotedUrl = "'" + [System.Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent($Url) + "'"
@@ -19046,7 +19080,8 @@ function Get-CLElevationCommand {
     $get = '& { $ProgressPreference = ''SilentlyContinue''; iwr ' + $quotedUrl + ' -UseBasicParsing }'
     if ($extra) { $inner = '& ([scriptblock]::Create((' + $get + ').Content)) ' + $extra }
     else { $inner = $get + ' | iex' }
-    $command = '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; ' +
+    $command = "Write-Host '" + $script:CLStartText + "'; " +
+        '[Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor 3072; ' +
         'try { ' + $inner + ' } catch { Write-Host $_ -ForegroundColor Red; Read-Host ''Press Enter to close'' }'
     $argList = '-NoProfile -ExecutionPolicy Bypass -Command "' + $command.Replace('"', '\"') + '"'
     return [pscustomobject]@{ FilePath = $exe; ArgumentList = $argList; Mode = 'web'; Url = $Url }
@@ -19773,8 +19808,9 @@ function Set-CLLnkRunAsFlag {
 }
 
 function New-CLToolboxShortcut {
-    # Creates (or replaces) a shortcut that starts powershell.exe -NoProfile -ExecutionPolicy Bypass -File
-    # "<ScriptPath>" with "Run as administrator" set. Returns the shortcut path. Throws on failure.
+    # Creates (or replaces) a shortcut that starts powershell.exe -NoProfile -ExecutionPolicy Bypass -Command
+    # "... & '<ScriptPath>'" (Get-CLFileStartCommand) with "Run as administrator" set. Returns the shortcut path. Throws
+    # on failure.
     param([string]$ShortcutPath, [string]$ScriptPath)
     $exe = Get-CLPowerShellExe
     $shell = $null
@@ -19783,7 +19819,7 @@ function New-CLToolboxShortcut {
         $shell = New-Object -ComObject WScript.Shell
         $link = $shell.CreateShortcut($ShortcutPath)
         $link.TargetPath = $exe
-        $link.Arguments = '-NoProfile -ExecutionPolicy Bypass -File "' + $ScriptPath + '"'
+        $link.Arguments = '-NoProfile -ExecutionPolicy Bypass -Command "' + (Get-CLFileStartCommand -Path $ScriptPath) + '"'
         # Start in System32 (the usual folder of an administrator window), not in the install folder: a window
         # whose current folder is the install folder would stop Uninstall-CLCommand deleting it.
         $link.WorkingDirectory = [System.Environment]::GetFolderPath('System')
@@ -20029,7 +20065,8 @@ function Install-CLCommand {
             # the call and the exit on ONE line: cmd.exe reads a batch file line by line, and Remove deletes this file
             # while it is still running ('The batch file cannot be found.' otherwise). exit /b keeps PowerShell's exit code.
             # powershell.exe with its whole path: cmd.exe looks in the current folder first, and this runs as administrator.
-            $cmdText = '@echo off' + "`r`n" + '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0CyberLAB-quickstart.ps1" %* & exit /b' + "`r`n"
+            # The line before it: reading the toolbox takes PowerShell some seconds, and until then nothing would show.
+            $cmdText = '@echo off' + "`r`n" + 'echo ' + $script:CLStartText + "`r`n" + '"%SystemRoot%\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File "%~dp0CyberLAB-quickstart.ps1" %* & exit /b' + "`r`n"
             [System.IO.File]::WriteAllText($cmdPath, $cmdText, [System.Text.Encoding]::ASCII)
             $paths.Add($cmdPath)
             $lines.Add('Wrote ' + $cmdPath + '.')
@@ -21180,6 +21217,132 @@ function Write-CLTermClassicBack {
 }
 
 # =========================================================================================================
+# 42-start.ps1 - what a person sees while the toolbox starts: "starting, please wait" and a bar
+#
+# Windows PowerShell reads the whole file before its first line runs. That takes two seconds and more, and nothing in
+# here can show anything during that time. So whatever starts the toolbox says it first ($script:CLStartText): the web
+# one-liner, cyberlab.cmd, the desktop shortcut and the administrator window. From then on it is the job of this part:
+#   Show-CLStart -Percent n   the bar: one line in the window as it is (stage 'line'), and on a page of the toolbox as
+#                             soon as the full-screen menus are ready (stage 'page')
+#   Step-CLStartWait          the bar creeps on while Windows is asked for the computer's name and domain; the loop
+#                             that waits (Wait-CLTimedWorker) calls it
+#   Stop-CLStart              the first real page comes next: the line goes away, the page is painted over
+# The bar shows steps, not seconds. Only in a real console window: never in test mode, with -LoadOnly, in the ISE or
+# when the output goes to a file.
+# =========================================================================================================
+$script:CLStartText = 'CyberLAB Toolbox is starting, please wait...'
+$script:CLStartState = $null
+
+function Get-CLStartBar {
+    # Pure: the bar for -Percent, -Width characters wide with its brackets: [######..............]
+    param([int]$Percent, [int]$Width = 40, [string]$Full = '#', [string]$Empty = '.')
+    $sbIn = [Math]::Max(4, $Width - 2)
+    $sbOn = [int][Math]::Floor($sbIn * [Math]::Max(0, [Math]::Min(100, $Percent)) / 100)
+    return '[' + ($Full * $sbOn) + ($Empty * ($sbIn - $sbOn)) + ']'
+}
+
+function Get-CLStartLine {
+    # Pure: the bar as one line of the window, never as wide as the window (a full row would wrap).
+    param([int]$Percent, [int]$Width = 80)
+    $slText = 'Starting, please wait  '
+    $slBar = [Math]::Min(42, $Width - 1 - $slText.Length)
+    if ($slBar -lt 10) { return (Get-CLStartBar -Percent $Percent -Width ([Math]::Max(6, $Width - 1))) }
+    return $slText + (Get-CLStartBar -Percent $Percent -Width $slBar)
+}
+
+function New-CLStartCanvas {
+    # The start page: the toolbox's own look with one box. -Note: one more sentence (Windows is slow to answer ...).
+    param([int]$Width, [int]$Height, [int]$Percent, [string]$Note)
+    $scG = $script:CLGlyphs
+    $scBar = Get-CLStartBar -Percent $Percent -Width ([Math]::Max(10, [Math]::Min(68, $Width - 8))) -Full $scG.Block -Empty $scG.Shade
+    $scLines = @($script:CLStartText, '', $scBar)
+    if ($Note) { $scLines += @('', $Note) }
+    $scD = New-CLDialogState -Title 'Please wait' -Kind 'Info' -Lines $scLines -Fields @() -Buttons @() -Hints @(, @('', 'Starting...'))
+    return (New-CLDialogCanvas -Width $Width -Height $Height -Dialog $scD)
+}
+
+function Test-CLStartVisible {
+    # $true in a console window with somebody in front of it (see the head of this part).
+    if (-not (Test-CLInteractiveConsole)) { return $false }
+    try { return (-not [Console]::IsOutputRedirected) } catch { return $false }
+}
+
+function Show-CLStart {
+    # Paints the bar at -Percent (never backwards). The first call of a run switches the display on. -Note stays until
+    # the first real page. Never throws: a start must not fail because of its bar.
+    param([int]$Percent, [string]$Note)
+    try {
+        if ($null -eq $script:CLStartState) {
+            if (-not (Test-CLStartVisible)) { return }
+            $script:CLStartState = @{ Percent = 0; Stage = 'line'; Drawn = ''; Note = ''; From = 0; Watch = $null }
+        }
+        $ssS = $script:CLStartState
+        if ($Note) { $ssS.Note = $Note }
+        if ($Percent -gt $ssS.Percent) { $ssS.Percent = [Math]::Min(100, $Percent) }
+        if ($ssS.Stage -eq 'page') {
+            $ssZ = Get-CLWindowSize
+            Write-CLCanvas -Canvas (New-CLStartCanvas -Width $ssZ.W -Height $ssZ.H -Percent $ssS.Percent -Note $ssS.Note)
+            return
+        }
+        $ssLine = Get-CLStartLine -Percent $ssS.Percent -Width ([Console]::BufferWidth)
+        if ($ssLine -ceq $ssS.Drawn) { return }
+        [Console]::Write("`r" + $ssLine.PadRight($ssS.Drawn.Length))
+        $ssS.Drawn = $ssLine
+    } catch { }
+}
+
+function Clear-CLStartLine {
+    # Takes the line with the bar out of the window again: it would still stand there after the toolbox has ended.
+    if ($null -eq $script:CLStartState -or -not $script:CLStartState.Drawn) { return }
+    try { [Console]::Write("`r" + (' ' * $script:CLStartState.Drawn.Length) + "`r") } catch { }
+    $script:CLStartState.Drawn = ''
+}
+
+function Resume-CLStartLine {
+    # The toolbox has changed to its own screen, which is empty and black. The first page takes a moment to draw (the
+    # drawing functions run for the first time), so the same text and bar stand there at once, on the toolbox's own
+    # colour. The first page clears the screen. Without an own screen the line in the window simply stays till then.
+    if ($null -eq $script:CLStartState -or $script:CLStartState.Stage -ne 'line') { return }
+    if ($null -eq $script:CLSaved -or $null -eq $script:CLSaved['Screen'] -or $true -ne $script:CLSaved['Screen'].Active) { return }
+    $script:CLStartState.Drawn = ''
+    try { [Console]::Clear(); [Console]::WriteLine($script:CLStartText) } catch { return }
+    Show-CLStart -Percent 62
+}
+
+function Show-CLStartPage {
+    # The full-screen menus are ready, and their screen is still empty: the start page goes there. With numbered menus
+    # there is no such page: the toolbox prints from here on, so the bar ends.
+    param([int]$Percent)
+    if ($null -eq $script:CLStartState) { return }
+    if ($script:CLMode -ne 'tui') { Stop-CLStart; return }
+    $script:CLStartState.Drawn = ''   # the page clears the screen, and the line with it
+    $script:CLStartState.Stage = 'page'
+    $script:CLStartState.From = $Percent
+    $script:CLStartState.Watch = [System.Diagnostics.Stopwatch]::StartNew()
+    Show-CLStart -Percent $Percent
+}
+
+function Get-CLStartCreep {
+    # Pure: where the bar stands after -Seconds of waiting. It moves from -From towards -To, quick at first and then slower
+    # and slower, and never gets there: nobody knows how long Windows takes for its answer.
+    param([int]$From, [int]$To, [double]$Seconds)
+    return [int][Math]::Floor($From + ($To - $From) * (1 - [Math]::Exp(-$Seconds / 6)))
+}
+
+function Step-CLStartWait {
+    # The start page while Windows is asked something: the bar goes on a little (called five times a second).
+    if ($null -eq $script:CLStartState -or $script:CLStartState.Stage -ne 'page') { return }
+    $swNow = Get-CLStartCreep -From $script:CLStartState.From -To 88 -Seconds $script:CLStartState.Watch.Elapsed.TotalSeconds
+    if ($swNow -gt $script:CLStartState.Percent) { Show-CLStart -Percent $swNow }
+}
+
+function Stop-CLStart {
+    # The first real page (or question) comes next.
+    Clear-CLStartLine
+    $script:CLStartState = $null
+}
+
+# =========================================================================================================
 # 50-screens.ps1 - every screen and flow. Uses ONLY the UI API
 # (src/10-ui.ps1) and the core functions (src/20-domain.ps1, src/30-system.ps1, src/40-toolbox.ps1).
 # Rules kept everywhere:
@@ -21314,6 +21477,7 @@ function Show-CLWaitNotice {
         Write-CLClassicText -Text ('  ' + $Text) -Color DarkGray
         return
     }
+    if ($null -ne $script:CLStartState -and $script:CLStartState.Stage -eq 'page') { Show-CLStart -Note $Text; return }
     Show-CLBusy -Text $Text
 }
 
@@ -22502,6 +22666,7 @@ function Show-CLMainMenu {
             }
             $mmState = Get-CLScreenDomainState
             Update-CLScreenStatus -State $mmState
+            if ($null -ne $script:CLStartState) { Show-CLStart -Percent 90 }
             $mmPending = [bool]$script:CLStatus.RestartPending
             $mmReasons = @()
             if ($mmPending) { $mmReasons = @(Get-CLRestartReasons -State $mmState) }
@@ -22512,6 +22677,7 @@ function Show-CLMainMenu {
         $mmFooter = Get-CLAreaMainFooter -UpdateKind ([string]$script:CLStatus['UpdateKind']) -DueText ([string]$script:CLStatus['DueText'])
         # W2: the one-line note about the Windows Terminal font, until the first pick
         if (-not $mmFooter -and $script:CLStartNote) { $mmFooter = [string]$script:CLStartNote }
+        if ($null -ne $script:CLStartState) { Stop-CLStart }
         $mmPick = Show-CLMenu -Title 'Main menu' -Items (Get-CLMainMenuItems -RestartPending:$mmPending -RestartReasons $mmReasons) -Main -Footer $mmFooter
         $script:CLStartNote = $null
         if ($mmPick -eq 'quit') { return }
@@ -24510,9 +24676,18 @@ function Get-CLAreaActionTable {
         @{ Tag = 'DemoDesktop'; Run = $true; Parent = 'Security'; Hotkey = '4'; Label = 'Demo-ready desktop'
             Description = 'Stops Server Manager and the shutdown question at sign-in, skips the Edge welcome pages, shows file extensions and adds a Lab tools folder. Asks before changing anything; every change can be put back.'
             Entry = 'Show-CLDemoScreen'; Args = $areaNone; Idea = 6; New = $true; Slug = 'Demo'; BriefName = 'Demo desktop' },
+        @{ Tag = 'LastCheck'; Run = $true; Parent = 'Security'; Hotkey = '5'; Label = 'Last check before the demo'
+            Description = 'Open it five minutes before a customer session: is a restart waiting, is a scan or a timed job due in the next two hours, is the VM busy, does a service not run, is the clock right, is somebody else signed in, when does the screen lock. Read-only.'
+            Entry = 'Show-CLPreScreen'; Args = $areaNone; Idea = 21; New = $true; Slug = ''; BriefName = '' },
+        @{ Tag = 'EventWatch'; Run = $true; Parent = 'Security'; Hotkey = '6'; Label = 'Event watch'
+            Description = 'Did Windows record it? What this server wrote to its event logs in the last 5, 15 or 60 minutes, one plain line per event: sign-ins, programs, Defender, new accounts and more. Follows live, and says which kinds are not recorded and where that is switched on. Read-only.'
+            Entry = 'Show-CLEvwScreen'; Args = $areaNone; Idea = 23; New = $true; Slug = ''; BriefName = '' },
         @{ Tag = 'SupportBundle'; Run = $true; Parent = 'Toolbox'; Hotkey = '8'; Label = 'Make a support bundle'
             Description = 'Collects the logs and settings the CyberLAB team needs into one ZIP file that only administrators can open. Asks before making it.'
-            Entry = 'Show-CLBundleScreen'; Args = $areaNone; Idea = 8; New = $true; Slug = 'Bundle'; BriefName = 'Support bundle' }
+            Entry = 'Show-CLBundleScreen'; Args = $areaNone; Idea = 8; New = $true; Slug = 'Bundle'; BriefName = 'Support bundle' },
+        @{ Tag = 'StillOn'; Run = $true; Parent = 'Toolbox'; Hotkey = '9'; Label = 'Still switched on'
+            Description = 'Before you save this server as a template: every change of the toolbox that can be put back and has not been, on one page. Says since when, by whom, and whether it makes the server more open. Enter opens the page that puts a change back. Read-only.'
+            Entry = 'Show-CLSonScreen'; Args = $areaNone; Idea = 13; New = $true; Slug = ''; BriefName = '' }
     )
 }
 
@@ -24634,8 +24809,8 @@ function Test-CLAreaBriefPresent {
 function Get-CLAreaRunNames {
     # Pure given -Present. [string[]] the v2.1 -Run names of the features in this build, in a fixed order:
     # Country Expiry SignInCheck Ldap AgentCheck DemoDesktop NetCheck AllowPing RemovePing SupportBundle
-    # SecurityLogging RemoteDesktop, then those of Shared folders in menu order, then ForceRDP. Get-CLRunNames appends
-    # them to the 16 names of 2.0. Written to the pipeline.
+    # SecurityLogging RemoteDesktop, then those of Shared folders in menu order, then ForceRDP StillOn LastCheck
+    # EventWatch. Get-CLRunNames appends them to the 16 names of 2.0. Written to the pipeline.
     param([string[]]$Present)
     if ($PSBoundParameters.ContainsKey('Present')) { $areaP = @(Get-CLAreaPresent -Present $Present) } else { $areaP = @(Get-CLAreaPresent) }
     $areaTable = Get-CLAreaActionTable
@@ -54817,7 +54992,7 @@ function Get-CLAuditOwnTextSize {
     # there (event 4104, as warnings), also while script block logging is off. Measured on a PC with Windows PowerShell
     # 5.1 and 3.8 million characters: 8.1 and 13.1 MB (Windows cuts the text into parts of a random size). The self-test
     # compares the two numbers with the size of the built script.
-    return '8 to 15 MB'
+    return '10 to 17 MB'
 }
 
 function Get-CLAuditLogLines {
@@ -68333,6 +68508,3829 @@ function Show-CLRdfScreen {
         -OnOpen { Update-CLRdfPage -Page $rdfData }
 }
 
+# =============================================================================
+#  src/78-stillon.ps1 - CyberLAB Toolbox: Still switched on (more ideas, idea 2)
+# -----------------------------------------------------------------------------
+#  One page for the moment before a server is saved as a template: every change
+#  the toolbox made on this server that is not put back, from all menus
+#  together. It reads the toolbox's own change store (src/23-changes.ps1) and
+#  changes nothing. Each change is put back on its own page; Enter opens it.
+#
+#  A saved record says "not put back", never "still on". So for the kinds that
+#  matter - Force Remote Desktop on, firewall rules, shared folders - the page
+#  asks Windows itself (read only, time-limited) and says "still on", "ended by
+#  itself" or "changed by somebody since". Every other kind is "not put back".
+#
+#  Conventions:
+#  - Core half: no screens, no prompts, never throws. "Pure" = made-up data in,
+#    no system call. "Seam" = the one function that makes one kind of system call.
+#  - Items in lists never carry an Ok property.
+#  - Only function definitions at file level; private helpers use the CLSon noun
+#    prefix, variables the son prefix.
+# =============================================================================
+
+# ==== CORE (no UI) ====
+
+function Write-CLSonLog {
+    # Logs through Write-CLLog (src/40-toolbox.ps1) when it is loaded. Never throws.
+    param([string]$Message, [string]$Level = 'INFO')
+    try {
+        if (Test-Path -LiteralPath 'function:Write-CLLog') { Write-CLLog -Message $Message -Level $Level }
+    } catch {
+        # logging must never break a page
+    }
+}
+
+function Get-CLSonLimits {
+    # Pure. BudgetSec: after that long no further question is put to Windows, and the lines that are left say "not checked".
+    return [pscustomobject]@{ BudgetSec = 20; RuleTimeoutSec = 10; OwnRule = 'CyberLAB-Toolbox-RDP-In-TCP' }
+}
+
+function Get-CLSonKindTable {
+    # Pure. THE table of every kind of record the toolbox saves today. A feature that saves a new kind adds its row here:
+    # tests/host/son-selftest.ps1 reads src/*.ps1 and fails on a kind that has none.
+    # -> rows @{ Feature; Kind; What (the plain line; '' = the record's own text says it); Detail (which field of the record
+    #    names the thing: Target, Note or ''); Open (does it make the server more open: yes, no, or depends = decided from
+    #    Windows and from what the record did); Why (the reason, a few words); Tag (the menu Tag / -Run name of the page that
+    #    puts it back; '' for a trace); Live (what Windows can be asked: rdp, rule, share, or '' = nothing, the line says "not
+    #    put back"); Trace (only ever saved for information: it cannot be put back and is never listed) }
+    $sonRows = @(
+        @('geo', 'Country', 'Country and time zone', 'Target', 'no', 'formats and the clock only', 'Geo', '', $false),
+        @('geo', 'TimeZone', 'Time zone changed', '', 'no', 'the clock only', 'Geo', '', $false),
+        @('geo', 'ClockSync', 'Windows Time service started for a clock sync', '', 'no', 'the clock only', 'Geo', '', $false),
+        @('due', 'PasswordNeverExpires', 'Password never expires', 'Target', 'yes', 'an old password stays good for ever', 'Expiry', '', $false),
+        @('logon', 'AccountUnlock', 'Account unlocked', 'Target', 'no', 'cannot be put back', '', '', $true),
+        @('logon', 'AccountEnabled', 'Account switched on', 'Target', 'yes', 'an account that was switched off can sign in', 'SignInCheck', '', $false),
+        @('logon', 'MustChange', '"Must change the password" cleared', 'Target', 'no', 'the account keeps its password', 'SignInCheck', '', $false),
+        @('logon', 'DomainLink', 'Link to the domain repaired', 'Target', 'no', 'cannot be put back', '', '', $true),
+        @('ldap', 'LdapLabCertificate', 'LDAPS lab certificate', 'Target', 'yes', 'this server trusts a self-made certificate and answers LDAPS with it', 'Ldap', '', $false),
+        @('ldap', 'LdapDiagLevel', 'More logging of LDAP sign-ins', '', 'no', 'Windows records more', 'Ldap', '', $false),
+        @('ldap', 'LdapFirewallRule', 'Firewall rule for LDAPS', '', 'yes', 'other machines on the subnet reach ports 636 and 3269', 'Ldap', 'rule', $false),
+        @('edr', 'WinHttpProxy', 'Proxy for the services of Windows', 'Note', 'no', 'it changes the way out, not the way in', 'AgentCheck', '', $false),
+        @('demo', 'Registry', 'Demo desktop', 'Note', 'no', 'how the desktop looks', 'DemoDesktop', '', $false),
+        @('demo', 'Shortcuts', 'Demo desktop', 'Note', 'no', 'a folder of shortcuts', 'DemoDesktop', '', $false),
+        @('demo', 'ArcSetup', 'Demo desktop', 'Note', 'no', 'a set-up tool taken away', 'DemoDesktop', '', $false),
+        @('nfw', 'FirewallRule', 'Firewall rule', 'Note', 'yes', 'other machines on the subnet can find this server with ping', 'RemovePing', 'rule', $false),
+        @('audit', 'AuditSubcategories', 'Security logging', 'Target', 'no', 'Windows records more', 'SecurityLogging', '', $false),
+        @('audit', 'CommandLineLogging', 'Security logging', 'Target', 'no', 'Windows records more', 'SecurityLogging', '', $false),
+        @('audit', 'ScriptBlockLogging', 'Security logging', 'Target', 'no', 'Windows records more', 'SecurityLogging', '', $false),
+        @('audit', 'SecurityLogSize', '', 'Target', 'no', 'a bigger log', 'SecurityLogging', '', $false),
+        @('rdp', 'Members added', 'Remote Desktop Users', 'Note', 'yes', 'more people may sign in with Remote Desktop', 'RemoteDesktop', '', $false),
+        @('rdp', 'Members removed', 'Remote Desktop Users', 'Note', 'no', 'fewer people may sign in', 'RemoteDesktop', '', $false),
+        @('shr', 'Shared drive', '', 'Target', 'yes', 'people reach the folder from the network', 'ShareUndo', 'share', $false),
+        @('shr', 'Shared folder', '', 'Target', 'yes', 'people reach the folder from the network', 'ShareUndo', 'share', $false),
+        @('shr', 'Shared once', '', 'Target', 'yes', 'people reach the folder from the network', 'ShareUndo', 'share', $false),
+        @('shr', 'Desktop file', '', 'Target', 'no', 'a file, not a way in', 'ShareUndo', '', $false),
+        @('shr', 'People updated', 'People of a group brought up to date', 'Target', 'no', 'the group had the folder already', 'ShareUndo', '', $false),
+        @('shr', 'Taken out of the policy', 'Taken out of the policy', 'Target', 'no', 'cannot be put back', '', '', $true),
+        @('map', 'Connected drive', 'Drive letter connected', 'Target', 'no', 'a way out, not a way in', 'ShareUndo', '', $false),
+        @('smp', 'Sample files', 'Sample files', 'Target', 'no', 'made-up files', 'ShareUndo', '', $false),
+        @('flog', 'File log', 'Log of who opens files', 'Target', 'no', 'Windows records more', 'ShareUndo', '', $false),
+        @('rdf', 'ForceOn', 'Remote Desktop', 'Note', 'depends', 'Windows says whether NLA is off and its firewall rule is there', 'ForceRDP', 'rdp', $false)
+    )
+    return ,@(foreach ($sonRow in $sonRows) {
+            [pscustomobject]@{ Feature = [string]$sonRow[0]; Kind = [string]$sonRow[1]; What = [string]$sonRow[2]; Detail = [string]$sonRow[3]; Open = [string]$sonRow[4]
+                Why = [string]$sonRow[5]; Tag = [string]$sonRow[6]; Live = [string]$sonRow[7]; Trace = [bool]$sonRow[8] }
+        })
+}
+
+function Get-CLSonKind {
+    # Pure. The table row of one kind of record (the feature as the store writes it, the kind in any case), or $null.
+    param([string]$Feature, [string]$Kind)
+    $sonTable = Get-CLSonKindTable
+    foreach ($sonRow in $sonTable) { if ($sonRow.Feature -ceq $Feature -and $sonRow.Kind -eq $Kind) { return $sonRow } }
+    return $null
+}
+
+function Get-CLSonStore {
+    # Seam (the change store, read only). Every saved change, with the reason when they cannot be read: the store's own
+    # reader gives nothing then, and "nothing" must never look like "nothing is left". It never makes the folder, and it
+    # does not call the reader for a folder with unsafe permissions (the reader would move that folder aside).
+    # -> @{ Read [bool]; Problem; Records [object[]]; Damaged [int] (record files that are not on the list); Aside [int]
+    #       (folders of saved changes that the store moved aside once because of unsafe permissions: it never reads them
+    #       again, so what they hold is on no list); AsideIn (the folder they are under) }
+    $sonOut = [pscustomobject]@{ Read = $false; Problem = ''; Records = [object[]]@(); Damaged = 0; Aside = 0; AsideIn = '' }
+    try {
+        foreach ($sonNeed in @('Get-CLChangeRecord', 'Get-CLChgRoot', 'Get-CLChgFolderProblem', 'Test-CLChgGuard', 'Test-CLChgElevated')) {
+            if (-not (Test-Path -LiteralPath ('function:' + $sonNeed))) { $sonOut.Problem = 'this build of the toolbox has no store of saved changes'; return $sonOut }
+        }
+        $sonStop = [string](Test-CLChgGuard)
+        if (-not $sonStop -and -not (Test-CLChgElevated)) { $sonStop = 'the toolbox does not run as administrator' }
+        if ($sonStop) { $sonOut.Problem = $sonStop; return $sonOut }
+        $sonRoot = [string](Get-CLChgRoot)
+        $sonPath = [System.IO.Path]::Combine($sonRoot, 'Changes')
+        $sonAbove = [System.IO.Path]::GetDirectoryName($sonRoot)
+        $sonOut.AsideIn = [string]$sonAbove
+        if ($sonAbove -and [System.IO.Directory]::Exists($sonAbove)) { $sonOut.Aside += @([System.IO.Directory]::GetDirectories($sonAbove, ([System.IO.Path]::GetFileName($sonRoot) + '.untrusted-*'))).Count }
+        if ([System.IO.Directory]::Exists($sonRoot)) { $sonOut.Aside += @([System.IO.Directory]::GetDirectories($sonRoot, 'Changes.untrusted-*')).Count }
+        if (-not [System.IO.Directory]::Exists($sonPath)) { $sonOut.Read = $true; return $sonOut }      # nothing was ever saved here
+        foreach ($sonDir in @($sonRoot, $sonPath)) {
+            $sonWhy = [string](Get-CLChgFolderProblem -Path $sonDir)
+            if ($sonWhy) { $sonOut.Problem = ('the folder {0} has unsafe permissions: {1}' -f $sonDir, $sonWhy); return $sonOut }
+        }
+        $sonOut.Records = [object[]]@(Get-CLChangeRecord -First 100000 | Where-Object { $null -ne $_ -and -not ($_ -is [string]) })
+        $sonFiles = @([System.IO.Directory]::GetFiles($sonPath, '*.json')).Count
+        # the reader gives nothing, and no reason, when it cannot use the store: files and not one record is that case
+        if ($sonFiles -gt 0 -and $sonOut.Records.Count -eq 0) { $sonOut.Problem = ('not one of the {0} files in {1} could be read as a saved change' -f $sonFiles, $sonPath); return $sonOut }
+        $sonOut.Damaged = [Math]::Max(0, $sonFiles - $sonOut.Records.Count)
+        $sonOut.Read = $true
+    } catch {
+        $sonOut.Problem = [string]$_.Exception.Message
+        Write-CLSonLog -Message ('Still switched on: the saved changes could not be read: {0}' -f $sonOut.Problem) -Level 'WARN'
+    }
+    return $sonOut
+}
+
+function Get-CLSonRdpNow {
+    # Seam (registry, read only, through Force Remote Desktop on's own reader). How Remote Desktop is set now: a policy's
+    # value counts before this computer's own, a missing switch counts as Windows reads it (Remote Desktop off, NLA off).
+    # -> @{ Known; On (Remote Desktop is switched on); Nla; Message }
+    $sonOut = [pscustomobject]@{ Known = $false; On = $false; Nla = $false; Message = '' }
+    try {
+        if (-not (Test-Path -LiteralPath 'function:Get-CLRdfRegValues') -or -not (Test-Path -LiteralPath 'function:Get-CLRdfEffective')) { $sonOut.Message = 'this build cannot read the Remote Desktop settings'; return $sonOut }
+        $sonReg = Get-CLRdfRegValues
+        $sonDeny = Get-CLRdfEffective -Reg $sonReg -Id 'Deny' -Default 1
+        $sonNla = Get-CLRdfEffective -Reg $sonReg -Id 'Nla' -Default 0
+        if ($null -eq $sonDeny -or $null -eq $sonNla) { $sonOut.Message = [string](Get-CLSysValue -Object $sonReg -Name 'Message'); return $sonOut }
+        $sonOut.On = ([long]$sonDeny -eq 0)
+        $sonOut.Nla = ([long]$sonNla -eq 1)
+        $sonOut.Known = $true
+    } catch { $sonOut.Message = [string]$_.Exception.Message }
+    return $sonOut
+}
+
+function Get-CLSonRuleNow {
+    # Seam (Windows Firewall, read only, time-limited through R1). One rule by its exact name in one store: PersistentStore
+    # (the rules made on this computer) or localhost (this computer's own policy). A name Windows would read as a pattern
+    # is not asked. -> @{ Known; There; Enabled; Message }
+    param([string]$Name, [string]$Store = 'PersistentStore')
+    $sonOut = [pscustomobject]@{ Known = $false; There = $false; Enabled = $false; Message = '' }
+    try {
+        if (-not $Name -or $Name -match '[*?\[\]]') { $sonOut.Message = 'the rule has a name the toolbox does not ask for'; return $sonOut }
+        if (-not (Test-Path -LiteralPath 'function:Invoke-CLTimedCommand')) { $sonOut.Message = 'this build cannot ask Windows Firewall'; return $sonOut }
+        $sonAsk = Invoke-CLTimedCommand -Command 'Get-NetFirewallRule' -Parameters @{ Name = $Name; PolicyStore = $Store } -TimeoutSec (Get-CLSonLimits).RuleTimeoutSec
+        $sonFound = @(@(Get-CLSysValue -Object $sonAsk -Name 'Output') | Where-Object { $null -ne $_ })
+        if ($true -eq (Get-CLSysValue -Object $sonAsk -Name 'Ok') -and $sonFound.Count -gt 0) {
+            $sonOut.Known = $true
+            $sonOut.There = $true
+            # Windows gives the word True, or its number when the answer came as plain data: 1 = on, 2 = off
+            $sonOut.Enabled = (@('True', '1') -contains ([string](Get-CLSysValue -Object $sonFound[0] -Name 'Enabled')).Trim())
+        } elseif ($true -eq (Get-CLSysValue -Object $sonAsk -Name 'NotFound') -or $true -eq (Get-CLSysValue -Object $sonAsk -Name 'Ok')) {
+            $sonOut.Known = $true
+        } else {
+            $sonOut.Message = [string](Get-CLSysValue -Object $sonAsk -Name 'ErrorText')
+            if (-not $sonOut.Message) { $sonOut.Message = 'Windows Firewall gave no answer' }
+        }
+    } catch { $sonOut.Message = [string]$_.Exception.Message }
+    return $sonOut
+}
+
+function Get-CLSonSharesNow {
+    # Seam (read only, through Shared folders' own time-limited reader). The folders this computer shares now.
+    # -> @{ Known; Items @{ Name; Path; Builtin (Windows makes it itself: C$, ADMIN$, ...) }; Message }
+    $sonOut = [pscustomobject]@{ Known = $false; Items = [object[]]@(); Message = '' }
+    try {
+        if (-not (Test-Path -LiteralPath 'function:Get-CLShrShares')) { $sonOut.Message = 'this build cannot list the shared folders'; return $sonOut }
+        $sonAsk = Get-CLShrShares
+        if ($true -ne (Get-CLSysValue -Object $sonAsk -Name 'Ok')) { $sonOut.Message = [string](Get-CLSysValue -Object $sonAsk -Name 'Message'); return $sonOut }
+        $sonOut.Items = [object[]]@(@(Get-CLSysValue -Object $sonAsk -Name 'Items') | Where-Object { $null -ne $_ } | ForEach-Object { [pscustomobject]@{ Name = [string]$_.Name; Path = [string]$_.Path; Builtin = ($true -eq (Get-CLSysValue -Object $_ -Name 'Builtin')) } })
+        $sonOut.Known = $true
+    } catch { $sonOut.Message = [string]$_.Exception.Message }
+    return $sonOut
+}
+
+function Get-CLSonWallNow {
+    # Seam (registry, read only, through Shared folders' own reader). Windows' own firewall rules for file sharing that let
+    # something in now. Windows switches them on by itself when a folder is shared, and nothing but the put back of the
+    # toolbox switches them off again: not a restart that ends a share, and not somebody who stops a share by hand.
+    # -> @{ Known; On (rule ids); Role (those of them that belong to the File Server role); Out (the ids that let something
+    #       out); Message }
+    $sonOut = [pscustomobject]@{ Known = $false; On = [string[]]@(); Role = [string[]]@(); Out = [string[]]@(); Message = '' }
+    try {
+        if (-not (Test-Path -LiteralPath 'function:Get-CLShrFirewallValues') -or -not (Test-Path -LiteralPath 'function:ConvertTo-CLShrFirewallFacts')) { $sonOut.Message = 'this build cannot read the firewall rules for file sharing'; return $sonOut }
+        $sonValues = Get-CLShrFirewallValues
+        # the reader gives an empty list, and no reason, when it cannot read: Windows itself always has rules
+        if ($null -eq $sonValues -or $sonValues.Count -eq 0) { $sonOut.Message = 'the firewall rules could not be read'; return $sonOut }
+        $sonFacts = ConvertTo-CLShrFirewallFacts -Values $sonValues
+        $sonOut.On = [string[]]@($sonFacts.On | Where-Object { $_ })
+        $sonOut.Role = [string[]]@($sonFacts.Role | Where-Object { $_ })
+        $sonOut.Out = [string[]]@($sonFacts.Out | Where-Object { $_ })
+        $sonOut.Known = $true
+    } catch { $sonOut.Message = [string]$_.Exception.Message }
+    return $sonOut
+}
+
+function Get-CLSonWallLeft {
+    # Pure. What the put back of one record of Shared folders would still close in Windows Firewall now, counted the way
+    # that put back counts it (src/71-share.ps1, step 6): nothing while this computer shares another folder; else the rules
+    # Windows switched on for the toolbox's folders (-Opened: the ids all records of Shared folders noted) and those of the
+    # File Server role, when they let something in now and did not before the first shared folder.
+    # -> @{ Known [bool]; Left [int]; Message }
+    param($Record, $Live, [AllowNull()][string[]]$Opened)
+    $sonOut = [pscustomobject]@{ Known = $true; Left = 0; Message = '' }
+    $sonPlan = Get-CLSysValue -Object $Record -Name 'Before'
+    if (-not [string](Get-CLSysValue -Object $sonPlan -Name 'Share')) { return $sonOut }       # a folder inside another one: that one's record has it
+    $sonShares = $null
+    $sonWall = $null
+    if ($null -ne $Live) { $sonShares = $Live.Shares; $sonWall = Get-CLSysValue -Object $Live -Name 'Wall' }
+    if ($null -eq $sonShares -or -not $sonShares.Known) { $sonOut.Known = $false; $sonOut.Message = [string](Get-CLSysValue -Object $sonShares -Name 'Message'); return $sonOut }
+    if (@($sonShares.Items | Where-Object { $null -ne $_ -and $true -ne (Get-CLSysValue -Object $_ -Name 'Builtin') }).Count -gt 0) { return $sonOut }
+    if ($null -eq $sonWall -or -not $sonWall.Known) { $sonOut.Known = $false; $sonOut.Message = [string](Get-CLSysValue -Object $sonWall -Name 'Message'); return $sonOut }
+    $sonAfter = Get-CLSysValue -Object $Record -Name 'After'
+    $sonIds = @($Opened | Where-Object { $_ })
+    if ($null -eq $sonAfter -or $null -eq $sonAfter.PSObject.Properties['Opened']) { $sonIds += @($sonWall.On) } else { $sonIds += @($sonWall.Role) }
+    $sonBase = @(@(Get-CLSysValue -Object $sonPlan -Name 'Firewall') | Where-Object { $_ })
+    $sonOut.Left = @($sonIds | Where-Object { $_ -and @($sonWall.On) -contains $_ -and $sonBase -notcontains $_ } | Select-Object -Unique).Count
+    return $sonOut
+}
+
+function Get-CLSonOpened {
+    # Pure. The firewall rule ids that the records of Shared folders noted as "Windows switched this on for a shared
+    # folder": all of them, the ones that are put back too, as the put back of Shared folders takes them.
+    param([AllowNull()][object[]]$Records)
+    return ,[string[]]@(foreach ($sonRec in @($Records | Where-Object { $null -ne $_ -and [string]$_.Feature -ceq 'shr' })) { @(Get-CLSysValue -Object (Get-CLSysValue -Object $sonRec -Name 'After') -Name 'Opened') | Where-Object { $_ } })
+}
+
+function Get-CLSonRdpDid {
+    # Pure. What one record of Force Remote Desktop on did, from its saved steps (src/76-rdpfix.ps1, Invoke-CLRdfRun). F, N
+    # and a single repair save the same kind, so only the steps tell. A step that cannot be put back is not looked at.
+    # -> @{ On (it switched Remote Desktop on); NlaOff; NlaOn; Rule (it made the toolbox's own firewall rules); Store
+    #       (where); WinRule (it switched on a Remote Desktop firewall rule of Windows itself that was off); Wall (it
+    #       changed what the firewall blocks); Who (it changed who may sign in: a right, a group, an account, or a setting
+    #       that refused sign-ins); Fix (it repaired something else that Remote Desktop needs to answer: a setting, a
+    #       service, its port. That is every step this function has no other name for, so a new one is never passed over) }
+    param($Record)
+    $sonOut = [pscustomobject]@{ On = $false; NlaOff = $false; NlaOn = $false; Rule = $false; Store = 'PersistentStore'; WinRule = $false; Wall = $false; Who = $false; Fix = $false }
+    # values a repair writes that open nothing: the encryption is judged together with NLA (the page never allows a
+    # connection without encryption), and the other three do nothing on Server 2022 and 2025 (src/76-rdpfix.ps1)
+    $sonPlain = @('Layer', 'LayerPol', 'Level', 'LevelPol', 'NoLogon', 'MaxInst', 'Adapter')
+    foreach ($sonStep in @(Get-CLSysValue -Object (Get-CLSysValue -Object $Record -Name 'Before') -Name 'Steps')) {
+        if ($null -eq $sonStep -or $true -eq (Get-CLSysValue -Object $sonStep -Name 'NoBack')) { continue }
+        $sonKind = [string](Get-CLSysValue -Object $sonStep -Name 'Kind')
+        $sonWith = Get-CLSysValue -Object $sonStep -Name 'With'
+        if ($sonKind -eq 'reg') {
+            foreach ($sonC in @(Get-CLSysValue -Object $sonWith -Name 'Changes')) {
+                if ($null -eq $sonC) { continue }
+                $sonId = [string](Get-CLSysValue -Object $sonC -Name 'Id')
+                $sonValue = [string](Get-CLSysValue -Object $sonC -Name 'Data')
+                $sonTaken = ($true -eq (Get-CLSysValue -Object $sonC -Name 'Remove'))
+                if (@('Ntlm', 'Card', 'Perm', 'Logons') -contains $sonId) { $sonOut.Who = $true }
+                # a policy's "off" taken away lets this computer's own switch count again
+                elseif (@('Deny', 'DenyPol') -contains $sonId) { if ($sonValue -eq '0' -or ($sonTaken -and $sonId -eq 'DenyPol')) { $sonOut.On = $true } }
+                # anything but a written 1 can leave NLA off: Windows is asked
+                elseif (@('Nla', 'NlaPol') -contains $sonId) { if ($sonValue -eq '1' -and -not $sonTaken) { $sonOut.NlaOn = $true } else { $sonOut.NlaOff = $true } }
+                elseif ($sonPlain -notcontains $sonId) { $sonOut.Fix = $true }
+            }
+        } elseif ($sonKind -eq 'wall-open') {
+            $sonOut.Rule = $true
+            if ($true -eq (Get-CLSysValue -Object $sonWith -Name 'Policy')) { $sonOut.Store = 'localhost' }
+            foreach ($sonR in @(Get-CLSysValue -Object (Get-CLSysValue -Object $sonStep -Name 'Back') -Name 'Rules')) {
+                if ($null -ne $sonR -and $true -ne (Get-CLSysValue -Object $sonR -Name 'On')) { $sonOut.WinRule = $true }
+            }
+        } elseif ($sonKind -like 'wall-*') { $sonOut.Wall = $true }
+        elseif (@('right', 'group', 'account') -contains $sonKind) { $sonOut.Who = $true }
+        # VMware Tools started again is no way in; every other step (a service of Remote Desktop, its port) is a repair
+        elseif ($sonKind -ne 'service' -or [string](Get-CLSysValue -Object $sonWith -Name 'Name') -ne 'VMTools') { $sonOut.Fix = $true }
+    }
+    return $sonOut
+}
+
+function Get-CLSonOpenRecords {
+    # Pure. The records that are not put back, as "Remove them" counts them: not a trace, and not put back.
+    param([AllowNull()][object[]]$Records)
+    return ,@($Records | Where-Object { $null -ne $_ -and $true -ne (Get-CLSysValue -Object $_ -Name 'RecordOnly') -and [string](Get-CLSysValue -Object $_ -Name 'Status') -ne 'PutBack' })
+}
+
+function Get-CLSonAsks {
+    # Pure. What Windows has to be asked for these records, each thing once.
+    # -> @{ Rdp [bool]; Shares [bool]; Rules [string[]] ('<store>|<name>') }
+    param([AllowNull()][object[]]$Records)
+    $sonOut = [pscustomobject]@{ Rdp = $false; Shares = $false; Rules = [string[]]@() }
+    $sonRules = [System.Collections.ArrayList]::new()
+    foreach ($sonRec in @($Records | Where-Object { $null -ne $_ })) {
+        $sonRow = Get-CLSonKind -Feature ([string]$sonRec.Feature) -Kind ([string]$sonRec.Kind)
+        if ($null -eq $sonRow) { continue }
+        $sonKey = ''
+        if ($sonRow.Live -eq 'share') { $sonOut.Shares = $true }
+        elseif ($sonRow.Live -eq 'rule') { $sonKey = 'PersistentStore|' + [string]$sonRec.Target }
+        elseif ($sonRow.Live -eq 'rdp') {
+            $sonDid = Get-CLSonRdpDid -Record $sonRec
+            if ($sonDid.NlaOff -or $sonDid.On -or $sonDid.Fix) { $sonOut.Rdp = $true }
+            if ($sonDid.Rule) { $sonKey = $sonDid.Store + '|' + (Get-CLSonLimits).OwnRule }
+        }
+        if ($sonKey -and -not $sonRules.Contains($sonKey)) { [void]$sonRules.Add($sonKey) }
+    }
+    $sonOut.Rules = [string[]]$sonRules.ToArray()
+    return $sonOut
+}
+
+function Get-CLSonLive {
+    # Asks Windows what Get-CLSonAsks listed, through the seams above. Each seam has its own time limit; once the budget
+    # of Get-CLSonLimits is used up, no further question is put, and what was not asked comes back as "not known" (a
+    # question that is running is not cut short). Never throws. -> @{ Rdp; Shares; Wall (Get-CLSonWallNow); Opened (the
+    # caller fills it: Get-CLSonOpened); Rules ('<store>|<name>' -> Get-CLSonRuleNow) }; Rdp, Shares and Wall are $null when
+    # nobody needs them.
+    param($Asks)
+    $sonOut = [pscustomobject]@{ Rdp = $null; Shares = $null; Wall = $null; Opened = [string[]]@(); Rules = @{} }
+    $sonLate = 'reading took too long, so this was not asked'
+    $sonSw = [System.Diagnostics.Stopwatch]::StartNew()
+    $sonMax = [double](Get-CLSonLimits).BudgetSec
+    if ($Asks.Rdp) { $sonOut.Rdp = Get-CLSonRdpNow }
+    if ($Asks.Shares) {
+        # the firewall for file sharing goes with the shares: a registry read, it needs no time limit of its own
+        if ($sonSw.Elapsed.TotalSeconds -lt $sonMax) { $sonOut.Shares = Get-CLSonSharesNow; $sonOut.Wall = Get-CLSonWallNow }
+        else { $sonOut.Shares = [pscustomobject]@{ Known = $false; Items = [object[]]@(); Message = $sonLate } }
+    }
+    foreach ($sonKey in @($Asks.Rules)) {
+        if ($sonSw.Elapsed.TotalSeconds -lt $sonMax) { $sonPart = ([string]$sonKey).Split('|', 2); $sonOut.Rules[$sonKey] = Get-CLSonRuleNow -Store $sonPart[0] -Name $sonPart[1] }
+        else { $sonOut.Rules[$sonKey] = [pscustomobject]@{ Known = $false; There = $false; Enabled = $false; Message = $sonLate } }
+    }
+    return $sonOut
+}
+
+function Get-CLSonRuleFacts {
+    # Pure. One firewall rule of -Live in words. -Plain: the change did not finish, or its put back failed, so a rule
+    # that is missing is not put down to somebody else. -> @{ State (on, changed, unread); Text }
+    param($Live, [string]$Key, [string]$Thing, [bool]$Plain)
+    $sonNow = $null
+    # the name of the thing as it stands inside a sentence ("... switched the rule off ...")
+    $sonMid = $Thing
+    if ($sonMid.Length -gt 1) { $sonMid = $sonMid.Substring(0, 1).ToLowerInvariant() + $sonMid.Substring(1) }
+    if ($null -ne $Live -and $null -ne $Live.Rules -and $Live.Rules.ContainsKey($Key)) { $sonNow = $Live.Rules[$Key] }
+    if ($null -eq $sonNow -or -not $sonNow.Known) {
+        $sonWhy = [string](Get-CLSysValue -Object $sonNow -Name 'Message')
+        if (-not $sonWhy) { $sonWhy = 'Windows Firewall was not asked' }
+        return [pscustomobject]@{ State = 'unread'; Text = ('Whether {0} is still there could not be checked ({1}).' -f $sonMid, $sonWhy.TrimEnd('.')) }
+    }
+    if ($sonNow.There -and $sonNow.Enabled) { return [pscustomobject]@{ State = 'on'; Text = ('{0} is still there.' -f $Thing) } }
+    if ($Plain -and $sonNow.There) { return [pscustomobject]@{ State = 'changed'; Text = ('{0} is switched off now.' -f $Thing) } }
+    if ($Plain) { return [pscustomobject]@{ State = 'changed'; Text = ('{0} is not there now.' -f $Thing) } }
+    if ($sonNow.There) { return [pscustomobject]@{ State = 'changed'; Text = ('Somebody switched {0} off since.' -f $sonMid) } }
+    return [pscustomobject]@{ State = 'changed'; Text = ('{0} is not there any more: somebody removed it since.' -f $Thing) }
+}
+
+function ConvertTo-CLSonLine {
+    # Pure. One record that is not put back as one line of the page. -Live: what Windows said (Get-CLSonLive). -Computer:
+    # this computer's name; a record that carries another name was made before the server was copied or renamed.
+    # -> @{ Id; What; State (on = still on, ended = ended by itself, changed = changed by somebody since, notback = not put
+    #       back, unread = Windows gave no answer); Now (what Windows said, in a sentence); Open (yes, no, unknown); Why;
+    #       Since; Who; Tag; Ticks }
+    param($Record, $Live, [string]$Computer)
+    $sonRow = Get-CLSonKind -Feature ([string]$Record.Feature) -Kind ([string]$Record.Kind)
+    $sonLine = [pscustomobject]@{ Id = [string]$Record.Id; What = ''; State = 'notback'; Now = ''; Open = 'no'; Why = ''; Since = [string]$Record.Created; Who = [string]$Record.User
+        Tag = ''; Ticks = [long]-1 }
+    if (Test-Path -LiteralPath 'function:Format-CLChgWhen') { $sonLine.Since = [string](Format-CLChgWhen -Text ([string]$Record.Created)) }
+    if (Test-Path -LiteralPath 'function:Get-CLChgTicks') { $sonLine.Ticks = [long](Get-CLChgTicks -Text ([string]$Record.Created)) }
+    if (-not $sonLine.Who) { $sonLine.Who = 'an account that was not written down' }
+    $sonPc = [string](Get-CLSysValue -Object $Record -Name 'Computer')
+    if ($sonPc -and $Computer -and $sonPc -ne $Computer) { $sonLine.Who += (' (made when this server was called {0})' -f $sonPc) }
+    $sonSay = [System.Collections.ArrayList]::new()
+    $sonWalled = $false      # a share that is gone, with the firewall still open for it: the line says so itself
+    $sonStatus = [string](Get-CLSysValue -Object $Record -Name 'Status')
+    # a change that did not finish, or whose put back failed: what is missing now is not put down to somebody else
+    $sonHalf = ($sonStatus -ne 'Done')
+    if ($sonStatus -eq 'Pending') { [void]$sonSay.Add('The change stopped part-way.') }
+    elseif ($sonStatus -eq 'PutBackFailed') { [void]$sonSay.Add('Putting it back was tried and did not work.') }
+    if ($null -eq $sonRow) {
+        # a record of a newer toolbox: it is shown, never dropped, and nothing is claimed about it
+        $sonLine.What = ('{0} ({1}): {2}' -f [string]$Record.Kind, [string]$Record.Feature, [string]$Record.Target)
+        $sonLine.Open = 'unknown'
+        [void]$sonSay.Add('This version of the toolbox does not know this kind of change, so it cannot say whether it makes the server more open, or where it is put back. Toolbox > Check for updates gets the newest version.')
+        $sonLine.Now = ($sonSay -join ' ')
+        return $sonLine
+    }
+    $sonLine.Tag = [string]$sonRow.Tag
+    $sonLine.Why = [string]$sonRow.Why
+    if ($sonRow.Open -eq 'yes') { $sonLine.Open = 'yes' }
+    $sonMore = ''
+    if ($sonRow.Detail) { $sonMore = ([string](Get-CLSysValue -Object $Record -Name $sonRow.Detail)).Trim() }
+    $sonLine.What = [string]$sonRow.What
+    if (-not $sonLine.What -or ($sonMore -and $sonMore.StartsWith($sonLine.What, [System.StringComparison]::OrdinalIgnoreCase))) { $sonLine.What = $sonMore }
+    elseif ($sonMore) { $sonLine.What = $sonLine.What + ': ' + $sonMore }
+    if (-not $sonLine.What) { $sonLine.What = [string]$Record.Target }
+
+    if ($sonRow.Live -eq 'rule') {
+        $sonF = Get-CLSonRuleFacts -Live $Live -Key ('PersistentStore|' + [string]$Record.Target) -Thing 'The rule' -Plain $sonHalf
+        $sonLine.State = $sonF.State
+        [void]$sonSay.Add($sonF.Text)
+        if ($sonF.State -eq 'changed') { $sonLine.Open = 'no' }
+    } elseif ($sonRow.Live -eq 'share') {
+        $sonPlan = Get-CLSysValue -Object $Record -Name 'Before'
+        $sonName = [string](Get-CLSysValue -Object $sonPlan -Name 'Share')
+        $sonPath = [string](Get-CLSysValue -Object $sonPlan -Name 'Path')
+        $sonIn = [string](Get-CLSysValue -Object $sonPlan -Name 'Inside')
+        $sonNow = $null
+        if ($null -ne $Live) { $sonNow = $Live.Shares }
+        if (-not $sonName -and -not $sonIn) {
+            $sonLine.State = 'notback'
+        } elseif ($null -eq $sonNow -or -not $sonNow.Known) {
+            $sonWhy = [string](Get-CLSysValue -Object $sonNow -Name 'Message')
+            if (-not $sonWhy) { $sonWhy = 'Windows was not asked' }
+            $sonLine.State = 'unread'
+            [void]$sonSay.Add(('Whether it is still shared could not be checked ({0}).' -f $sonWhy.TrimEnd('.')))
+        } else {
+            if ($sonName) { $sonHit = @($sonNow.Items | Where-Object { $null -ne $_ -and [string]$_.Name -eq $sonName -and [string]$_.Path -eq $sonPath }) }
+            else { $sonHit = @($sonNow.Items | Where-Object { $null -ne $_ -and [string]$_.Name -eq $sonIn }) }
+            if ($sonHit.Count -gt 0) { $sonLine.State = 'on'; [void]$sonSay.Add('It is still shared.') }
+            elseif ($sonHalf) { $sonLine.State = 'changed'; $sonLine.Open = 'no'; [void]$sonSay.Add('It is not shared now.') }
+            elseif ($true -eq (Get-CLSysValue -Object $sonPlan -Name 'Temporary')) { $sonLine.State = 'ended'; $sonLine.Open = 'no'; [void]$sonSay.Add('It ended by itself: it was shared until the restart.') }
+            else { $sonLine.State = 'changed'; $sonLine.Open = 'no'; [void]$sonSay.Add('It is not shared any more: somebody stopped it since.') }
+            if ($sonHit.Count -eq 0) {
+                # the folder is not shared any more, but Windows does not close its firewall again by itself
+                $sonWall = Get-CLSonWallLeft -Record $Record -Live $Live -Opened ([string[]]@(Get-CLSysValue -Object $Live -Name 'Opened'))
+                if (-not $sonWall.Known) {
+                    $sonWhy = [string]$sonWall.Message
+                    if (-not $sonWhy) { $sonWhy = 'Windows was not asked' }
+                    $sonLine.Open = 'yes'; $sonLine.Why = ''; $sonLine.State = 'unread'
+                    [void]$sonSay.Add(('Whether Windows Firewall is still open for file sharing could not be checked ({0}).' -f $sonWhy.TrimEnd('.')))
+                } elseif ($sonWall.Left -gt 0) {
+                    $sonLine.Open = 'yes'; $sonLine.Why = ''; $sonWalled = $true
+                    [void]$sonSay.Add('But Windows Firewall is still open for file sharing: Windows opened it for this folder and does not close it by itself. Putting it back closes it.')
+                }
+            }
+        }
+    } elseif ($sonRow.Live -eq 'rdp') {
+        $sonDid = Get-CLSonRdpDid -Record $Record
+        $sonOpen = $false      # Windows says that something this change did is still so
+        $sonKept = $false      # it did something Windows is not asked for: worded "not put back", and it counts
+        $sonGone = $false
+        $sonBlind = $false
+        $sonUp = $false        # Remote Desktop is on now
+        $sonFrom = $sonSay.Count
+        if ($sonDid.On -or $sonDid.NlaOff -or $sonDid.Fix) {
+            $sonNow = $null
+            if ($null -ne $Live) { $sonNow = $Live.Rdp }
+            if ($null -eq $sonNow -or -not $sonNow.Known) {
+                $sonBlind = $true
+                $sonWhy = [string](Get-CLSysValue -Object $sonNow -Name 'Message')
+                if (-not $sonWhy) { $sonWhy = 'Windows was not asked' }
+                $sonDone = @(@('Remote Desktop on', 'NLA off') | Where-Object { ($_ -like 'Remote*' -and $sonDid.On) -or ($_ -like 'NLA*' -and $sonDid.NlaOff) })
+                if ($sonDone.Count -gt 0) { [void]$sonSay.Add(('It switched {0}; whether that is still so could not be checked ({1}).' -f ($sonDone -join ' and '), $sonWhy.TrimEnd('.'))) }
+                else { [void]$sonSay.Add(('Whether Remote Desktop is on now could not be checked ({0}).' -f $sonWhy.TrimEnd('.'))) }
+            }
+            elseif (-not $sonNow.On) { $sonGone = $true; [void]$sonSay.Add('Remote Desktop itself is switched off now.') }
+            else {
+                $sonUp = $true
+                if ($sonDid.On) { $sonOpen = $true; [void]$sonSay.Add('Remote Desktop is on: the toolbox switched it on.') }
+                if ($sonDid.NlaOff -and $sonNow.Nla) { $sonGone = $true; [void]$sonSay.Add('NLA is on again.') }
+                elseif ($sonDid.NlaOff) { $sonOpen = $true; [void]$sonSay.Add('NLA is off: everybody who reaches this server gets as far as its sign-in screen.') }
+            }
+        }
+        if ($sonDid.Rule) {
+            $sonF = Get-CLSonRuleFacts -Live $Live -Key ($sonDid.Store + '|' + (Get-CLSonLimits).OwnRule) -Thing 'Its firewall rule that lets Remote Desktop in from every address' -Plain $sonHalf
+            [void]$sonSay.Add($sonF.Text)
+            if ($sonF.State -eq 'on') { $sonOpen = $true } elseif ($sonF.State -eq 'unread') { $sonBlind = $true } else { $sonGone = $true }
+        }
+        if ($sonDid.WinRule) { $sonKept = $true; [void]$sonSay.Add('It also switched on the Remote Desktop firewall rules of Windows itself; the toolbox has not put that back.') }
+        if ($sonDid.Wall) { $sonKept = $true; [void]$sonSay.Add('It also changed what Windows Firewall blocks; the toolbox has not put that back.') }
+        if ($sonDid.Who) { $sonKept = $true; [void]$sonSay.Add('It also changed who may sign in with Remote Desktop; the toolbox has not put that back.') }
+        if ($sonDid.Fix -and $sonUp) { $sonKept = $true; [void]$sonSay.Add('It also repaired something that Remote Desktop needs to answer (a setting, a service or its port); the toolbox has not put that back.') }
+        # "also" only after another sentence about this change
+        if ($sonSay.Count -gt $sonFrom -and ([string]$sonSay[$sonFrom]).StartsWith('It also ', [System.StringComparison]::Ordinal)) { $sonSay[$sonFrom] = 'It ' + ([string]$sonSay[$sonFrom]).Substring(8) }
+        $sonLine.Open = 'no'
+        if ($sonOpen -or $sonKept -or $sonBlind) { $sonLine.Open = 'yes' }
+        # "still on" only for what Windows itself said just now
+        if ($sonBlind) { $sonLine.State = 'unread' } elseif ($sonOpen) { $sonLine.State = 'on' } elseif ($sonKept) { $sonLine.State = 'notback' } elseif ($sonGone) { $sonLine.State = 'changed' }
+        $sonLine.Why = ''
+    }
+    if (@('ended', 'changed') -contains $sonLine.State) {
+        if ($sonHalf) { $sonLine.State = 'notback' } elseif (-not $sonWalled) { [void]$sonSay.Add('The toolbox still lists it: putting it back on its page tidies up what is left.') }
+    }
+    $sonLine.Now = ($sonSay -join ' ')
+    return $sonLine
+}
+
+function Get-CLSonState {
+    # Everything the page shows: the records that are not put back, each judged, the ones that make the server more open
+    # first (then the ones this version cannot judge) and the newest first among them. Never throws. No Ok property (the Ok trap of Invoke-CLQuietCall).
+    # -> @{ Read; Problem; Lines (ConvertTo-CLSonLine); Damaged; Aside; AsideIn }
+    $sonOut = [pscustomobject]@{ Read = $false; Problem = ''; Lines = [object[]]@(); Damaged = 0; Aside = 0; AsideIn = '' }
+    try {
+        $sonStore = Get-CLSonStore
+        $sonOut.Read = [bool]$sonStore.Read
+        $sonOut.Problem = [string]$sonStore.Problem
+        $sonOut.Damaged = [int]$sonStore.Damaged
+        $sonOut.Aside = [int](Get-CLSysValue -Object $sonStore -Name 'Aside')
+        $sonOut.AsideIn = [string](Get-CLSysValue -Object $sonStore -Name 'AsideIn')
+        if (-not $sonOut.Read) { return $sonOut }
+        $sonOpen = Get-CLSonOpenRecords -Records $sonStore.Records
+        $sonLive = $null
+        if ($sonOpen.Count -gt 0) {
+            $sonLive = Get-CLSonLive -Asks (Get-CLSonAsks -Records $sonOpen)
+            $sonLive.Opened = Get-CLSonOpened -Records $sonStore.Records
+        }
+        $sonLines = @(foreach ($sonRec in $sonOpen) { ConvertTo-CLSonLine -Record $sonRec -Live $sonLive -Computer ([string]$env:COMPUTERNAME) })
+        $sonOut.Lines = [object[]]@($sonLines | Sort-Object -Property @{ Expression = { [Array]::IndexOf(@('yes', 'unknown', 'no'), [string]$_.Open) } }, @{ Expression = 'Ticks'; Descending = $true }, @{ Expression = 'Id'; Descending = $true })
+        Write-CLSonLog -Message ('Still switched on: {0} change(s) not put back, {1} of them more open' -f $sonOut.Lines.Count, @($sonOut.Lines | Where-Object { $_.Open -eq 'yes' }).Count)
+    } catch {
+        $sonOut.Read = $false
+        $sonOut.Problem = [string]$_.Exception.Message
+        Write-CLSonLog -Message ('Still switched on: {0}' -f $sonOut.Problem) -Level 'WARN'
+    }
+    return $sonOut
+}
+
+function Get-CLSonSummary {
+    # Pure. The first lines of the page: the answer for somebody who is about to save this server as a template.
+    # -> page rows (Format-CLRdpRow)
+    param($State)
+    if ($null -eq $State -or -not $State.Read) {
+        $sonWhy = ''
+        if ($null -ne $State) { $sonWhy = ([string]$State.Problem).TrimEnd('.') }
+        if (-not $sonWhy) { $sonWhy = 'the toolbox got no answer' }
+        Format-CLRdpRow -Tag '??' -Key 'Result' -Text ('The saved changes could not be read: {0}. So this page cannot say what is left. Do not take that for "nothing is left". R reads again.' -f $sonWhy)
+        return
+    }
+    $sonAll = @($State.Lines | Where-Object { $null -ne $_ })
+    $sonOpen = @($sonAll | Where-Object { $_.Open -eq 'yes' }).Count
+    $sonOdd = @($sonAll | Where-Object { $_.Open -eq 'unknown' }).Count
+    $sonBlind = @($sonAll | Where-Object { $_.State -eq 'unread' }).Count
+    $sonLost = [int](Get-CLSysValue -Object $State -Name 'Damaged')
+    $sonAside = [int](Get-CLSysValue -Object $State -Name 'Aside')
+    if ($sonAll.Count -eq 0 -and ($sonLost + $sonAside) -gt 0) {
+        # what could not be read can hold a change that is not put back: never "nothing is left" then
+        Format-CLRdpRow -Tag '??' -Key 'Result' -Text 'No change that is not put back was found, but not every saved change could be read (see below). So this page cannot say that nothing is left.'
+    } elseif ($sonAll.Count -eq 0) {
+        Format-CLRdpRow -Tag 'OK' -Key 'Result' -Text 'Nothing is left: the toolbox has no saved change on this server that is not put back.'
+    } else {
+        $sonT = ('{0} changes are not put back' -f $sonAll.Count)
+        if ($sonAll.Count -eq 1) { $sonT = '1 change is not put back' }
+        if (($sonLost + $sonAside) -gt 0) { $sonT = 'At least ' + $sonT }
+        if ($sonOpen -eq 0 -and $sonOdd -gt 0) { $sonT += '.' }
+        elseif ($sonAll.Count -eq 1) { $sonT += @('. It does not make this server more open.', ', and it makes this server more open.')[$sonOpen] }
+        elseif ($sonOpen -eq 0) { $sonT += ', none of them makes this server more open.' }
+        elseif ($sonOpen -eq 1) { $sonT += ', 1 of them makes this server more open.' }
+        else { $sonT += (', {0} of them make this server more open.' -f $sonOpen) }
+        $sonTag = 'INFO'
+        if ($sonOpen -gt 0) { $sonTag = 'WARN' }
+        Format-CLRdpRow -Tag $sonTag -Key 'Result' -Text $sonT
+        if ($sonAll.Count -eq 1) { Format-CLRdpRow -Tag 'INFO' -Key 'Template' -Text 'A template that is saved now carries it into every copy. Put it back on its own page if you do not want it there.' }
+        else { Format-CLRdpRow -Tag 'INFO' -Key 'Template' -Text 'A template that is saved now carries them into every copy. Put back what you do not want there, each on its own page.' }
+        if ($sonBlind -gt 0) { Format-CLRdpRow -Tag '??' -Key 'Not checked' -Text ('Windows gave no answer for {0} of them. Until it does, each of these counts as more open. R reads again.' -f $sonBlind) }
+        if ($sonOdd -gt 0) { Format-CLRdpRow -Tag '??' -Key 'Not known' -Text ('A newer toolbox made {0} of them. This version cannot say whether that makes the server more open.' -f $sonOdd) }
+    }
+    if ($sonLost -gt 0) { Format-CLRdpRow -Tag '??' -Key 'Not read' -Text ('{0} saved change file(s) could not be read (damaged, or written by another toolbox version). What they hold is not on this list, so more can be left than it shows.' -f $sonLost) }
+    if ($sonAside -gt 0) {
+        $sonT = ('{0} folder(s) of saved changes were set aside earlier, because their permissions were not safe. The toolbox does not read them again. What they hold is not on this list, so more can be left than it shows.' -f $sonAside)
+        $sonIn = [string](Get-CLSysValue -Object $State -Name 'AsideIn')
+        if ($sonIn) { $sonT += (' They are under {0} and have "untrusted" in their name.' -f $sonIn) }
+        Format-CLRdpRow -Tag '??' -Key 'Set aside' -Text $sonT
+    }
+}
+
+function Get-CLSonLineText {
+    # Pure. One change as one page row: how it stands, what it is, what Windows said, since when, who, where it is put back.
+    param($Line, [string]$Where)
+    $sonTag = 'INFO'
+    if ($Line.Open -eq 'yes') { $sonTag = 'WARN' }
+    if ($Line.State -eq 'unread' -or $Line.Open -eq 'unknown') { $sonTag = '??' }
+    $sonKey = @{ on = 'Still on'; ended = 'Ended'; changed = 'Changed since'; notback = 'Not put back'; unread = 'Not checked' }[[string]$Line.State]
+    $sonT = ([string]$Line.What).TrimEnd('.') + '.'
+    if ($Line.Now) { $sonT += ' ' + [string]$Line.Now }
+    if ($Line.Open -eq 'yes' -and $Line.Why) { $sonT += (' More open: {0}.' -f $Line.Why) }
+    $sonT += (' Since {0}, by {1}.' -f $Line.Since, $Line.Who)
+    if ($Where) { $sonT += (' Put it back on: {0}.' -f $Where) }
+    return (Format-CLRdpRow -Tag $sonTag -Key ([string]$sonKey) -Text $sonT)
+}
+
+function Get-CLSonWhere {
+    # The menu place of the page that puts a line back ('Accounts and sign-in > Force Remote Desktop on'), '' when the
+    # menu table does not know the Tag. Never throws.
+    param([string]$Tag)
+    if (-not $Tag -or -not (Test-Path -LiteralPath 'function:Get-CLAreaHomeText')) { return '' }
+    try { return [string](Get-CLAreaHomeText -Tag $Tag) } catch { return '' }
+}
+
+function Get-CLSonParts {
+    # Pure given the menu table. The whole page as rows @{ Text; Index }: Index is the place of a change in the state's
+    # Lines (the highlighted line and Enter go by it), -1 for every other row. -Data: the page's hashtable.
+    param($Data)
+    $sonS = $Data.State
+    [pscustomobject]@{ Text = 'RESULT'; Index = -1 }
+    if ($null -eq $sonS -and $Data.Reading) { [pscustomobject]@{ Text = (Format-CLRdpRow -Tag 'INFO' -Key 'Result' -Text 'reading...'); Index = -1 }; return }
+    if ($null -eq $sonS) { $sonS = [pscustomobject]@{ Read = $false; Problem = [string]$Data.Problem; Lines = @(); Damaged = 0; Aside = 0 } }
+    foreach ($sonT in @(Get-CLSonSummary -State $sonS)) { [pscustomobject]@{ Text = [string]$sonT; Index = -1 } }
+    $sonAll = @($sonS.Lines | Where-Object { $null -ne $_ })
+    $sonHead = ''
+    for ($sonI = 0; $sonI -lt $sonAll.Count; $sonI++) {
+        $sonWant = 'MAKES THIS SERVER MORE OPEN'
+        if ($sonAll[$sonI].Open -eq 'no') { $sonWant = 'DOES NOT MAKE IT MORE OPEN' } elseif ($sonAll[$sonI].Open -eq 'unknown') { $sonWant = 'NOT KNOWN TO THIS VERSION' }
+        if ($sonWant -ne $sonHead) { $sonHead = $sonWant; [pscustomobject]@{ Text = ''; Index = -1 }; [pscustomobject]@{ Text = $sonHead; Index = -1 } }
+        [pscustomobject]@{ Text = (Get-CLSonLineText -Line $sonAll[$sonI] -Where (Get-CLSonWhere -Tag ([string]$sonAll[$sonI].Tag))); Index = $sonI }
+    }
+    if ($sonS.Read) {
+        [pscustomobject]@{ Text = ''; Index = -1 }
+        [pscustomobject]@{ Text = 'ABOUT THIS LIST'; Index = -1 }
+        [pscustomobject]@{ Text = '  -  It lists what the toolbox changed from this server. Changes for the whole domain that were made from another server are listed there.'; Index = -1 }
+        [pscustomobject]@{ Text = '  -  The font the toolbox gave Windows Terminal is not on it: see Toolbox > Windows Terminal font.'; Index = -1 }
+        [pscustomobject]@{ Text = '  -  What has no "put it back" is not on it either: a new computer name, a domain that was built or joined, a new password, a bigger C: drive.'; Index = -1 }
+    }
+}
+
+function Get-CLSonLines {
+    # Pure. The page as text lines: classic mode prints them, C copies them.
+    param($Data)
+    foreach ($sonP in @(Get-CLSonParts -Data $Data)) { [string]$sonP.Text }
+}
+
+# ==== SCREENS (UI API only) ====
+# One page. The key blocks run inside the page (dynamic scope), so every variable here starts with son, and the page keeps
+# its data in ONE hashtable: @{ State; Reading; Problem; Back; At (the highlighted change); Top (the first row shown);
+# Follow (keep the highlighted change in view); Above, Below (rows of the highlighted change that are out of view, as the
+# last drawing left them); Tall (it has more rows than the window shows) }. The blocks write nothing to the pipeline but 'close'.
+
+function Add-CLSonContent {
+    # Render of the page: the rows of Get-CLSonParts, wrapped under their value, with the highlighted change in the
+    # colours of a chosen menu line. The page scrolls itself (it never asks the panel for more rows), so that Up and Down
+    # can move the highlight and keep it in view. Writes nothing to the pipeline.
+    param($Canvas, $Rect, $Data)
+    $sonTheme = $script:CLTheme
+    $sonGlyph = $script:CLGlyphs
+    $sonWide = [Math]::Max(1, [Math]::Min(110, [int]$Rect.W - 3))
+    $sonCol = 22
+    if ($sonWide -lt 50) { $sonCol = 7 }
+    $sonRows = [System.Collections.ArrayList]::new()
+    foreach ($sonP in @(Get-CLSonParts -Data $Data)) {
+        $sonText = [string]$sonP.Text
+        $sonHang = 0
+        if ($sonText.StartsWith('[')) { $sonHang = $sonCol } elseif ($sonText.StartsWith('  ')) { $sonHang = 5 }
+        $sonBits = @(Format-CLWrap -Text $sonText -Width $sonWide -HangIndent $sonHang)
+        if ($sonBits.Count -eq 0) { $sonBits = @('') }
+        foreach ($sonBit in $sonBits) { [void]$sonRows.Add(@{ Text = [string]$sonBit; Index = [int]$sonP.Index }) }
+    }
+    $sonH = [Math]::Max(1, [int]$Rect.H)
+    if ($null -ne $Rect.VisibleH -and [int]$Rect.VisibleH -gt 0) { $sonH = [Math]::Min($sonH, [int]$Rect.VisibleH) }
+    $sonTop = [int]$Data.Top
+    $sonFirst = -1
+    $sonLast = -1
+    if ([int]$Data.At -ge 0) { for ($sonI = 0; $sonI -lt $sonRows.Count; $sonI++) { if ($sonRows[$sonI].Index -eq [int]$Data.At) { if ($sonFirst -lt 0) { $sonFirst = $sonI }; $sonLast = $sonI } } }
+    if ($Data.Follow -and $sonFirst -ge 0) {
+        if ($sonLast -ge $sonTop + $sonH) { $sonTop = $sonLast - $sonH + 1 }
+        if ($sonFirst -lt $sonTop) { $sonTop = $sonFirst }
+    }
+    $sonTop = [Math]::Max(0, [Math]::Min($sonTop, $sonRows.Count - $sonH))
+    $Data.Top = $sonTop
+    # for Up and Down (Step-CLSonLine): in a small window one change can have more rows than fit
+    $Data.Above = 0
+    $Data.Below = 0
+    $Data.Tall = $false
+    if ($sonFirst -ge 0) { $Data.Above = [Math]::Max(0, $sonTop - $sonFirst); $Data.Below = [Math]::Max(0, $sonLast - ($sonTop + $sonH - 1)); $Data.Tall = (($sonLast - $sonFirst + 1) -gt $sonH) }
+    $sonMark = $true
+    for ($sonI = 0; $sonI -lt $sonH -and ($sonTop + $sonI) -lt $sonRows.Count; $sonI++) {
+        $sonRow = $sonRows[$sonTop + $sonI]
+        $sonY = [int]$Rect.Y + $sonI
+        if ($sonRow.Index -ge 0 -and $sonRow.Index -eq [int]$Data.At) {
+            Set-CLFill -Canvas $Canvas -X ([int]$Rect.X) -Y $sonY -Width ([Math]::Min([int]$Rect.W, $sonWide + 3)) -Height 1 -Fg $sonTheme.SelectedFg -Bg $sonTheme.SelectedBg
+            if ($sonMark) { Set-CLText -Canvas $Canvas -X ([int]$Rect.X) -Y $sonY -Text ([string]$sonGlyph.Pointer) -Fg $sonTheme.SelectedFg -Bg $sonTheme.SelectedBg -MaxWidth 1; $sonMark = $false }
+            Set-CLText -Canvas $Canvas -X ([int]$Rect.X + 2) -Y $sonY -Text $sonRow.Text -Fg $sonTheme.SelectedFg -Bg $sonTheme.SelectedBg -MaxWidth $sonWide
+        } else {
+            Set-CLText -Canvas $Canvas -X ([int]$Rect.X + 2) -Y $sonY -Text $sonRow.Text -MaxWidth $sonWide
+            Add-CLTextLineColors -Canvas $Canvas -X ([int]$Rect.X + 2) -Y $sonY -Text $sonRow.Text -MaxWidth $sonWide
+            if (([string]$sonRow.Text).StartsWith('[WARN]')) { Set-CLText -Canvas $Canvas -X ([int]$Rect.X + 2) -Y $sonY -Text '[WARN]' -Fg $sonTheme.WarningFg -Bg $sonTheme.WarningBg -MaxWidth $sonWide }
+        }
+    }
+    # more above or below: an arrow in the last column, as the menus show it
+    $sonEdge = [int]$Rect.X + [int]$Rect.W - 1
+    if ($sonTop -gt 0) { Set-CLText -Canvas $Canvas -X $sonEdge -Y ([int]$Rect.Y) -Text ([string]$sonGlyph.Up).Substring(0, 1) -Fg $sonTheme.AccentFg -MaxWidth 1 }
+    if ($sonTop + $sonH -lt $sonRows.Count) { Set-CLText -Canvas $Canvas -X $sonEdge -Y ([int]$Rect.Y + $sonH - 1) -Text ([string]$sonGlyph.Down).Substring(0, 1) -Fg $sonTheme.AccentFg -MaxWidth 1 }
+}
+
+function Update-CLSonPage {
+    # Reads everything again and puts it on the page. The highlight stays on the same change when it is still there.
+    param($Page)
+    $sonPg = $Page
+    # a page that was opened from here is still the picture behind the boxes: put this page back first
+    if ($null -eq $sonPg.Back) { $sonPg.Back = $script:CLBackdrop } else { $script:CLBackdrop = $sonPg.Back }
+    $sonWas = ''
+    if ($null -ne $sonPg.State -and [int]$sonPg.At -ge 0 -and [int]$sonPg.At -lt @($sonPg.State.Lines).Count) { $sonWas = [string]@($sonPg.State.Lines)[[int]$sonPg.At].Id }
+    $sonPg.State = $null
+    $sonPg.Reading = $true
+    Update-CLPanelPaint
+    if ($script:CLMode -ne 'tui') { Show-CLBusy -Text 'Reading what the toolbox changed on this server...' }
+    $sonAsk = Invoke-CLQuietCall { Get-CLSonState }
+    $sonGot = $sonAsk.Result
+    if ($null -eq $sonGot -or $sonGot -is [array] -or $sonGot -is [string] -or $null -eq $sonGot.PSObject.Properties['Lines']) { $sonGot = $null }
+    $sonPg.State = $sonGot
+    $sonPg.Problem = [string]$sonAsk.ErrorText
+    $sonPg.Reading = $false
+    $sonPg.At = -1
+    $sonPg.Top = 0
+    $sonPg.Follow = $false
+    if ($null -ne $sonGot -and @($sonGot.Lines).Count -gt 0) {
+        $sonPg.At = 0
+        for ($sonI = 0; $sonI -lt @($sonGot.Lines).Count; $sonI++) { if ($sonWas -and [string]@($sonGot.Lines)[$sonI].Id -eq $sonWas) { $sonPg.At = $sonI; $sonPg.Follow = $true } }
+    }
+    Update-CLPanelPaint
+}
+
+function Step-CLSonLine {
+    # Up and Down: the highlight goes to the next change; at the first and the last one the page itself moves on, so
+    # that the result above and the notes below can always be reached. A change with more rows than the window shows
+    # moves row by row first, so that all of it can be read.
+    param($Page, [int]$By)
+    $sonPg = $Page
+    if ($sonPg.Tall -and (($By -gt 0 -and [int]$sonPg.Below -gt 0) -or ($By -lt 0 -and [int]$sonPg.Above -gt 0))) {
+        # counted here as well: while keys are waiting, the page is not drawn again between two of them
+        $sonPg.Top = [Math]::Max(0, [int]$sonPg.Top + $By)
+        $sonPg.Below = [int]$sonPg.Below - $By
+        $sonPg.Above = [int]$sonPg.Above + $By
+        $sonPg.Follow = $false
+        return
+    }
+    $sonCount = 0
+    if ($null -ne $sonPg.State) { $sonCount = @($sonPg.State.Lines).Count }
+    $sonTo = [int]$sonPg.At + $By
+    if ($sonCount -gt 0 -and $sonTo -ge 0 -and $sonTo -lt $sonCount) { $sonPg.At = $sonTo; $sonPg.Follow = $true }
+    else { $sonPg.Top = [Math]::Max(0, [int]$sonPg.Top + $By); $sonPg.Follow = $false }
+}
+
+function Copy-CLSonList {
+    # C - the page as plain text on the clipboard.
+    param($Page)
+    $sonPg = $Page
+    if ($null -eq $sonPg.State) { Show-CLMessage -Title 'Nothing to copy' -Kind Info -Lines @('The list is not read yet. Press R to read again.'); return }
+    $sonHead = ('Still switched on - {0}, read {1}' -f $env:COMPUTERNAME, (Get-Date).ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture))
+    $sonText = (@($sonHead, '') + @(Get-CLSonLines -Data $sonPg)) -join "`r`n"
+    $sonAsk = Invoke-CLQuietCall { Set-Clipboard -Value $sonText -ErrorAction Stop }
+    if ($sonAsk.Ok) { Show-CLMessage -Title 'Copied' -Kind Success -Lines @('The list is on the clipboard. Paste it anywhere with Ctrl+V.') }
+    else { Show-CLMessage -Title 'Not copied' -Kind Warning -Lines @('The clipboard is not available here.', [string]$sonAsk.ErrorText) }
+}
+
+function Invoke-CLSonOpenFlow {
+    # Enter - opens the page where the highlighted change is put back, as the menu would open it, and reads again when
+    # that page closes. Nothing is put back from here. -Ask (classic mode, which has no highlight): asks which change
+    # first when there are several.
+    param($Page, [switch]$Ask)
+    $sonPg = $Page
+    $sonTitle = 'Still switched on'
+    $sonAll = @()
+    if ($null -ne $sonPg.State) { $sonAll = @($sonPg.State.Lines | Where-Object { $null -ne $_ }) }
+    if ($sonAll.Count -eq 0) { Show-CLMessage -Title $sonTitle -Kind Info -Lines @('There is no change on this page to put back.'); return }
+    $sonAt = [int]$sonPg.At
+    if ($Ask -and $sonAll.Count -eq 1) { $sonAt = 0 }
+    elseif ($Ask) {
+        $sonItems = @(for ($sonI = 0; $sonI -lt $sonAll.Count; $sonI++) { @{ Label = (Get-CLShortText -Text ([string]$sonAll[$sonI].What) -Max 60); Tag = ('n' + $sonI); Description = ('since {0}, by {1}' -f $sonAll[$sonI].Since, $sonAll[$sonI].Who) } })
+        $sonPick = Show-CLMenu -Title 'Which change do you want to put back?' -Items $sonItems -Footer 'This opens the page where it is put back. That page asks before it changes anything.'
+        if ($null -eq $sonPick -or [string]$sonPick -notmatch '^n([0-9]+)$') { return }
+        $sonAt = [int]$Matches[1]
+    }
+    if ($sonAt -lt 0 -or $sonAt -ge $sonAll.Count) { return }
+    $sonTag = [string]$sonAll[$sonAt].Tag
+    $sonFound = $false
+    if ($sonTag -and (Test-Path -LiteralPath 'function:Invoke-CLAreaAction')) { $sonFound = [bool](Invoke-CLAreaAction -Name $sonTag) }
+    if (-not $sonFound) {
+        Show-CLMessage -Title $sonTitle -Kind Warning -Lines @('This version of the toolbox does not know this change.', 'So it cannot open the page that puts it back.', '', 'Toolbox > Check for updates gets the newest version.')
+        return
+    }
+    if ($script:RestartRequested) { return }
+    Update-CLSonPage -Page $sonPg
+}
+
+function Get-CLSonKeys {
+    # The page's keys. $sonData is the page's hashtable where the blocks run. -Classic: classic mode takes single letters
+    # only and has no highlighted line, so O asks which change; the full-screen page has Up, Down and Enter instead.
+    # The words are short on purpose: together they fit a window of 80 columns, and in a narrower one the key bar drops
+    # the words of Enter before it drops a key ("Up  Down Move" reads as one hint).
+    param([bool]$Classic)
+    $sonKeys = [ordered]@{}
+    $sonCopy = 'Copy'
+    if ($Classic) {
+        $sonCopy = 'Copy the list'
+        $sonKeys['O'] = @{ Label = 'Open the page that puts a change back'; Action = { [void](Invoke-CLSonOpenFlow -Page $sonData -Ask) } }
+    } else {
+        $sonKeys['Up'] = @{ Label = ''; Action = { Step-CLSonLine -Page $sonData -By -1 } }
+        $sonKeys['Down'] = @{ Label = 'Move'; Action = { Step-CLSonLine -Page $sonData -By 1 } }
+        $sonKeys['Enter'] = @{ Label = 'Open its page'; Action = { [void](Invoke-CLSonOpenFlow -Page $sonData); if ($script:RestartRequested) { 'close' } } }
+    }
+    $sonKeys['C'] = @{ Label = $sonCopy; Action = { [void](Copy-CLSonList -Page $sonData) } }
+    $sonKeys['R'] = @{ Label = 'Read again'; Action = { Clear-CLTimedCoolOff; Update-CLSonPage -Page $sonData } }
+    return $sonKeys
+}
+
+function Show-CLSonScreen {
+    # The page 'Still switched on' (menu Toolbox, -Run StillOn).
+    Clear-CLTimedCoolOff
+    $sonData = @{ State = $null; Reading = $true; Problem = ''; Back = $null; At = -1; Top = 0; Follow = $false; Above = 0; Below = 0; Tall = $false }
+    Show-CLPanelScreen -Title 'Still switched on' -Keys (Get-CLSonKeys -Classic ($script:CLMode -ne 'tui')) `
+        -Render { param($c, $r) Add-CLSonContent -Canvas $c -Rect $r -Data $sonData } `
+        -ClassicLines {
+            if ($script:RestartRequested) { 'You chose to restart this computer: press Enter to leave this page.' }
+            else { Get-CLSonLines -Data $sonData }
+        } `
+        -OnOpen { Update-CLSonPage -Page $sonData }
+}
+
+# =============================================================================
+#  src/79-lastcheck.ps1 - CyberLAB Toolbox: Last check before the demo (idea 1 of 28 Dec 2026)
+# -----------------------------------------------------------------------------
+#  One page to open five minutes before a customer session. It only reads: what
+#  can interrupt the next two hours (a restart that waits, updates, a Defender
+#  scan, timed jobs), whether the VM is busy now, services that should run and
+#  do not, the clock against the domain, who else is signed in, and when Windows
+#  locks or darkens the screen. Its first line says READY or how many things to
+#  look at.
+#
+#  It changes no setting. The one thing it writes is its own last result
+#  (<data folder>\last-check.json: line names, marks and fingerprints, no text
+#  from Windows), so that the next check can say what is new.
+#
+#  Conventions:
+#  - Core half: no screens, no prompts, never throws. "Pure" = made-up data in,
+#    no system call. "Seam" = the one function that makes one kind of system
+#    call (the self-test replaces what it calls).
+#  - What a seam reads is a "facts" object with Read ($false = Windows gave no
+#    answer) and Message. No list item and no facts object has an Ok property.
+#  - Windows publishes no start time for its own maintenance, and nothing in
+#    Windows shows when a lab platform suspends an idle VM: the page says both
+#    and never promises that nothing will happen.
+#  - Only function definitions at file level.
+# =============================================================================
+
+# ==== CORE (no UI) ====
+
+function Write-CLPreLog {
+    # Logs through Write-CLLog (src/40-toolbox.ps1) when it is loaded. Never throws.
+    param([string]$Message, [string]$Level = 'INFO')
+    try {
+        if (Get-Command -Name 'Write-CLLog' -CommandType Function -ErrorAction SilentlyContinue) {
+            Write-CLLog -Message $Message -Level $Level
+        }
+    } catch {
+        # logging must never break an action
+    }
+}
+
+function Get-CLPreLimits {
+    # Pure. Every number and name of this page, in one place.
+    #   WindowMin: "the next two hours". Quiet*: what key W waits for - processor at or under QuietCpuPct, disk queue at or
+    #   under QuietQueue and at least QuietFreePct of memory free, for QuietSec seconds without a break, looked at every
+    #   SampleSec seconds. DelayedGraceMin: how long after a start of Windows a delayed service may still be stopped.
+    #   JumpSec: a change of the clock by this much counts as a jump. SettleMin: jumps this soon after a start are Windows
+    #   setting its clock. ClockWarnSec / ClockFailSec: the clock against the domain (Kerberos refuses from 5 minutes by
+    #   default). LockSoonMin: a lock that comes sooner than this is worth a look.
+    return [pscustomobject]@{
+        WindowMin = 120
+        QuietCpuPct = 20; QuietQueue = 1; QuietFreePct = 10; QuietSec = 60; SampleSec = 5; WaitMaxMin = 30; WaitClassicMin = 5; UnreadMax = 3
+        DelayedGraceMin = 10; RecentStartMin = 30; JumpSec = 60; JumpHours = 24; SettleMin = 5
+        ClockWarnSec = 60; ClockFailSec = 300; LockSoonMin = 15; ScanSpreadMin = 30
+        CimSec = 8; DefenderSec = 8; JobMs = 8000; ClockMs = 8000; EventMs = 2500
+        StateFile = 'last-check.json'; StateMaxBytes = 16384; NamesShown = 4
+        OwnJobs = '\Microsoft\Windows\'; ScanJob = '\Microsoft\Windows\Windows Defender\Windows Defender Scheduled Scan'
+        DisplaySetting = '3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e'
+    }
+}
+
+function Get-CLPreSelfStopTable {
+    # Pure. THE table of services that Windows starts by itself and that stop again by themselves when they have nothing to
+    # do: stopped without an error is their normal state, so they do not count then. Name = the service's own name (not
+    # the one on screen). Measured on healthy test servers (ten minutes after a start, before and after a pause): sppsvc
+    # and edgeupdate on Server 2022 and 2025, InventorySvc on every 2025, StateRepository on a 2022 - each stopped with
+    # exit code 0. gupdate and MapsBroker are from experience. The probe tests/dev-tools/ps/services.ps1 marks each
+    # hit as "table" and shows what else is stopped on a healthy server.
+    return , @(
+        [pscustomobject]@{ Name = 'sppsvc'; Why = 'Software Protection checks the licence and stops' },
+        [pscustomobject]@{ Name = 'edgeupdate'; Why = 'Microsoft Edge Update looks for an update and stops' },
+        [pscustomobject]@{ Name = 'InventorySvc'; Why = 'Inventory and Compatibility Appraisal lists the installed programs and stops' },
+        [pscustomobject]@{ Name = 'StateRepository'; Why = 'State Repository stops when no app needs it' },
+        [pscustomobject]@{ Name = 'gupdate'; Why = 'Google Update looks for an update and stops' },
+        [pscustomobject]@{ Name = 'MapsBroker'; Why = 'Downloaded Maps Manager stops when no map is used' }
+    )
+}
+
+function Get-CLPreNow {
+    # Seam. The time now (UTC).
+    return [datetime]::UtcNow
+}
+
+function Get-CLPreUpSeconds {
+    # Seam. Seconds on a clock that only runs forward. Key W measures with it, not with the time of day: Windows sets
+    # that one anew when a VM stood still and goes on, which can happen in the middle of a wait.
+    return ([double][System.Diagnostics.Stopwatch]::GetTimestamp() / [double][System.Diagnostics.Stopwatch]::Frequency)
+}
+
+function Format-CLPreSpan {
+    # Pure. A length of time in words: '40 seconds', '12 minutes', '3 h 05 min', '4 days'.
+    param([double]$Seconds)
+    $preS = [Math]::Abs($Seconds)
+    if ($preS -lt 90) { return ('{0} seconds' -f [int][Math]::Round($preS)) }
+    if ($preS -lt 5400) { return ('{0} minutes' -f [int][Math]::Round($preS / 60)) }
+    if ($preS -lt 172800) { return ('{0} h {1:00} min' -f [int][Math]::Floor($preS / 3600), [int][Math]::Floor(($preS % 3600) / 60)) }
+    return ('{0} days' -f [int][Math]::Floor($preS / 86400))
+}
+
+function Format-CLPreWhen {
+    # Pure. A local time, short: '14:05' today, 'tomorrow 02:00', else 'Sun 03 Jan 02:00'.
+    param([datetime]$Time, [datetime]$Now)
+    $preC = [System.Globalization.CultureInfo]::InvariantCulture
+    if ($Time.Date -eq $Now.Date) { return $Time.ToString('HH:mm', $preC) }
+    if ($Time.Date -eq $Now.Date.AddDays(1)) { return ('tomorrow ' + $Time.ToString('HH:mm', $preC)) }
+    return $Time.ToString('ddd dd MMM HH:mm', $preC)
+}
+
+function Get-CLPreSig {
+    # Pure. A short fingerprint of a text (12 hex characters of its SHA-256): what the saved result keeps instead of names.
+    param([string]$Text)
+    if (-not $Text) { return '' }
+    $preSha = [System.Security.Cryptography.SHA256]::Create()
+    try { $preHash = $preSha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($Text)) } finally { $preSha.Dispose() }
+    return (-join @($preHash[0..5] | ForEach-Object { $_.ToString('x2') }))
+}
+
+function Get-CLPrePlainName {
+    # Pure. A name from Windows for one line of the page: control characters out, at most -Max characters.
+    param([string]$Text, [int]$Max = 60)
+    $preT = ([string]$Text -replace '[\x00-\x1F\x7F-\x9F]', ' ').Trim()
+    if ($preT.Length -gt $Max) { $preT = $preT.Substring(0, $Max - 2) + '..' }
+    return $preT
+}
+
+function New-CLPreRow {
+    # Pure. One line of the page. Tag: OK, INFO, WARN, FAIL or ?? (could not be read). Sig: what the line is about, for
+    # "same as last time". Open: the toolbox page that deals with it ('' = none). Hand: what to do in Windows instead.
+    param([string]$Id, [string]$Key, [string]$Tag, [string]$Text, [string]$Sig = '', [string]$Open = '', [string]$Hand = '', [switch]$Pending)
+    return [pscustomobject]@{ Id = $Id; Key = $Key; Tag = $Tag; Text = $Text; Sig = $Sig; Open = $Open; Hand = $Hand; Pending = [bool]$Pending }
+}
+
+function New-CLPreUnreadRow {
+    # Pure. A line whose facts are not there yet ("reading...") or that Windows did not answer ("could not be read").
+    param([string]$Id, [string]$Key, $Facts, [string]$Hand = '')
+    if ($null -eq $Facts) { return (New-CLPreRow -Id $Id -Key $Key -Tag 'INFO' -Text 'reading...' -Pending) }
+    $preWhy = [string]$Facts.Message
+    if ($preWhy) { $preWhy = ' ' + $preWhy.TrimEnd('.') + '.' }
+    return (New-CLPreRow -Id $Id -Key $Key -Tag '??' -Text ('could not be read.{0} R reads it again.' -f $preWhy) -Sig 'unread' -Hand $Hand)
+}
+
+# ---- reading: one function per line (each reads once, with a time limit) ---------------------------------------------
+
+function ConvertTo-CLPreUtc {
+    # Pure. A time as Windows writes it into an event ('2026-12-28T05:04:30.000941900Z') -> [datetime] UTC, or $null.
+    param([string]$Text)
+    $preT = ([string]$Text).Trim() -replace '(\.\d{1,7})\d*', '$1'
+    $preOut = [datetime]::MinValue
+    $preStyle = [System.Globalization.DateTimeStyles]::AssumeUniversal -bor [System.Globalization.DateTimeStyles]::AdjustToUniversal
+    if ([datetime]::TryParse($preT, [System.Globalization.CultureInfo]::InvariantCulture, $preStyle, [ref]$preOut)) { return $preOut }
+    return $null
+}
+
+function Get-CLPreStartFacts {
+    # When this Windows started, and what its own logs say happened since: a start that followed no shutdown (System log,
+    # Kernel-Power 41) and jumps of the clock (Security log, 4616: Windows always writes it). A VM that was frozen and went on
+    # "with memory" keeps its start time and its clock jumps; one that was switched off starts anew. Both are only found here,
+    # never assumed. SinceUtc: from when on the jumps were looked for - the last JumpHours hours or the start of Windows,
+    # or later when the Security log does not reach back that far (a full log drops its oldest events).
+    # -> @{ Read; BootUtc; Dirty; Jumps (@{ AtUtc; Seconds }, newest first); EventsRead; SinceUtc; Message }
+    param([datetime]$NowUtc)
+    $preLim = Get-CLPreLimits
+    $preOut = [pscustomobject]@{ Read = $false; BootUtc = $null; Dirty = $false; Jumps = [object[]]@(); EventsRead = $false; SinceUtc = $null; Message = '' }
+    $preQ = Get-CLCimItems -ClassName 'Win32_OperatingSystem' -Property @('LastBootUpTime') -TimeoutSec $preLim.CimSec
+    $preOs = @($preQ.Items | Where-Object { $null -ne $_ }) | Select-Object -First 1
+    if (-not $preQ.Ok -or $null -eq $preOs -or -not ($preOs.LastBootUpTime -is [datetime])) {
+        $preOut.Message = [string]$preQ.ErrorText
+        if (-not $preOut.Message) { $preOut.Message = 'Windows did not say when it started' }
+        return $preOut
+    }
+    $preOut.BootUtc = ([datetime]$preOs.LastBootUpTime).ToUniversalTime()
+    $preOut.Read = $true
+    $preFmt = "yyyy-MM-dd'T'HH:mm:ss.fff'Z'"
+    $preC = [System.Globalization.CultureInfo]::InvariantCulture
+    $preOff = Get-CLLogonEventRecords -LogName 'System' -XPath ("*[System[Provider[@Name='Microsoft-Windows-Kernel-Power'] and EventID=41 and TimeCreated[@SystemTime>='{0}']]]" -f $preOut.BootUtc.AddMinutes(-10).ToString($preFmt, $preC)) -Max 5 -BudgetMs $preLim.EventMs
+    $preFrom = $NowUtc.AddHours(-$preLim.JumpHours)
+    if ($preOut.BootUtc -gt $preFrom) { $preFrom = $preOut.BootUtc }
+    $preSet = Get-CLLogonEventRecords -LogName 'Security' -XPath ("*[System[EventID=4616 and TimeCreated[@SystemTime>='{0}']]]" -f $preFrom.ToString($preFmt, $preC)) -Max 500 -BudgetMs $preLim.EventMs
+    $preCov = Get-CLLogonLogCoverage -LogName 'Security' -TimeoutMs $preLim.EventMs
+    $preOut.EventsRead = ($preOff.Ok -and $preSet.Ok -and $preOff.Partial -ne 'time' -and $preSet.Partial -eq 'none' -and $preCov.Ok -and $preCov.Oldest -is [datetime])
+    if (-not $preOut.EventsRead) { $preOut.Message = [string]$preOff.Message + [string]$preSet.Message + [string]$preCov.Message }
+    $preOut.SinceUtc = $preFrom
+    if ($preCov.Oldest -is [datetime] -and $preCov.Oldest -gt $preFrom) { $preOut.SinceUtc = $preCov.Oldest }
+    $preOut.Dirty = (@($preOff.Items | Where-Object { $null -ne $_ }).Count -gt 0)
+    $preJumps = [System.Collections.ArrayList]::new()
+    foreach ($preE in @($preSet.Items | Where-Object { $null -ne $_ -and $null -ne $_.TimeUtc })) {
+        $preOld = ConvertTo-CLPreUtc -Text ([string]$preE.Data['PreviousTime'])
+        $preNew = ConvertTo-CLPreUtc -Text ([string]$preE.Data['NewTime'])
+        if ($null -eq $preOld -or $null -eq $preNew) { continue }
+        $preBy = ($preNew - $preOld).TotalSeconds
+        if ([Math]::Abs($preBy) -ge $preLim.JumpSec -and $preNew -gt $preOut.BootUtc.AddMinutes($preLim.SettleMin)) { [void]$preJumps.Add([pscustomobject]@{ AtUtc = $preNew; Seconds = [double]$preBy }) }
+    }
+    $preOut.Jumps = [object[]]@($preJumps | Sort-Object -Property AtUtc -Descending)
+    return $preOut
+}
+
+function Get-CLPreRestartFacts {
+    # Is a restart waiting (Get-CLPendingRestart, as the main menu reads it). -> @{ Read; Codes; Reasons; Message }
+    $preP = Get-CLPendingRestart
+    return [pscustomobject]@{ Read = $true; Codes = [string[]]@($preP.Codes | Where-Object { $_ }); Reasons = [string[]]@($preP.Reasons | Where-Object { $_ }); Message = '' }
+}
+
+function Get-CLPreUpdateFacts {
+    # The update policy of this computer (HKLM\SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU; the values only exist
+    # when a policy or sconfig set them). -> @{ Read; HasPolicy; NoAutoUpdate; AUOptions; Day; Hour; Message } ($null = not set)
+    $prePath = 'SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU'
+    $preOut = [pscustomobject]@{ Read = $true; HasPolicy = $false; NoAutoUpdate = $null; AUOptions = $null; Day = $null; Hour = $null; Message = '' }
+    foreach ($preN in @(@('NoAutoUpdate', 'NoAutoUpdate'), @('AUOptions', 'AUOptions'), @('Day', 'ScheduledInstallDay'), @('Hour', 'ScheduledInstallTime'))) {
+        $preI = Get-CLSysRegItem -Path $prePath -Name $preN[1]
+        $preNum = 0
+        if ($preI.ValueExists -and [int]::TryParse([string]$preI.Value, [ref]$preNum)) { $preOut.($preN[0]) = $preNum; $preOut.HasPolicy = $true }
+    }
+    return $preOut
+}
+
+function ConvertTo-CLPreMinutes {
+    # Pure. A time of day as Defender's settings give it (a time span, a date with a time, or minutes after midnight)
+    # -> minutes after midnight, or $null.
+    param($Value)
+    if ($null -eq $Value) { return $null }
+    if ($Value -is [timespan]) { return [int][Math]::Floor($Value.TotalMinutes) % 1440 }
+    if ($Value -is [datetime]) { return [int][Math]::Floor($Value.TimeOfDay.TotalMinutes) }
+    $preNum = 0
+    if ([int]::TryParse([string]$Value, [ref]$preNum) -and $preNum -ge 0 -and $preNum -lt 1440) { return $preNum }
+    $preSpan = [timespan]::Zero
+    if ([timespan]::TryParse([string]$Value, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$preSpan)) { return [int][Math]::Floor($preSpan.TotalMinutes) % 1440 }
+    return $null
+}
+
+function Get-CLPreDefenderFacts {
+    # Defender's own scan plan (Get-MpPreference, with a time limit): ScanScheduleDay 0 = every day, 1 to 7 = Sunday to
+    # Saturday, 8 = never; the times are the server's local time. Two settings hold the time of the scan
+    # (ScanScheduleTime and ScanScheduleOffset; Defender uses the one that was set last, which cannot be read), so both
+    # are kept. Spread: Defender moves its start times (RandomizeScheduleTaskTimes: 30 minutes before or after);
+    # SpreadHours: SchedulerRandomizationTime, 1 to 23 hours after the time ($null = not there).
+    # -> @{ Read; Missing (the command is not on this Windows); Day; Minutes; OffsetMinutes; QuickMinutes; Full; Spread;
+    #       SpreadHours; Message }
+    $preOut = [pscustomobject]@{ Read = $false; Missing = $false; Day = $null; Minutes = $null; OffsetMinutes = $null; QuickMinutes = $null; Full = $false; Spread = $true; SpreadHours = $null; Message = '' }
+    if ((Get-CLEdrCommandSource -Name 'Get-MpPreference') -eq '') { $preOut.Read = $true; $preOut.Missing = $true; return $preOut }
+    $preQ = Invoke-CLTimedCommand -Command 'Get-MpPreference' -TimeoutSec (Get-CLPreLimits).DefenderSec
+    $preP = @($preQ.Output | Where-Object { $null -ne $_ }) | Select-Object -First 1
+    if (-not $preQ.Ok -or $null -eq $preP) { $preOut.Message = [string]$preQ.ErrorText; return $preOut }
+    $preDay = 0
+    if (-not [int]::TryParse([string](Get-CLSysValue -Object $preP -Name 'ScanScheduleDay'), [ref]$preDay) -or $preDay -lt 0 -or $preDay -gt 8) { $preOut.Message = 'Defender did not say on which day it scans'; return $preOut }
+    $preOut.Day = $preDay
+    $preOut.Minutes = ConvertTo-CLPreMinutes -Value (Get-CLSysValue -Object $preP -Name 'ScanScheduleTime')
+    $preOut.QuickMinutes = ConvertTo-CLPreMinutes -Value (Get-CLSysValue -Object $preP -Name 'ScanScheduleQuickScanTime')
+    $preOut.Full = ([string](Get-CLSysValue -Object $preP -Name 'ScanParameters') -eq '2')
+    $preOut.Spread = ($false -ne (Get-CLSysValue -Object $preP -Name 'RandomizeScheduleTaskTimes'))
+    $preOut.OffsetMinutes = ConvertTo-CLPreMinutes -Value (Get-CLSysValue -Object $preP -Name 'ScanScheduleOffset')
+    $preHours = 0
+    if ([int]::TryParse([string](Get-CLSysValue -Object $preP -Name 'SchedulerRandomizationTime'), [ref]$preHours) -and $preHours -ge 1 -and $preHours -le 23) { $preOut.SpreadHours = $preHours }
+    if ($preDay -ne 8 -and $null -eq $preOut.Minutes -and $null -eq $preOut.OffsetMinutes) { $preOut.Message = 'Defender did not say at what time it scans'; return $preOut }
+    $preOut.Read = $true
+    return $preOut
+}
+
+function Get-CLPreJobWorkerScript {
+    # Pure. The text the worker runs in a runspace of its own: every scheduled task with the time Task Scheduler itself gives
+    # for its next and its last run (IRegisteredTask NextRunTime, LastRunTime, Enabled; local time, 0 = none) and its state
+    # (State: 2 = queued, 3 = ready, 4 = running). One walk
+    # through Task Scheduler's own list, so the time limit of the worker covers the whole read.
+    return (@(
+            '$ErrorActionPreference = ''Stop''',
+            '$preSvc = New-Object -ComObject ''Schedule.Service''',
+            '$preSvc.Connect()',
+            '$preTodo = New-Object System.Collections.Stack',
+            '$preTodo.Push($preSvc.GetFolder(''\''))',
+            'while ($preTodo.Count -gt 0) {',
+            '    $preDir = $preTodo.Pop()',
+            '    foreach ($preT in @($preDir.GetTasks(1))) {',
+            '        $preNext = [long]0; $preLast = [long]0',
+            '        try { $preD = [datetime]$preT.NextRunTime; if ($preD.Year -ge 2000) { $preNext = $preD.Ticks } } catch { }',
+            '        try { $preD = [datetime]$preT.LastRunTime; if ($preD.Year -ge 2000) { $preLast = $preD.Ticks } } catch { }',
+            '        [pscustomobject]@{ Path = [string]$preT.Path; Enabled = [bool]$preT.Enabled; NextTicks = $preNext; LastTicks = $preLast; State = [int]$preT.State }',
+            '    }',
+            '    foreach ($preSub in @($preDir.GetFolders(0))) { $preTodo.Push($preSub) }',
+            '}'
+        ) -join "`r`n")
+}
+
+function Start-CLPreJobRead {
+    # Seam. Starts the worker that reads the scheduled tasks, without waiting. -> its handle
+    return (Start-CLSysRunspaceCommand -Script (Get-CLPreJobWorkerScript) -Name 'timed jobs')
+}
+
+function Receive-CLPreJobRead {
+    # Seam. The worker's answer, at most -TimeoutMs later (then it is given up). -> @{ Read; Rows (@{ Path; Enabled; NextTicks;
+    # LastTicks; State }); Message }
+    param($Handle, [int]$TimeoutMs)
+    $preOut = [pscustomobject]@{ Read = $false; Rows = [object[]]@(); Message = '' }
+    if ($null -eq $Handle) { $preOut.Message = 'The read of the scheduled tasks could not start'; return $preOut }
+    $preEnd = Wait-CLSysRunspaceCommand -Handle $Handle -TimeoutMs $TimeoutMs
+    if ($preEnd.TimedOut) { $preOut.Message = ('Task Scheduler did not answer within {0} seconds' -f [int]($TimeoutMs / 1000)); return $preOut }
+    if ($preEnd.Error) { $preOut.Message = [string]$preEnd.Error; return $preOut }
+    $preOut.Rows = [object[]]@($preEnd.Output | Where-Object { $null -ne $_ -and $null -ne $_.PSObject.Properties['NextTicks'] })
+    $preOut.Read = $true
+    return $preOut
+}
+
+function Get-CLPreBusyFacts {
+    # How busy the VM is at this moment, from classes whose names are the same in every language of Windows.
+    # -> @{ Read; Cpu (percent); Queue (requests waiting for the disks); FreePct (memory); Message }
+    $preSec = (Get-CLPreLimits).CimSec
+    $preOut = [pscustomobject]@{ Read = $false; Cpu = $null; Queue = $null; FreePct = $null; Message = '' }
+    $preCpu = Get-CLCimItems -ClassName 'Win32_PerfFormattedData_PerfOS_Processor' -Filter "Name='_Total'" -Property @('PercentProcessorTime') -TimeoutSec $preSec
+    $preDisk = Get-CLCimItems -ClassName 'Win32_PerfFormattedData_PerfDisk_PhysicalDisk' -Filter "Name='_Total'" -Property @('CurrentDiskQueueLength') -TimeoutSec $preSec
+    $preMem = Get-CLCimItems -ClassName 'Win32_OperatingSystem' -Property @('FreePhysicalMemory', 'TotalVisibleMemorySize') -TimeoutSec $preSec
+    foreach ($preQ in @($preCpu, $preDisk, $preMem)) { if (-not $preQ.Ok -or @($preQ.Items).Count -eq 0) { $preOut.Message = [string]$preQ.ErrorText; if (-not $preOut.Message) { $preOut.Message = 'Windows gave no figures' }; return $preOut } }
+    $preTotal = [double]$preMem.Items[0].TotalVisibleMemorySize
+    if ($null -eq $preCpu.Items[0].PercentProcessorTime -or $null -eq $preDisk.Items[0].CurrentDiskQueueLength -or $preTotal -le 0) { $preOut.Message = 'Windows gave no figures'; return $preOut }
+    $preOut.Cpu = [int]$preCpu.Items[0].PercentProcessorTime
+    $preOut.Queue = [int]$preDisk.Items[0].CurrentDiskQueueLength
+    $preOut.FreePct = [int][Math]::Floor(100 * [double]$preMem.Items[0].FreePhysicalMemory / $preTotal)
+    $preOut.Read = $true
+    return $preOut
+}
+
+function Get-CLPreServiceFacts {
+    # The services that Windows starts by itself (start type Automatic) and that do not run now, as Windows describes them.
+    # Trigger: the service has start triggers (its key TriggerInfo), so Windows starts it only when it is needed.
+    # Kind, from the service's type number: 'template' = only the pattern of a per-user service (type 0x50 or 0x60; it never
+    # runs itself), 'copy' = the copy of such a service that one signed-in person got (0x80 on top), else 'service'.
+    # -> @{ Read; Items (@{ Name; DisplayName; State; Delayed; Trigger; Kind; ExitCode }); Message }
+    $preOut = [pscustomobject]@{ Read = $false; Items = [object[]]@(); Message = '' }
+    $preQ = Get-CLCimItems -ClassName 'Win32_Service' -Filter "StartMode='Auto' AND State<>'Running'" -Property @('Name', 'DisplayName', 'State', 'StartMode', 'DelayedAutoStart', 'ExitCode') -TimeoutSec (Get-CLPreLimits).CimSec
+    if (-not $preQ.Ok) { $preOut.Message = [string]$preQ.ErrorText; return $preOut }
+    $preList = [System.Collections.ArrayList]::new()
+    foreach ($preS in @($preQ.Items | Where-Object { $null -ne $_ -and [string]$_.Name })) {
+        $preName = [string]$preS.Name
+        $preTrig = $false
+        $preKind = 'service'
+        if ($preName -cmatch '^[A-Za-z0-9_. $-]{1,256}$') {
+            $preTrig = [bool](Get-CLSysRegItem -Path ('SYSTEM\CurrentControlSet\Services\' + $preName + '\TriggerInfo')).KeyExists
+            $preType = Get-CLSysRegItem -Path ('SYSTEM\CurrentControlSet\Services\' + $preName) -Name 'Type'
+            $preNum = 0
+            if ($preType.ValueExists -and [int]::TryParse([string]$preType.Value, [ref]$preNum) -and ($preNum -band 0x40) -ne 0) { $preKind = 'template'; if (($preNum -band 0x80) -ne 0) { $preKind = 'copy' } }
+        }
+        [void]$preList.Add([pscustomobject]@{ Name = $preName; DisplayName = [string]$preS.DisplayName; State = [string]$preS.State; Delayed = ($true -eq $preS.DelayedAutoStart); Trigger = $preTrig; Kind = $preKind; ExitCode = [long]$preS.ExitCode })
+    }
+    $preOut.Items = [object[]]$preList.ToArray()
+    $preOut.Read = $true
+    return $preOut
+}
+
+function ConvertFrom-CLPreClockText {
+    # Pure. What 'w32tm /stripchart ... /samples:1 /dataonly' prints -> the difference in seconds (+ = the other clock is
+    # ahead), or $null when no line has one. Only the number is read, never the words; a decimal comma counts too.
+    param([string]$Text)
+    $preHit = [regex]::Matches([string]$Text, ',\s*([+-]?\d+(?:[.,]\d+)?)s\b')
+    if ($preHit.Count -eq 0) { return $null }
+    $preNum = 0.0
+    $preT = $preHit[$preHit.Count - 1].Groups[1].Value.Replace(',', '.')
+    if ([double]::TryParse($preT, [System.Globalization.NumberStyles]::Float, [System.Globalization.CultureInfo]::InvariantCulture, [ref]$preNum)) { return $preNum }
+    return $null
+}
+
+function Get-CLPreClockFacts {
+    # The clock of this computer against a domain controller of its domain: one time request (w32tm), with a time limit.
+    # Not asked on a domain controller and outside a domain.
+    # -> @{ Read; Role 'none' | 'dc' | 'member'; Server; OffsetSec; Message }
+    $preLim = Get-CLPreLimits
+    $preOut = [pscustomobject]@{ Read = $false; Role = 'none'; Server = ''; OffsetSec = $null; Message = '' }
+    $preDom = Get-CLDomainState
+    if (-not $preDom.PartOfDomain) { $preOut.Read = $true; return $preOut }
+    if ($preDom.IsDC) { $preOut.Read = $true; $preOut.Role = 'dc'; return $preOut }
+    $preOut.Role = 'member'
+    $preOut.Server = [string]$preDom.Domain
+    if ($preOut.Server -cnotmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$') { $preOut.Message = 'the name of the domain could not be read'; return $preOut }
+    $preRun = Start-CLSysProcess -FilePath (Get-CLSysNativePath -ChildPath 'w32tm.exe') -Arguments ('/stripchart /computer:' + $preOut.Server + ' /samples:1 /dataonly')
+    $preEnd = Wait-CLSysProcess -Handle $preRun -TimeoutMs $preLim.ClockMs
+    if ($preEnd.TimedOut) { $preOut.Message = ('{0} did not answer within {1} seconds' -f $preOut.Server, [int]($preLim.ClockMs / 1000)); return $preOut }
+    $preOut.OffsetSec = ConvertFrom-CLPreClockText -Text ([string]$preEnd.Output)
+    if ($null -eq $preOut.OffsetSec) { $preOut.Message = ('no domain controller of {0} gave its time' -f $preOut.Server); return $preOut }
+    $preOut.Read = $true
+    return $preOut
+}
+
+function Get-CLPrePeopleFacts {
+    # Who else is signed in (the session reader of Remote Desktop access). -> @{ Read; Others (@{ Who; State }); Message }
+    $preS = Get-CLRdpSessions
+    $preOut = [pscustomobject]@{ Read = [bool]$preS.Ok; Others = [object[]]@(); Message = [string]$preS.Message }
+    if ($preS.Ok) { $preOut.Others = [object[]]@($preS.Items | Where-Object { $null -ne $_ -and -not $_.IsOwn } | ForEach-Object { [pscustomobject]@{ Who = [string]$_.Who; State = [string]$_.StateText } }) }
+    return $preOut
+}
+
+function Get-CLPreUserValue {
+    # Seam (registry of the account that runs the toolbox, read only). -> the value, or $null when it is not there.
+    param([string]$Path, [string]$Name)
+    $preKey = $null
+    try {
+        $preKey = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey($Path)
+        if ($null -eq $preKey) { return $null }
+        return $preKey.GetValue($Name, $null)
+    } catch { return $null } finally { if ($null -ne $preKey) { $preKey.Dispose() } }
+}
+
+function Get-CLPreScreenFacts {
+    # The timers of Windows that lock or darken the screen: the machine inactivity limit (a security option), the screen
+    # saver of the account that runs the toolbox (a policy wins over the account's own setting), "turn off the display" of
+    # the power plan in use, and the idle limit of Remote Desktop sessions. Seconds; 0 = never.
+    # -> @{ Read; LockSec; SaverSec; SaverSecure; DisplaySec ($null = not read); IdleSec; Message }
+    $preLim = Get-CLPreLimits
+    $preOut = [pscustomobject]@{ Read = $true; LockSec = [long]0; SaverSec = [long]0; SaverSecure = $false; DisplaySec = $null; IdleSec = [long]0; Message = '' }
+    $preNum = [long]0
+    $preI = Get-CLSysRegItem -Path 'SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System' -Name 'InactivityTimeoutSecs'
+    if ($preI.ValueExists -and [long]::TryParse([string]$preI.Value, [ref]$preNum) -and $preNum -gt 0) { $preOut.LockSec = $preNum }
+    $preSet = @{}
+    foreach ($preN in @('ScreenSaveActive', 'ScreenSaveTimeOut', 'ScreenSaverIsSecure', 'SCRNSAVE.EXE')) {
+        $preSet[$preN] = Get-CLPreUserValue -Path 'Software\Policies\Microsoft\Windows\Control Panel\Desktop' -Name $preN
+        if ($null -eq $preSet[$preN]) { $preSet[$preN] = Get-CLPreUserValue -Path 'Control Panel\Desktop' -Name $preN }
+    }
+    if ([string]$preSet['ScreenSaveActive'] -eq '1' -and [string]$preSet['SCRNSAVE.EXE'] -and [long]::TryParse([string]$preSet['ScreenSaveTimeOut'], [ref]$preNum) -and $preNum -gt 0) {
+        $preOut.SaverSec = $preNum
+        $preOut.SaverSecure = ([string]$preSet['ScreenSaverIsSecure'] -eq '1')
+    }
+    $prePlan = Get-CLCimItems -ClassName 'Win32_PowerPlan' -Namespace 'root/cimv2/power' -Filter 'IsActive=True' -Property @('InstanceID') -TimeoutSec $preLim.CimSec
+    $preGuid = ''
+    if ($prePlan.Ok -and @($prePlan.Items).Count -gt 0 -and [string]$prePlan.Items[0].InstanceID -match '\{([0-9A-Fa-f-]{36})\}') { $preGuid = $Matches[1] }
+    if ($preGuid) {
+        $preIdx = Get-CLCimItems -ClassName 'Win32_PowerSettingDataIndex' -Namespace 'root/cimv2/power' -Filter ("InstanceID LIKE '%{0}%'" -f $preLim.DisplaySetting) -Property @('InstanceID', 'SettingIndexValue') -TimeoutSec $preLim.CimSec
+        $preRow = @($preIdx.Items | Where-Object { $null -ne $_ -and [string]$_.InstanceID -like ('*' + $preGuid + '*\AC\*') }) | Select-Object -First 1
+        if ($preIdx.Ok -and $null -ne $preRow -and [long]::TryParse([string]$preRow.SettingIndexValue, [ref]$preNum)) { $preOut.DisplaySec = $preNum }
+    }
+    if ($null -eq $preOut.DisplaySec) { $preOut.Message = 'the display timer of the power plan' }
+    $preOut.IdleSec = [long]((ConvertTo-CLRdpSettings -Values (Get-CLRdpRegValues)).IdleMs / 1000)
+    return $preOut
+}
+
+function New-CLPreFacts {
+    # Pure. The facts of a page that has read nothing yet: every line is "reading...".
+    return @{ Start = $null; Restart = $null; Updates = $null; Defender = $null; Jobs = $null; Busy = $null; Services = $null; Clock = $null; People = $null; Screen = $null }
+}
+
+function Update-CLPreFacts {
+    # Reads every line once, the quick ones first, and runs -After after each, so that the page can show what has arrived.
+    # The scheduled tasks are read by a worker that starts first and is collected last. A read that throws becomes "could
+    # not be read" for its own line; the others are still read. Never throws, writes nothing to the pipeline.
+    param([System.Collections.IDictionary]$Facts, [scriptblock]$After)
+    $preLim = Get-CLPreLimits
+    $preNow = Get-CLPreNow
+    $preJob = $null
+    try { $preJob = Start-CLPreJobRead } catch { Write-CLPreLog -Message ('Last check: the read of the scheduled tasks did not start: ' + (Get-CLSysErrorText -InputError $_)) -Level 'WARN' }
+    $preSteps = [ordered]@{
+        Restart  = { Get-CLPreRestartFacts }
+        Updates  = { Get-CLPreUpdateFacts }
+        People   = { Get-CLPrePeopleFacts }
+        Start    = { Get-CLPreStartFacts -NowUtc $preNow }
+        Services = { Get-CLPreServiceFacts }
+        Busy     = { Get-CLPreBusyFacts }
+        Screen   = { Get-CLPreScreenFacts }
+        Clock    = { Get-CLPreClockFacts }
+        Defender = { Get-CLPreDefenderFacts }
+        Jobs     = { Receive-CLPreJobRead -Handle $preJob -TimeoutMs $preLim.JobMs }
+    }
+    foreach ($preName in @($preSteps.Keys)) {
+        try {
+            $preGot = @(& $preSteps[$preName] | Where-Object { $null -ne $_ }) | Select-Object -Last 1
+            if ($null -eq $preGot) { throw 'Windows gave no answer' }
+            $Facts[$preName] = $preGot
+        } catch {
+            $Facts[$preName] = [pscustomobject]@{ Read = $false; Message = (Get-CLSysErrorText -InputError $_) }
+            Write-CLPreLog -Message ('Last check: {0} could not be read: {1}' -f $preName, $Facts[$preName].Message) -Level 'WARN'
+        }
+        if ($null -ne $After) { try { $null = & $After } catch { } }
+    }
+}
+
+# ---- judging: one line of the page per function (all pure) ----------------------------------------------------------
+
+function Get-CLPreStartRow {
+    # Pure. What this Windows itself shows about its start: when it started (and whether it had been shut down before), and
+    # whether its clock was set forward since. A clock set forward is what a VM shows that stood still and went on with its
+    # memory - and also what a wrong clock shows that was corrected, so the line names both and decides nothing. Without
+    # such a jump it says how far back the logs were looked at.
+    param($Start, [datetime]$NowUtc)
+    $preKey = 'Windows'
+    if ($null -eq $Start -or -not $Start.Read) { return (New-CLPreUnreadRow -Id 'start' -Key $preKey -Facts $Start) }
+    $preLim = Get-CLPreLimits
+    $preUp = ($NowUtc - $Start.BootUtc).TotalSeconds
+    $preAt = Format-CLPreWhen -Time $Start.BootUtc.ToLocalTime() -Now $NowUtc.ToLocalTime()
+    $preOpen = 'Overview'
+    $preRecent = ($preUp -lt $preLim.RecentStartMin * 60)
+    $preT = ('Windows has been running for {0} (since {1}).' -f (Format-CLPreSpan -Seconds $preUp), $preAt)
+    if ($preRecent) {
+        $preT = ('Windows started {0} ago ({1}).' -f (Format-CLPreSpan -Seconds $preUp), $preAt)
+        if ($Start.Dirty) { $preT += ' Windows had not been shut down before that: the VM was switched off or reset, or Windows crashed.' }
+    }
+    $preLate = ''
+    if ($preUp -lt $preLim.DelayedGraceMin * 60) { $preLate = ' Some services start a few minutes late: W waits until the VM is quiet.' }
+    $preJump = @($Start.Jumps | Where-Object { $null -ne $_ -and $_.Seconds -gt 0 }) | Select-Object -First 1
+    if ($null -ne $preJump) {
+        $preT += (' At {0} its clock was set forward by {1}. A VM that stood still and went on with its memory shows that; so does a clock that was wrong and was corrected. If it stood still, nothing was started again: look at Clock and Services below.' -f (Format-CLPreWhen -Time $preJump.AtUtc.ToLocalTime() -Now $NowUtc.ToLocalTime()), (Format-CLPreSpan -Seconds $preJump.Seconds))
+        return (New-CLPreRow -Id 'start' -Key $preKey -Tag 'INFO' -Text ($preT + $preLate) -Open $preOpen)
+    }
+    if ($preRecent) { return (New-CLPreRow -Id 'start' -Key $preKey -Tag 'INFO' -Text ($preT + $preLate) -Open $preOpen) }
+    if (-not $Start.EventsRead) { return (New-CLPreRow -Id 'start' -Key $preKey -Tag '??' -Text ($preT + ' Whether its clock was set forward since (as after a VM stood still) could not be read from its logs. R reads it again.') -Sig 'unread' -Open $preOpen) }
+    $preAsked = $NowUtc.AddHours(-$preLim.JumpHours)
+    $preSpan = ('in the last {0} hours' -f $preLim.JumpHours)
+    if ($Start.BootUtc -gt $preAsked) { $preAsked = $Start.BootUtc; $preSpan = 'since then' }
+    if ($Start.SinceUtc -is [datetime] -and $Start.SinceUtc -gt $preAsked.AddMinutes(1)) {
+        $preT += (' Its Security log only reaches back {0} and shows no jump of the clock in that time; what was before cannot be seen.' -f (Format-CLPreSpan -Seconds ($NowUtc - $Start.SinceUtc).TotalSeconds))
+        return (New-CLPreRow -Id 'start' -Key $preKey -Tag 'INFO' -Text $preT -Open $preOpen)
+    }
+    $preT += (' Its logs show no jump of the clock {0}, so nothing here says that it stood still.' -f $preSpan)
+    return (New-CLPreRow -Id 'start' -Key $preKey -Tag 'INFO' -Text $preT -Open $preOpen)
+}
+
+function Get-CLPreRestartRow {
+    # Pure. A restart that waits. Files that wait to be replaced are common and restart nothing by themselves.
+    param($Restart)
+    if ($null -eq $Restart -or -not $Restart.Read) { return (New-CLPreUnreadRow -Id 'restart' -Key 'Restart' -Facts $Restart) }
+    $preReal = @($Restart.Codes | Where-Object { $_ -and $_ -ne 'FileRename' })
+    if ($preReal.Count -gt 0) {
+        $preWhy = (@($Restart.Reasons | Where-Object { $_ }) -join '; ')
+        return (New-CLPreRow -Id 'restart' -Key 'Restart' -Tag 'WARN' -Text ('A restart is waiting: {0}. Windows can ask for it in the middle of the session. Restart now, while nobody watches.' -f $preWhy) -Sig (($preReal | Sort-Object) -join ',') -Open 'RestartNow')
+    }
+    if (@($Restart.Codes).Count -gt 0) { return (New-CLPreRow -Id 'restart' -Key 'Restart' -Tag 'OK' -Text 'No restart is waiting. (A few files wait to be replaced at the next restart: that is common and restarts nothing.)') }
+    return (New-CLPreRow -Id 'restart' -Key 'Restart' -Tag 'OK' -Text 'No restart is waiting.')
+}
+
+function Get-CLPreNextTime {
+    # Pure. The next moment (local time) a plan "on this day at this minute" comes up. -Day: 0 = every day, 1 to 7 = Sunday
+    # to Saturday. -> [datetime], or $null for another day number.
+    param([datetime]$Now, [int]$Day, [int]$Minutes)
+    if ($Day -lt 0 -or $Day -gt 7) { return $null }
+    for ($preN = 0; $preN -le 7; $preN++) {
+        $preAt = $Now.Date.AddDays($preN).AddMinutes($Minutes)
+        if ($preAt -le $Now) { continue }
+        if ($Day -eq 0 -or ([int]$preAt.DayOfWeek + 1) -eq $Day) { return $preAt }
+    }
+    return $null
+}
+
+function Get-CLPreUpdateRow {
+    # Pure. Are updates set to install by themselves, and does the next time fall into the next two hours. sconfig keeps its
+    # choice in the values of the policy too (read in its own code on Server 2022 and 2025: Automatic = AUOptions 4 without
+    # a time, Download only = 3, Manual = NoAutoUpdate 1), so this page sees that choice. Without a time Windows takes 3:00
+    # every day (Microsoft's page on sconfig).
+    param($Updates, [datetime]$Now)
+    $preHand = 'Settings > Windows Update shows what waits. On a server, sconfig (options 5 and 6) sets how updates are installed.'
+    if ($null -eq $Updates -or -not $Updates.Read) { return (New-CLPreUnreadRow -Id 'updates' -Key 'Updates' -Facts $Updates -Hand $preHand) }
+    $preLim = Get-CLPreLimits
+    if ($Updates.NoAutoUpdate -eq 1) { return (New-CLPreRow -Id 'updates' -Key 'Updates' -Tag 'OK' -Text 'Automatic updates are switched off, by a policy or in sconfig: Windows installs nothing by itself.' -Hand $preHand) }
+    if (@(2, 3, 7) -contains $Updates.AUOptions) { return (New-CLPreRow -Id 'updates' -Key 'Updates' -Tag 'OK' -Text 'Windows is set to look for updates, but not to install them by itself.' -Hand $preHand) }
+    if ($null -eq $Updates.AUOptions) { return (New-CLPreRow -Id 'updates' -Key 'Updates' -Tag 'INFO' -Text 'Nothing is set here that installs updates by itself, neither by a policy nor in sconfig. A Windows server then downloads updates and waits for you to install them.' -Hand $preHand) }
+    if ($Updates.AUOptions -ne 4) { return (New-CLPreRow -Id 'updates' -Key 'Updates' -Tag 'INFO' -Text 'An update policy is set here, but it leaves open how updates are installed: that is chosen on this server then, and the toolbox cannot see that choice.' -Hand $preHand) }
+    $preHour = 3
+    $preNote = ' No time is set, so Windows takes 3:00.'
+    if ($null -ne $Updates.Hour) { $preHour = [int]$Updates.Hour; $preNote = '' }
+    $preDay = 0
+    if ($null -ne $Updates.Day) { $preDay = [int]$Updates.Day }
+    $preNext = $null
+    if ($preHour -ge 0 -and $preHour -le 23) { $preNext = Get-CLPreNextTime -Now $Now -Day $preDay -Minutes ($preHour * 60) }
+    if ($null -eq $preNext) { return (New-CLPreRow -Id 'updates' -Key 'Updates' -Tag 'WARN' -Text 'Updates are set to install by themselves, but the toolbox does not know the day or the hour in that setting. An install can end in a restart.' -Sig 'auto' -Hand $preHand) }
+    if (($preNext - $Now).TotalMinutes -le $preLim.WindowMin) { return (New-CLPreRow -Id 'updates' -Key 'Updates' -Tag 'WARN' -Text ('Updates are set to install by themselves, and the next time is {0}: inside the next two hours.{1} An install can end in a restart.' -f (Format-CLPreWhen -Time $preNext -Now $Now), $preNote) -Sig 'auto-soon' -Hand $preHand) }
+    return (New-CLPreRow -Id 'updates' -Key 'Updates' -Tag 'OK' -Text ('Updates are set to install by themselves. The next time is {0} (the time of this server): later than the next two hours.{1}' -f (Format-CLPreWhen -Time $preNext -Now $Now), $preNote) -Hand $preHand)
+}
+
+function Get-CLPreScanJob {
+    # Pure. The job in which Task Scheduler keeps Defender's scan, or $null when there is none with a next start. Defender
+    # works the exact moment out itself when its settings change (the set time plus a random part of its spread), writes
+    # it into this job and starts the scan at that moment; without a scan day it takes the job away (measured on Server
+    # 2022 and 2025). The daily quick scan of ScanScheduleQuickScanTime has no job.
+    param($Jobs)
+    if ($null -eq $Jobs -or -not $Jobs.Read) { return $null }
+    foreach ($preJ in @($Jobs.Rows)) {
+        if ($null -ne $preJ -and [string]$preJ.Path -eq (Get-CLPreLimits).ScanJob -and $preJ.Enabled -and [long]$preJ.NextTicks -gt 0) { return $preJ }
+    }
+    return $null
+}
+
+function Get-CLPreDefenderRow {
+    # Pure. Defender's scans with a start time. Task Scheduler knows the exact moment of the scan (Get-CLPreScanJob). When
+    # that cannot be read, and for the daily quick scan, only the settings are left. Defender moves those times: up to half an
+    # hour before or after the time, and up to SpreadHours hours after it when that setting is there. Then a scan counts
+    # when the stretch of time in which it can start touches the next two hours.
+    param($Defender, [datetime]$Now, $Jobs)
+    if ($null -eq $Defender -or -not $Defender.Read) { return (New-CLPreUnreadRow -Id 'defender' -Key 'Defender scan' -Facts $Defender) }
+    if ($Defender.Missing) { return (New-CLPreRow -Id 'defender' -Key 'Defender scan' -Tag 'INFO' -Text 'Microsoft Defender has no settings to read on this server (its commands are not installed). Another security product plans its own scans: look in that product.' -Open 'AgentCheck') }
+    $preLim = Get-CLPreLimits
+    $preEarly = 0
+    $preAfter = 0
+    $preNote = ''
+    if ($Defender.Spread) {
+        $preEarly = $preLim.ScanSpreadMin
+        $preAfter = $preLim.ScanSpreadMin
+        $preNote = (' It can start up to {0} minutes earlier or later.' -f $preEarly)
+        if ($null -ne $Defender.SpreadHours -and [int]$Defender.SpreadHours * 60 -gt $preAfter) {
+            $preAfter = [int]$Defender.SpreadHours * 60
+            $preNote = (' Defender spreads its start times: up to {0} minutes earlier and up to {1} hours later.' -f $preEarly, [int]$Defender.SpreadHours)
+        }
+    }
+    $preKind = @('quick', 'full')[[int][bool]$Defender.Full]
+    $prePlans = [System.Collections.ArrayList]::new()
+    if ($Defender.Day -ne 8) {
+        $preJob = Get-CLPreScanJob -Jobs $Jobs
+        if ($null -ne $preJob -and [string](Get-CLSysValue -Object $preJob -Name 'State') -eq '4') { return (New-CLPreRow -Id 'defender' -Key 'Defender scan' -Tag 'WARN' -Text ('A {0} scan is running now. A scan makes the VM slow.' -f $preKind) -Sig 'running' -Open 'AgentCheck') }
+        if ($null -ne $preJob) { [void]$prePlans.Add(@{ Kind = $preKind; At = [datetime]::new([long]$preJob.NextTicks); Early = 0; Note = '' }) }
+        else { foreach ($preM in @(@($Defender.Minutes, $Defender.OffsetMinutes) | Where-Object { $null -ne $_ } | Select-Object -Unique)) { [void]$prePlans.Add(@{ Kind = $preKind; At = (Get-CLPreNextTime -Now $Now.AddMinutes(-$preAfter) -Day ([int]$Defender.Day) -Minutes ([int]$preM)); Early = $preEarly; Note = $preNote }) } }
+    }
+    if ($null -ne $Defender.QuickMinutes -and $Defender.QuickMinutes -gt 0) { [void]$prePlans.Add(@{ Kind = 'daily quick'; At = (Get-CLPreNextTime -Now $Now.AddMinutes(-$preAfter) -Day 0 -Minutes ([int]$Defender.QuickMinutes)); Early = $preEarly; Note = $preNote }) }
+    $preSoon = @($prePlans | Where-Object { $null -ne $_.At -and ($_.At - $Now).TotalMinutes -le ($preLim.WindowMin + $_.Early) } | Sort-Object -Property { $_.At })
+    if ($preSoon.Count -gt 0) {
+        $preWhen = Format-CLPreWhen -Time $preSoon[0].At -Now $Now
+        $preT = ('A {0} scan is planned for {1}: inside the next two hours.{2}' -f $preSoon[0].Kind, $preWhen, $preSoon[0].Note)
+        if ($preSoon[0].At -le $Now -or ($preSoon[0].At - $Now).TotalMinutes -gt $preLim.WindowMin) { $preT = ('A {0} scan is planned for {1}.{2} So it can start in the next two hours.' -f $preSoon[0].Kind, $preWhen, $preSoon[0].Note) }
+        return (New-CLPreRow -Id 'defender' -Key 'Defender scan' -Tag 'WARN' -Text ($preT + ' A scan makes the VM slow.') -Sig 'soon' -Open 'AgentCheck')
+    }
+    $preLater = @($prePlans | Where-Object { $null -ne $_.At } | Sort-Object -Property { $_.At })
+    if ($preLater.Count -eq 0) { return (New-CLPreRow -Id 'defender' -Key 'Defender scan' -Tag 'OK' -Text 'Defender has no scan with a start time. (Its scans during the maintenance of Windows have none: see below.)' -Open 'AgentCheck') }
+    return (New-CLPreRow -Id 'defender' -Key 'Defender scan' -Tag 'OK' -Text ('The next {0} scan is planned for {1}: later than the next two hours.' -f $preLater[0].Kind, (Format-CLPreWhen -Time $preLater[0].At -Now $Now)) -Open 'AgentCheck')
+}
+
+function Get-CLPreJobRow {
+    # Pure. The scheduled tasks that Task Scheduler plans inside the window. Worth a look: a job that is not one of Windows'
+    # own (\Microsoft\Windows\) and did not run in the last two hours, so it is not one that runs all day anyway. A read
+    # that failed is "could not be read", never "none".
+    param($Jobs, [datetime]$Now)
+    $preHand = 'Task Scheduler (taskschd.msc) shows what the job does. There you can also run it now, before the session.'
+    if ($null -eq $Jobs -or -not $Jobs.Read) { return (New-CLPreUnreadRow -Id 'jobs' -Key 'Timed jobs' -Facts $Jobs -Hand $preHand) }
+    $preLim = Get-CLPreLimits
+    $preEnd = $Now.AddMinutes($preLim.WindowMin).Ticks
+    $preBack = $Now.AddMinutes(-$preLim.WindowMin).Ticks
+    $preDue = @($Jobs.Rows | Where-Object { $null -ne $_ -and $_.Enabled -and [long]$_.NextTicks -gt $Now.Ticks -and [long]$_.NextTicks -le $preEnd } | Sort-Object -Property NextTicks)
+    if ($preDue.Count -eq 0) { return (New-CLPreRow -Id 'jobs' -Key 'Timed jobs' -Tag 'OK' -Text 'No job with a start time is planned in the next two hours.' -Hand $preHand) }
+    $preLoud = @($preDue | Where-Object { -not ([string]$_.Path).StartsWith($preLim.OwnJobs, [System.StringComparison]::OrdinalIgnoreCase) -and [long]$_.LastTicks -lt $preBack })
+    $preShow = $preLoud
+    if ($preShow.Count -eq 0) { $preShow = $preDue }
+    $preNames = @($preShow | Select-Object -First $preLim.NamesShown | ForEach-Object { '{0} {1}' -f ([datetime]::new([long]$_.NextTicks)).ToString('HH:mm', [System.Globalization.CultureInfo]::InvariantCulture), (Get-CLPrePlainName -Text (([string]$_.Path) -replace '^.*\\', '')) })
+    $preMore = ''
+    if ($preShow.Count -gt $preNames.Count) { $preMore = (' and {0} more' -f ($preShow.Count - $preNames.Count)) }
+    if ($preLoud.Count -eq 0) { return (New-CLPreRow -Id 'jobs' -Key 'Timed jobs' -Tag 'INFO' -Text ('{0} planned in the next two hours, all of them jobs of Windows itself or jobs that ran in the last two hours too: {1}{2}.' -f $preDue.Count, ($preNames -join ', '), $preMore) -Hand $preHand) }
+    $preRest = ''
+    if ($preDue.Count - $preLoud.Count -eq 1) { $preRest = ' (1 other is a job of Windows itself or runs all day.)' }
+    elseif ($preDue.Count -gt $preLoud.Count) { $preRest = (' ({0} others are jobs of Windows itself or run all day.)' -f ($preDue.Count - $preLoud.Count)) }
+    return (New-CLPreRow -Id 'jobs' -Key 'Timed jobs' -Tag 'WARN' -Text ('Planned in the next two hours: {0}{1}.{2}' -f ($preNames -join ', '), $preMore, $preRest) -Sig (Get-CLPreSig -Text (@($preLoud | ForEach-Object { [string]$_.Path } | Sort-Object) -join '|')) -Hand $preHand)
+}
+
+function Test-CLPreQuiet {
+    # Pure. $true when one look at the VM (Get-CLPreBusyFacts) is inside all three limits of "quiet".
+    param($Sample)
+    if ($null -eq $Sample -or -not $Sample.Read) { return $false }
+    $preLim = Get-CLPreLimits
+    return ($Sample.Cpu -le $preLim.QuietCpuPct -and $Sample.Queue -le $preLim.QuietQueue -and $Sample.FreePct -ge $preLim.QuietFreePct)
+}
+
+function Get-CLPreBusyText {
+    # Pure. One look at the VM in figures: 'processor 4 %, disk queue 0, 61 % of memory free'.
+    param($Sample)
+    return ('processor {0} %, disk queue {1}, {2} % of memory free' -f $Sample.Cpu, $Sample.Queue, $Sample.FreePct)
+}
+
+function Get-CLPreBusyRow {
+    # Pure. Is the VM busy at this moment.
+    param($Busy)
+    $preHand = 'Press W on this page: it waits until the VM has been quiet for a minute. Task Manager (Ctrl+Shift+Esc) shows which program is busy.'
+    if ($null -eq $Busy -or -not $Busy.Read) { return (New-CLPreUnreadRow -Id 'busy' -Key 'Busy now' -Facts $Busy -Hand $preHand) }
+    $preLim = Get-CLPreLimits
+    if (Test-CLPreQuiet -Sample $Busy) { return (New-CLPreRow -Id 'busy' -Key 'Busy now' -Tag 'OK' -Text ('Quiet: {0}.' -f (Get-CLPreBusyText -Sample $Busy)) -Hand $preHand) }
+    if ($Busy.FreePct -lt $preLim.QuietFreePct) { return (New-CLPreRow -Id 'busy' -Key 'Busy now' -Tag 'WARN' -Text ('Short of memory: {0}. Waiting does not help here: close programs, or sign out people who are still signed in.' -f (Get-CLPreBusyText -Sample $Busy)) -Sig 'memory' -Hand $preHand) }
+    return (New-CLPreRow -Id 'busy' -Key 'Busy now' -Tag 'WARN' -Text ('Busy: {0}. Press W: the toolbox waits until it has been quiet for a minute, then beeps and reads again.' -f (Get-CLPreBusyText -Sample $Busy)) -Sig 'busy' -Hand $preHand)
+}
+
+function Get-CLPreServiceVerdict {
+    # Pure. Judges ONE service that has the start type Automatic and does not run. -UptimeMin: minutes since Windows started
+    # ($null = not known).
+    # -> @{ Verdict; Counts (worth a look); Why }
+    #    template it is only the pattern of a per-user service: it never runs itself
+    #    failed   it ended with an error (exit code other than 0 and 1077): that counts for every service, also for one
+    #             that Windows starts only when needed or that is in the table
+    #    trigger  it has start triggers: Windows starts it only when it is needed, stopped is normal
+    #    table    it is in Get-CLPreSelfStopTable (a per-user copy under the name of its pattern): it stops by itself
+    #    later    delayed start, and Windows started less than DelayedGraceMin minutes ago
+    #    starting it is starting now (counts once the grace time is over)
+    #    never    Windows has not tried to start it since its start (exit code 1077)
+    #    stopped  it ran and is stopped, paused or stopping
+    param($Service, $UptimeMin)
+    $preLim = Get-CLPreLimits
+    $preEarly = ($null -ne $UptimeMin -and [double]$UptimeMin -lt $preLim.DelayedGraceMin)
+    if ([string]$Service.Kind -eq 'template') { return [pscustomobject]@{ Verdict = 'template'; Counts = $false; Why = 'only the pattern of a per-user service' } }
+    $preState = [string]$Service.State
+    if ($preState -like '*Pending' -and $preState -ne 'Stop Pending') { return [pscustomobject]@{ Verdict = 'starting'; Counts = (-not $preEarly); Why = 'still starting' } }
+    if ($preState -ne 'Stopped') { return [pscustomobject]@{ Verdict = 'stopped'; Counts = $true; Why = $preState.ToLowerInvariant() } }
+    $preCode = [long]$Service.ExitCode
+    if ($preCode -ne 0 -and $preCode -ne 1077) { return [pscustomobject]@{ Verdict = 'failed'; Counts = $true; Why = ('ended with error {0}' -f $preCode) } }
+    if ($Service.Trigger) { return [pscustomobject]@{ Verdict = 'trigger'; Counts = $false; Why = 'starts only when it is needed' } }
+    $preBase = [string]$Service.Name
+    if ([string]$Service.Kind -eq 'copy') { $preBase = $preBase -replace '_[0-9A-Fa-f]+$', '' }
+    foreach ($preRow in (Get-CLPreSelfStopTable)) { if ([string]$preRow.Name -eq $preBase) { return [pscustomobject]@{ Verdict = 'table'; Counts = $false; Why = 'stops by itself' } } }
+    if ($Service.Delayed -and $preEarly) { return [pscustomobject]@{ Verdict = 'later'; Counts = $false; Why = 'starts a few minutes after Windows' } }
+    if ($preCode -eq 1077) { return [pscustomobject]@{ Verdict = 'never'; Counts = $true; Why = 'not started since Windows started' } }
+    return [pscustomobject]@{ Verdict = 'stopped'; Counts = $true; Why = 'stopped' }
+}
+
+function Get-CLPreServiceRow {
+    # Pure. The services that should run and do not.
+    param($Services, $Start, [datetime]$NowUtc)
+    $preHand = 'Services (services.msc): start it there and look at its "Log On" and "Recovery". If it is a security agent, Security agent readiness shows more.'
+    if ($null -eq $Services -or -not $Services.Read) { return (New-CLPreUnreadRow -Id 'services' -Key 'Services' -Facts $Services -Hand $preHand) }
+    $preUp = $null
+    if ($null -ne $Start -and $Start.Read) { $preUp = ($NowUtc - $Start.BootUtc).TotalMinutes }
+    $preBad = [System.Collections.ArrayList]::new()
+    $preLate = 0
+    $preFine = 0
+    foreach ($preS in @($Services.Items | Where-Object { $null -ne $_ })) {
+        $preV = Get-CLPreServiceVerdict -Service $preS -UptimeMin $preUp
+        if ($preV.Counts) { [void]$preBad.Add(@{ Name = [string]$preS.Name; Text = ('{0} ({1})' -f (Get-CLPrePlainName -Text $(if ($preS.DisplayName) { $preS.DisplayName } else { $preS.Name }) -Max 40), $preV.Why) }) }
+        elseif ($preV.Verdict -eq 'later' -or $preV.Verdict -eq 'starting') { $preLate++ }
+        elseif ($preV.Verdict -ne 'template') { $preFine++ }
+    }
+    $preNote = ''
+    if ($preFine -gt 0) { $preNote = (' ({0} that start only when needed or stop by themselves are not counted.)' -f $preFine) }
+    $preLim = Get-CLPreLimits
+    if ($preBad.Count -gt 0) {
+        $preNames = @($preBad | Select-Object -First $preLim.NamesShown | ForEach-Object { $_.Text })
+        $preMore = ''
+        if ($preBad.Count -gt $preNames.Count) { $preMore = (' and {0} more' -f ($preBad.Count - $preNames.Count)) }
+        $preLead = ('{0} services that Windows should have started do not run' -f $preBad.Count)
+        if ($preBad.Count -eq 1) { $preLead = 'One service that Windows should have started does not run' }
+        return (New-CLPreRow -Id 'services' -Key 'Services' -Tag 'WARN' -Text ('{0}: {1}{2}.{3}' -f $preLead, ($preNames -join ', '), $preMore, $preNote) -Sig (Get-CLPreSig -Text (@($preBad | ForEach-Object { $_.Name } | Sort-Object) -join '|')) -Hand $preHand)
+    }
+    if ($preLate -eq 1) { return (New-CLPreRow -Id 'services' -Key 'Services' -Tag 'INFO' -Text ('Windows started a few minutes ago and 1 of its services is still to start. W waits until the VM is quiet and reads again.{0}' -f $preNote) -Hand $preHand) }
+    if ($preLate -gt 1) { return (New-CLPreRow -Id 'services' -Key 'Services' -Tag 'INFO' -Text ('Windows started a few minutes ago and {0} of its services are still to start. W waits until the VM is quiet and reads again.{1}' -f $preLate, $preNote) -Hand $preHand) }
+    return (New-CLPreRow -Id 'services' -Key 'Services' -Tag 'OK' -Text ('Every service that Windows should have started runs.{0}' -f $preNote) -Hand $preHand)
+}
+
+function Get-CLPreClockRow {
+    # Pure. The clock against the domain. Windows refuses sign-ins when the two clocks differ by more than five minutes (the
+    # default of a domain; the domain's own policy can name another limit, which this page does not read).
+    param($Clock)
+    if ($null -eq $Clock) { return (New-CLPreUnreadRow -Id 'clock' -Key 'Clock' -Facts $Clock) }
+    if (-not $Clock.Read) {
+        $preWhy = [string]$Clock.Message
+        if ($preWhy) { $preWhy = ' (' + $preWhy.TrimEnd('.') + ')' }
+        return (New-CLPreRow -Id 'clock' -Key 'Clock' -Tag '??' -Text ('could not be compared with the domain{0}. If no domain controller answers, sign-ins with a domain account can fail too. R reads it again.' -f $preWhy) -Sig 'unread' -Open 'ClockSync')
+    }
+    if ($Clock.Role -eq 'none') { return (New-CLPreRow -Id 'clock' -Key 'Clock' -Tag 'INFO' -Text 'This computer is in no domain, so there is no domain controller to compare its clock with.' -Open 'ClockSync') }
+    if ($Clock.Role -eq 'dc') { return (New-CLPreRow -Id 'clock' -Key 'Clock' -Tag 'INFO' -Text 'This server is a domain controller: the other computers of the domain take their time from it. Run this check on them.' -Open 'ClockSync') }
+    $preLim = Get-CLPreLimits
+    $preOff = [Math]::Abs([double]$Clock.OffsetSec)
+    $preSay = Format-CLPreSpan -Seconds $preOff
+    if ($preOff -lt 2) { $preSay = 'less than 2 seconds' }
+    if ($preOff -ge $preLim.ClockFailSec) { return (New-CLPreRow -Id 'clock' -Key 'Clock' -Tag 'FAIL' -Text ('The clock differs from the domain ({0}) by {1}. A domain refuses sign-ins from 5 minutes apart (its default limit). Sync the clock now.' -f $Clock.Server, $preSay) -Sig 'off' -Open 'ClockSync') }
+    if ($preOff -ge $preLim.ClockWarnSec) { return (New-CLPreRow -Id 'clock' -Key 'Clock' -Tag 'WARN' -Text ('The clock differs from the domain ({0}) by {1}. A domain refuses sign-ins from 5 minutes apart (its default limit): sync the clock now.' -f $Clock.Server, $preSay) -Sig 'drift' -Open 'ClockSync') }
+    return (New-CLPreRow -Id 'clock' -Key 'Clock' -Tag 'OK' -Text ('The clock agrees with the domain ({0}): {1} apart.' -f $Clock.Server, $preSay) -Open 'ClockSync')
+}
+
+function Get-CLPrePeopleRow {
+    # Pure. Somebody else who is still signed in.
+    param($People)
+    if ($null -eq $People -or -not $People.Read) { return (New-CLPreUnreadRow -Id 'people' -Key 'Signed in' -Facts $People) }
+    $preAll = @($People.Others | Where-Object { $null -ne $_ })
+    if ($preAll.Count -eq 0) { return (New-CLPreRow -Id 'people' -Key 'Signed in' -Tag 'OK' -Text 'Nobody else is signed in.' -Open 'RemoteDesktop') }
+    $preNames = @($preAll | Select-Object -First (Get-CLPreLimits).NamesShown | ForEach-Object { '{0} ({1})' -f (Get-CLPrePlainName -Text $_.Who -Max 40), $_.State })
+    $preMore = ''
+    if ($preAll.Count -gt $preNames.Count) { $preMore = (' and {0} more' -f ($preAll.Count - $preNames.Count)) }
+    return (New-CLPreRow -Id 'people' -Key 'Signed in' -Tag 'WARN' -Text ('Also signed in: {0}{1}. Their programs use memory, and they can change things while you present.' -f ($preNames -join ', '), $preMore) -Sig (Get-CLPreSig -Text (@($preAll | ForEach-Object { [string]$_.Who } | Sort-Object) -join '|')) -Open 'RemoteDesktop')
+}
+
+function Get-CLPreScreenRow {
+    # Pure. When Windows locks the screen or switches it off. A lock inside LockSoonMin minutes is worth a look: it asks for
+    # the password in front of the customer. With the machine inactivity limit set, Windows also locks when the screen
+    # saver starts and when the display switches off (Microsoft's note on that policy), so those two count as locks then.
+    param($Screen)
+    $preHand = 'Lock: Local Security Policy (secpol.msc) > Local Policies > Security Options > "Interactive logon: Machine inactivity limit". Screen saver: Settings > Personalization > Lock screen > Screen saver. Display: Settings > System > Power.'
+    if ($null -eq $Screen -or -not $Screen.Read) { return (New-CLPreUnreadRow -Id 'screen' -Key 'Screen' -Facts $Screen -Hand $preHand) }
+    $preLim = Get-CLPreLimits
+    $preParts = [System.Collections.ArrayList]::new()
+    $preLocks = @()
+    $preLimit = ($Screen.LockSec -gt 0)
+    if ($preLimit) { [void]$preParts.Add(('Windows locks after {0} without input' -f (Format-CLPreSpan -Seconds $Screen.LockSec))); $preLocks += [long]$Screen.LockSec }
+    if ($Screen.SaverSec -gt 0) {
+        if ($Screen.SaverSecure) { [void]$preParts.Add(('the screen saver starts after {0} and asks for the password' -f (Format-CLPreSpan -Seconds $Screen.SaverSec))); $preLocks += [long]$Screen.SaverSec }
+        elseif ($preLimit) { [void]$preParts.Add(('the screen saver starts after {0}, and Windows locks then too' -f (Format-CLPreSpan -Seconds $Screen.SaverSec))); $preLocks += [long]$Screen.SaverSec }
+        else { [void]$preParts.Add(('the screen saver starts after {0} and does not ask for the password' -f (Format-CLPreSpan -Seconds $Screen.SaverSec))) }
+    }
+    if ($Screen.IdleSec -gt 0) { [void]$preParts.Add(('an idle Remote Desktop session is disconnected after {0}' -f (Format-CLPreSpan -Seconds $Screen.IdleSec))); $preLocks += [long]$Screen.IdleSec }
+    if ($null -eq $Screen.DisplaySec) { [void]$preParts.Add('when the display switches off could not be read') }
+    elseif ($Screen.DisplaySec -gt 0 -and $preLimit) { [void]$preParts.Add(('the display switches off after {0}, and Windows locks then too' -f (Format-CLPreSpan -Seconds $Screen.DisplaySec))); $preLocks += [long]$Screen.DisplaySec }
+    elseif ($Screen.DisplaySec -gt 0) { [void]$preParts.Add(('the display switches off after {0}' -f (Format-CLPreSpan -Seconds $Screen.DisplaySec))) }
+    else { [void]$preParts.Add('the display is never switched off') }
+    if ($preLocks.Count -eq 0) { $preParts.Insert(0, 'No timer that locks the screen is set') }
+    $preT = ($preParts -join '; ') + '.'
+    $preT = $preT.Substring(0, 1).ToUpperInvariant() + $preT.Substring(1)
+    $preSoon = @($preLocks | Where-Object { $_ -lt $preLim.LockSoonMin * 60 })
+    if ($preSoon.Count -gt 0) { return (New-CLPreRow -Id 'screen' -Key 'Screen' -Tag 'WARN' -Text ($preT + (' The first of these comes in less than {0} minutes: it can happen while you talk and nobody touches the VM.' -f $preLim.LockSoonMin)) -Sig 'soon' -Hand $preHand) }
+    if ($null -eq $Screen.DisplaySec) { return (New-CLPreRow -Id 'screen' -Key 'Screen' -Tag '??' -Text ($preT + ' R reads it again.') -Sig 'unread' -Hand $preHand) }
+    return (New-CLPreRow -Id 'screen' -Key 'Screen' -Tag 'INFO' -Text $preT -Hand $preHand)
+}
+
+function Get-CLPreRows {
+    # Pure. Every line of the page, in its order, from the facts read so far. The scan line needs the scheduled tasks too:
+    # it says "reading..." until they are there, so that it never shows the estimate first and the exact time a moment later.
+    param([System.Collections.IDictionary]$Facts, [datetime]$NowUtc)
+    $preLocal = $NowUtc.ToLocalTime()
+    $preScan = $Facts['Defender']
+    if ($null -eq $Facts['Jobs']) { $preScan = $null }
+    return , @(
+        (Get-CLPreStartRow -Start $Facts['Start'] -NowUtc $NowUtc),
+        (Get-CLPreRestartRow -Restart $Facts['Restart']),
+        (Get-CLPreUpdateRow -Updates $Facts['Updates'] -Now $preLocal),
+        (Get-CLPreDefenderRow -Defender $preScan -Now $preLocal -Jobs $Facts['Jobs']),
+        (Get-CLPreJobRow -Jobs $Facts['Jobs'] -Now $preLocal),
+        (Get-CLPreBusyRow -Busy $Facts['Busy']),
+        (Get-CLPreServiceRow -Services $Facts['Services'] -Start $Facts['Start'] -NowUtc $NowUtc),
+        (Get-CLPreClockRow -Clock $Facts['Clock']),
+        (Get-CLPrePeopleRow -People $Facts['People']),
+        (Get-CLPreScreenRow -Screen $Facts['Screen'])
+    )
+}
+
+function Get-CLPreResultRow {
+    # Pure. The first line of the page: READY, or how many things to look at. READY only when every line was read; it never
+    # says that nothing will happen.
+    param([object[]]$Rows)
+    $preAll = @($Rows | Where-Object { $null -ne $_ })
+    if (@($preAll | Where-Object { $_.Pending }).Count -gt 0) { return (New-CLPreRow -Id 'result' -Key 'Result' -Tag 'INFO' -Text 'reading...' -Pending) }
+    $preLook = @($preAll | Where-Object { $_.Tag -eq 'WARN' -or $_.Tag -eq 'FAIL' })
+    $preOdd = @($preAll | Where-Object { $_.Tag -eq '??' })
+    $preTag = 'WARN'
+    if (@($preLook | Where-Object { $_.Tag -eq 'FAIL' }).Count -gt 0) { $preTag = 'FAIL' }
+    $preNot = ''
+    if ($preOdd.Count -gt 0) { $preNot = (' Not read: {0}.' -f (@($preOdd | ForEach-Object { $_.Key }) -join ', ')) }
+    if ($preLook.Count -eq 1) { return (New-CLPreRow -Id 'result' -Key 'Result' -Tag $preTag -Text ('1 thing to look at: {0}.{1}' -f $preLook[0].Key, $preNot)) }
+    if ($preLook.Count -gt 1) { return (New-CLPreRow -Id 'result' -Key 'Result' -Tag $preTag -Text ('{0} things to look at: {1}.{2}' -f $preLook.Count, (@($preLook | ForEach-Object { $_.Key }) -join ', '), $preNot)) }
+    if ($preOdd.Count -gt 0) { return (New-CLPreRow -Id 'result' -Key 'Result' -Tag '??' -Text ('Not everything could be read ({0}). What was read needs no look. R reads again.' -f (@($preOdd | ForEach-Object { $_.Key }) -join ', '))) }
+    return (New-CLPreRow -Id 'result' -Key 'Result' -Tag 'OK' -Text 'READY. Nothing on this page needs a look.')
+}
+
+# ---- the last result: the one file this page writes -----------------------------------------------------------------
+
+function Get-CLPreStatePath {
+    # Where the last result is kept: last-check.json in the toolbox's data folder (C:\ProgramData\CyberLAB, the folder above
+    # the saved changes; a self-test moves both with $script:CLChgRoot).
+    return [System.IO.Path]::Combine([System.IO.Path]::GetDirectoryName((Get-CLChgRoot).TrimEnd('\')), (Get-CLPreLimits).StateFile)
+}
+
+function Read-CLPreState {
+    # The last result. Other accounts can write in the data folder, so the file is not trusted: it is read only when it is
+    # small and exactly in the form this page writes, and nothing of it is ever shown but its time.
+    # -> @{ State 'none' | 'bad' | 'ok'; Utc; Lines (@{ <id> = @{ Tag; Sig } }) }. Never throws.
+    $preOut = [pscustomobject]@{ State = 'none'; Utc = $null; Lines = @{} }
+    try {
+        $prePath = Get-CLPreStatePath
+        if (-not [System.IO.File]::Exists($prePath)) { return $preOut }
+        $preOut.State = 'bad'
+        if ((New-Object System.IO.FileInfo($prePath)).Length -gt (Get-CLPreLimits).StateMaxBytes) { return $preOut }
+        $preDoc = ConvertFrom-Json -InputObject ([System.IO.File]::ReadAllText($prePath))
+        if ($null -eq $preDoc -or [string]$preDoc.Version -ne '1') { return $preOut }
+        $preUtc = ConvertTo-CLPreUtc -Text ([string]$preDoc.Utc)
+        if ($null -eq $preUtc -or $preUtc -gt (Get-CLPreNow).AddMinutes(5)) { return $preOut }
+        $preLines = @{}
+        foreach ($preL in @($preDoc.Lines)) {
+            $preId = [string]$preL.Id
+            if ($preId -cnotmatch '^[a-z]{2,12}$' -or @('OK', 'INFO', 'WARN', 'FAIL', '??') -cnotcontains [string]$preL.Tag -or [string]$preL.Sig -cnotmatch '^[a-z0-9,-]{0,64}$') { return $preOut }
+            $preLines[$preId] = @{ Tag = [string]$preL.Tag; Sig = [string]$preL.Sig }
+        }
+        $preOut.Utc = $preUtc
+        $preOut.Lines = $preLines
+        $preOut.State = 'ok'
+    } catch { $preOut.State = 'bad' }
+    return $preOut
+}
+
+function Save-CLPreState {
+    # Writes the result of this check over the last one: for every line its name, its mark and a fingerprint (never a name
+    # or a text from Windows). This is the only thing the page writes; it is no change of Windows, so there is nothing to
+    # put back. A self-test that has not chosen its own folder writes nothing. Never throws. -> @{ Saved; Path; Message }
+    param([object[]]$Rows, [datetime]$NowUtc)
+    $preOut = [pscustomobject]@{ Saved = $false; Path = ''; Message = '' }
+    try {
+        $preStop = Test-CLChgGuard
+        if ($preStop) { $preOut.Message = [string]$preStop; return $preOut }
+        $preOut.Path = Get-CLPreStatePath
+        $preDoc = [ordered]@{ Version = 1; Utc = $NowUtc.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", [System.Globalization.CultureInfo]::InvariantCulture)
+            Lines = @($Rows | Where-Object { $null -ne $_ } | ForEach-Object { [ordered]@{ Id = [string]$_.Id; Tag = [string]$_.Tag; Sig = [string]$_.Sig.ToLowerInvariant() } }) }
+        $preDir = [System.IO.Path]::GetDirectoryName($preOut.Path)
+        if (-not [System.IO.Directory]::Exists($preDir)) { [void][System.IO.Directory]::CreateDirectory($preDir) }
+        [System.IO.File]::WriteAllText($preOut.Path, (ConvertTo-Json -InputObject $preDoc -Depth 4), (New-Object System.Text.UTF8Encoding($false)))
+        $preOut.Saved = $true
+    } catch {
+        $preOut.Message = Get-CLSysErrorText -InputError $_
+        Write-CLPreLog -Message ('Last check: the result could not be kept: ' + $preOut.Message) -Level 'WARN'
+    }
+    return $preOut
+}
+
+function Compare-CLPreState {
+    # Pure. This check against the last one. New: lines that need a look now and did not last time, or are about something
+    # else now. Gone: lines that needed a look last time and do not any more.
+    # -> @{ Kind 'first' | 'bad' | 'same' | 'changed'; Utc; New (line names); Gone (line names) }
+    param($Old, [object[]]$Rows)
+    $preOut = [pscustomobject]@{ Kind = 'first'; Utc = $null; New = [string[]]@(); Gone = [string[]]@() }
+    if ($null -eq $Old -or $Old.State -eq 'none') { return $preOut }
+    if ($Old.State -ne 'ok') { $preOut.Kind = 'bad'; return $preOut }
+    $preOut.Utc = $Old.Utc
+    $preBad = @('WARN', 'FAIL', '??')
+    $preNew = @(); $preGone = @()
+    foreach ($preR in @($Rows | Where-Object { $null -ne $_ })) {
+        $preWas = $Old.Lines[[string]$preR.Id]
+        $preWasBad = ($null -ne $preWas -and $preBad -ccontains [string]$preWas.Tag)
+        $preIsBad = ($preBad -ccontains [string]$preR.Tag)
+        if ($preIsBad -and (-not $preWasBad -or [string]$preWas.Sig -ne ([string]$preR.Sig).ToLowerInvariant())) { $preNew += [string]$preR.Key }
+        elseif ($preWasBad -and -not $preIsBad) { $preGone += [string]$preR.Key }
+    }
+    $preOut.New = [string[]]$preNew
+    $preOut.Gone = [string[]]$preGone
+    $preOut.Kind = @('same', 'changed')[[int]($preNew.Count + $preGone.Count -gt 0)]
+    return $preOut
+}
+
+function Get-CLPreLastRow {
+    # Pure. The line "Last time" from Compare-CLPreState.
+    param($Compare, [datetime]$NowUtc)
+    if ($null -eq $Compare) { return $null }
+    if ($Compare.Kind -eq 'first') { return (New-CLPreRow -Id 'last' -Key 'Last time' -Tag 'INFO' -Text 'This is the first check on this computer, so there is nothing to compare with.') }
+    if ($Compare.Kind -eq 'bad') { return (New-CLPreRow -Id 'last' -Key 'Last time' -Tag 'INFO' -Text 'The result of the last check could not be read, so there is nothing to compare with.') }
+    $preWhen = ('{0}, {1} ago' -f (Format-CLPreWhen -Time $Compare.Utc.ToLocalTime() -Now $NowUtc.ToLocalTime()), (Format-CLPreSpan -Seconds ($NowUtc - $Compare.Utc).TotalSeconds))
+    if ($Compare.Kind -eq 'same') { return (New-CLPreRow -Id 'last' -Key 'Last time' -Tag 'INFO' -Text ('Same as last time ({0}).' -f $preWhen)) }
+    $preGone = ($Compare.Gone -join ', ')
+    if ($Compare.New.Count -eq 0) { return (New-CLPreRow -Id 'last' -Key 'Last time' -Tag 'INFO' -Text ('No longer on the list since last time ({0}): {1}.' -f $preWhen, $preGone)) }
+    $preT = ('New since last time ({0}): {1}.' -f $preWhen, ($Compare.New -join ', '))
+    if ($preGone) { $preT += (' No longer on the list since then: {0}.' -f $preGone) }
+    return (New-CLPreRow -Id 'last' -Key 'Last time' -Tag 'INFO' -Text $preT)
+}
+
+# ---- waiting until the VM is quiet ----------------------------------------------------------------------------------
+
+function Step-CLPreQuiet {
+    # Pure. One more look at the VM while W waits. -Run: @{ StartSec; ElapsedSec; QuietSinceSec; QuietSec; Sample; Unread;
+    # Done }, changed in place: quiet counts from the first quiet look and starts again at zero with every look that is not
+    # quiet (or could not be read); Done when it has lasted QuietSec seconds. -AtSec: the moment of this look in seconds
+    # of Get-CLPreUpSeconds (never the time of day, which can jump while W waits).
+    param([System.Collections.IDictionary]$Run, $Sample, [double]$AtSec)
+    $Run.Sample = $Sample
+    $Run.ElapsedSec = [int][Math]::Max(0, [Math]::Floor($AtSec - [double]$Run.StartSec))
+    if ($null -eq $Sample -or -not $Sample.Read) { $Run.Unread = [int]$Run.Unread + 1 } else { $Run.Unread = 0 }
+    if (Test-CLPreQuiet -Sample $Sample) { if ($null -eq $Run.QuietSinceSec) { $Run.QuietSinceSec = $AtSec } } else { $Run.QuietSinceSec = $null }
+    $Run.QuietSec = 0
+    if ($null -ne $Run.QuietSinceSec) { $Run.QuietSec = [int][Math]::Max(0, [Math]::Floor($AtSec - [double]$Run.QuietSinceSec)) }
+    $Run.Done = ($Run.QuietSec -ge (Get-CLPreLimits).QuietSec)
+}
+
+function Invoke-CLPreBeep {
+    # Seam. The sound of Windows for "done". A server often has no sound at all, so the page always says it in words too.
+    try { [System.Media.SystemSounds]::Beep.Play() } catch { }
+}
+
+function Set-CLPreClipboard {
+    # Seam. Puts a text on the clipboard. Throws when Windows refuses.
+    param([string]$Text)
+    Set-Clipboard -Value $Text -ErrorAction Stop
+}
+
+# ---- the page as text -----------------------------------------------------------------------------------------------
+
+function Get-CLPreBlindLines {
+    # Pure. What no page can read, said every time - also under READY.
+    '  -  Windows publishes no start time for its own maintenance (clean-up, Defender''s background scans, update checks). It starts when the VM has been idle for a while and is put off while somebody works. So this page shows what is planned and what waits; it cannot promise that nothing starts.'
+    '  -  If this VM runs on a lab platform such as CloudShare: when the platform suspends an idle environment is decided outside the VM, and nothing in Windows shows it. Look at the time left there.'
+}
+
+function Get-CLPreLines {
+    # Pure. The whole page as text lines: the panel draws them (wrapped under the value column) and classic prints them.
+    # -Data: the page's hashtable @{ Facts; Last; Saved; Wait; Classic; NowUtc }. While W waits, that is all the page shows.
+    # -ForCopy: without the list of keys.
+    param($Data, [switch]$ForCopy)
+    $preLim = Get-CLPreLimits
+    $preNow = $Data.NowUtc
+    if ($null -eq $preNow) { $preNow = Get-CLPreNow }
+    if ($null -ne $Data.Wait) {
+        $preW = $Data.Wait
+        'WAITING UNTIL THE VM IS QUIET'
+        ('Quiet means: processor at or under {0} %, disk queue at or under {1}, at least {2} % of memory free - for {3} seconds without a break. Any key stops waiting.' -f $preLim.QuietCpuPct, $preLim.QuietQueue, $preLim.QuietFreePct, $preLim.QuietSec)
+        ''
+        $preClock = ('{0:00}:{1:00}' -f [int][Math]::Floor([int]$preW.ElapsedSec / 60), ([int]$preW.ElapsedSec % 60))
+        if ($null -eq $preW.Sample) { Format-CLRdpRow -Tag 'INFO' -Key $preClock -Text 'reading...' }
+        elseif (-not $preW.Sample.Read) { Format-CLRdpRow -Tag '??' -Key $preClock -Text 'How busy the VM is could not be read this time.' }
+        elseif ($preW.QuietSec -gt 0 -or (Test-CLPreQuiet -Sample $preW.Sample)) { Format-CLRdpRow -Tag 'OK' -Key $preClock -Text ('Quiet for {0} of {1} seconds: {2}.' -f $preW.QuietSec, $preLim.QuietSec, (Get-CLPreBusyText -Sample $preW.Sample)) }
+        else { Format-CLRdpRow -Tag 'WARN' -Key $preClock -Text ('Busy: {0}. The {1} seconds start again when it is quiet.' -f (Get-CLPreBusyText -Sample $preW.Sample), $preLim.QuietSec) }
+        return
+    }
+    $preRows = Get-CLPreRows -Facts $Data.Facts -NowUtc $preNow
+    'RESULT'
+    $preTop = Get-CLPreResultRow -Rows $preRows
+    Format-CLRdpRow -Tag $preTop.Tag -Key $preTop.Key -Text $preTop.Text
+    $preLast = Get-CLPreLastRow -Compare $Data.Last -NowUtc $preNow
+    if ($null -ne $preLast -and -not $preTop.Pending) { Format-CLRdpRow -Tag $preLast.Tag -Key $preLast.Key -Text $preLast.Text }
+    ''
+    'THE NEXT TWO HOURS'
+    foreach ($preR in $preRows) { Format-CLRdpRow -Tag $preR.Tag -Key $preR.Key -Text $preR.Text }
+    ''
+    'WHAT THIS PAGE CANNOT SEE'
+    Get-CLPreBlindLines
+    if ($ForCopy) { return }
+    ''
+    'ACTIONS'
+    if ($Data.Classic) { '  O  Open the page that deals with a line (or see what to do in Windows)' } else { '  Enter  Open the page that deals with a line (or see what to do in Windows)' }
+    '  W  Wait until the VM has been quiet for a minute, then beep and read everything again'
+    '  C  Copy the result'
+    '  R  Read everything again'
+    ''
+    if ($Data.Saved) { ('This page changes no setting. It only keeps its last result, to compare with next time: {0}' -f $Data.Saved) }
+    else { 'This page changes no setting.' }
+}
+
+function Get-CLPreCopyText {
+    # Pure. The result as one text for the clipboard, with the computer's name and the time on top.
+    param($Data, [string]$Computer)
+    $preNow = $Data.NowUtc
+    if ($null -eq $preNow) { $preNow = Get-CLPreNow }
+    $preHead = ('CyberLAB Toolbox - last check before the demo - {0} - {1}' -f $Computer, $preNow.ToLocalTime().ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture))
+    return ((@($preHead, '') + @(Get-CLPreLines -Data $Data -ForCopy)) -join "`r`n")
+}
+
+function Get-CLPreOpenItems {
+    # Pure. The menu of key Enter (O in the classic form): one item per line that was read or tried, with what Enter does there.
+    # -> menu items (Tag 'row:<id>'); -Homes: @{ <action name> = its place in the menus }.
+    param([object[]]$Rows, [System.Collections.IDictionary]$Homes)
+    $preKeys = '1234567890'
+    $preN = 0
+    foreach ($preR in @($Rows | Where-Object { $null -ne $_ -and -not $_.Pending })) {
+        $preMark = @{ 'OK' = 'fine'; 'INFO' = 'for your information'; 'WARN' = 'look'; 'FAIL' = 'look'; '??' = 'not read' }[[string]$preR.Tag]
+        $preDo = 'The toolbox has no page for this line. Enter shows what to do in Windows.'
+        if ($preR.Open) {
+            $preHome = [string]$preR.Open
+            if ($null -ne $Homes -and $Homes.Contains($preHome)) { $preHome = [string]$Homes[$preHome] }
+            $preDo = ('Opens {0}.' -f $preHome)
+        }
+        @{ Hotkey = [string]$preKeys[[Math]::Min($preN, 9)]; Label = ('{0}: {1}' -f $preR.Key, $preMark); Tag = ('row:' + $preR.Id); Description = ($preDo + ' ' + $preR.Text) }
+        $preN++
+    }
+}
+
+# ==== SCREENS (UI API only) ====
+# One page and the flows behind its keys. The key blocks run inside the page (dynamic scope), so every variable here starts
+# with pre, and the page keeps its data in ONE hashtable: @{ Facts; Last; Saved; Wait; Classic; NowUtc }. The blocks write
+# nothing to the pipeline: the panel closes on an output of 'close'.
+
+function Add-CLPreContent {
+    # Render of the page: the text of Get-CLPreLines, every row wrapped under its value. Returns the rows it needs, so the
+    # panel can scroll.
+    param($Canvas, $Rect, $Data)
+    $preWide = [Math]::Max(1, [Math]::Min(100, $Rect.W - 2))
+    $preCol = 22
+    if ($preWide -lt 50) { $preCol = 7 }
+    $preRow = 0
+    foreach ($preLine in @(Get-CLPreLines -Data $Data)) {
+        $preText = [string]$preLine
+        $preHang = 0
+        if ($preText.StartsWith('[')) { $preHang = $preCol } elseif ($preText.StartsWith('  ')) { $preHang = 5 }
+        foreach ($prePart in @(Format-CLWrap -Text $preText -Width $preWide -HangIndent $preHang)) {
+            $preRow++
+            if ($preRow -gt $Rect.H) { continue }                # counted, not drawn: the panel asks again with more rows
+            $preY = $Rect.Y + $preRow - 1
+            Set-CLText -Canvas $Canvas -X ($Rect.X + 1) -Y $preY -Text $prePart -MaxWidth $preWide
+            Add-CLTextLineColors -Canvas $Canvas -X ($Rect.X + 1) -Y $preY -Text $prePart -MaxWidth $preWide
+            if ($prePart.StartsWith('[WARN]')) { Set-CLText -Canvas $Canvas -X ($Rect.X + 1) -Y $preY -Text '[WARN]' -Fg $script:CLTheme.WarningFg -Bg $script:CLTheme.WarningBg -MaxWidth $preWide }
+        }
+    }
+    return $preRow
+}
+
+function Update-CLPrePage {
+    # Reads everything again, line by line onto the page, then compares with the last result and keeps the new one.
+    param($Page)
+    $prePg = $Page
+    $prePg.Facts = New-CLPreFacts
+    $prePg.Last = $null
+    $prePg.NowUtc = $null
+    Update-CLPanelPaint
+    if ($script:CLMode -ne 'tui') { Show-CLBusy -Text 'Reading what can interrupt the next two hours. That takes a few seconds...' }
+    $preFacts = $prePg.Facts
+    [void](Invoke-CLQuietCall { Update-CLPreFacts -Facts $preFacts -After { Update-CLPanelPaint } })
+    $prePg.NowUtc = Get-CLPreNow
+    $preRows = Get-CLPreRows -Facts $preFacts -NowUtc $prePg.NowUtc
+    $preKept = $null
+    if (@($preRows | Where-Object { $_.Pending }).Count -eq 0) {
+        $prePg.Last = Compare-CLPreState -Old (Read-CLPreState) -Rows $preRows
+        $preKept = Save-CLPreState -Rows $preRows -NowUtc $prePg.NowUtc
+    }
+    $prePg.Saved = ''
+    if ($null -ne $preKept -and $preKept.Saved) { $prePg.Saved = [string]$preKept.Path }
+    Update-CLPanelPaint
+}
+
+function Invoke-CLPreOpenFlow {
+    # Key Enter (O in the classic form). A menu of the lines; the chosen one opens the page of the toolbox that deals with it,
+    # or says what to do in Windows when there is no such page. Afterwards the page reads again.
+    param($Page)
+    $prePg = $Page
+    $preNow = $prePg.NowUtc
+    if ($null -eq $preNow) { $preNow = Get-CLPreNow }
+    $preRows = Get-CLPreRows -Facts $prePg.Facts -NowUtc $preNow
+    $preHomes = @{ ClockSync = 'Sync the clock now (it asks first)'; RestartNow = 'Restart now (it asks first)' }
+    foreach ($preName in @('Overview', 'AgentCheck', 'RemoteDesktop')) { $preHomes[$preName] = Get-CLAreaHomeText -Tag $preName }
+    $preItems = @(Get-CLPreOpenItems -Rows $preRows -Homes $preHomes)
+    if ($preItems.Count -eq 0) { return }
+    $preFirst = 0
+    for ($preN = 0; $preN -lt $preItems.Count; $preN++) { if ($preItems[$preN].Label -like '*: look') { $preFirst = $preN; break } }
+    $prePick = Show-CLMenu -Title 'Which line?' -Items $preItems -Selected $preFirst -Footer 'Enter opens the page that deals with the line.'
+    if ($null -eq $prePick -or $prePick -eq 'quit') { return }
+    $preRow = @($preRows | Where-Object { ('row:' + $_.Id) -eq [string]$prePick }) | Select-Object -First 1
+    if ($null -eq $preRow) { return }
+    $preOpen = [string]$preRow.Open
+    if (-not $preOpen) {
+        Show-CLMessage -Title ([string]$preRow.Key) -Kind Info -Lines @([string]$preRow.Text, '', 'The toolbox has no page for this. In Windows:', [string]$preRow.Hand)
+        return
+    }
+    if ($preOpen -eq 'ClockSync') { $null = Invoke-CLGeoSyncFlow }
+    elseif (-not (Invoke-CLAreaAction -Name $preOpen)) { $null = Invoke-CLToolboxAction -Name $preOpen }
+    if ($script:RestartRequested) { return }
+    Update-CLPrePage -Page $prePg
+}
+
+function Wait-CLPreTick {
+    # Waits -Ms milliseconds, or less when a key is pressed. -> $true when a key is waiting (the person wants to stop).
+    param([int]$Ms)
+    $preWatch = [System.Diagnostics.Stopwatch]::StartNew()
+    while ($preWatch.ElapsedMilliseconds -lt $Ms) {
+        if (Test-CLKeyWaiting) { return $true }
+        Start-Sleep -Milliseconds 80
+    }
+    return (Test-CLKeyWaiting)
+}
+
+function Invoke-CLPreWait {
+    # Key W. Looks at the VM every few seconds, with the counter on the page, until it has been quiet for a minute (then a beep
+    # and a message), a key is pressed, or -Minutes are over. The classic form cannot see a key, so it waits a shorter time
+    # and prints the counter as one line per look. Afterwards the page reads everything again: what it showed is as old as
+    # the wait was long.
+    param($Page, [double]$Minutes = 0)
+    $prePg = $Page
+    $preLim = Get-CLPreLimits
+    if ($Minutes -le 0) { $Minutes = $preLim.WaitMaxMin }
+    if ($script:CLMode -ne 'tui') {
+        $Minutes = [Math]::Min($preLim.WaitClassicMin, $Minutes)
+        Write-CLClassicText -Text ('  Waiting until the VM has been quiet for a minute, at most {0} minutes...' -f $Minutes)
+    }
+    $preRun = @{ StartSec = (Get-CLPreUpSeconds); ElapsedSec = 0; QuietSinceSec = $null; QuietSec = 0; Sample = $null; Unread = 0; Done = $false }
+    $prePg.Wait = $preRun
+    $preKey = $false
+    Clear-CLKeyBuffer
+    try {
+        Update-CLPanelPaint
+        while ($true) {
+            $preLook = Invoke-CLQuietCall { Get-CLPreBusyFacts }
+            $preSample = $preLook.Result
+            if ($null -eq $preSample -or $null -eq $preSample.PSObject.Properties['Read']) { $preSample = [pscustomobject]@{ Read = $false; Message = [string]$preLook.ErrorText } }
+            Step-CLPreQuiet -Run $preRun -Sample $preSample -AtSec (Get-CLPreUpSeconds)
+            Update-CLPanelPaint
+            if ($script:CLMode -ne 'tui') { Write-CLClassicText -Text ('  ' + [string](@(Get-CLPreLines -Data $prePg) | Select-Object -Last 1)) }
+            if ($preRun.Done -or $preRun.Unread -ge $preLim.UnreadMax -or $preRun.ElapsedSec -ge $Minutes * 60) { break }
+            if (Wait-CLPreTick -Ms ($preLim.SampleSec * 1000)) { $preKey = $true; break }
+        }
+    } finally {
+        $prePg.Wait = $null
+        Clear-CLKeyBuffer
+    }
+    if ($preRun.Done) {
+        Invoke-CLPreBeep
+        Show-CLMessage -Title 'The VM is quiet' -Kind Success -Lines @(('It has been quiet for a minute: {0}.' -f (Get-CLPreBusyText -Sample $preRun.Sample)), '', 'The page now reads everything again.')
+    }
+    elseif (-not $preKey -and $preRun.Unread -ge $preLim.UnreadMax) { Show-CLMessage -Title 'Waiting stopped' -Kind Warning -Lines @('Windows did not say how busy the VM is, three times in a row, so the toolbox stopped waiting.', [string](Get-CLSysValue -Object $preRun.Sample -Name 'Message')) }
+    elseif (-not $preKey) { Show-CLMessage -Title 'Still busy' -Kind Warning -Lines @(('The VM was not quiet for a whole minute in {0} minutes.' -f $Minutes), 'Task Manager (Ctrl+Shift+Esc) shows which program keeps it busy. W waits again.') }
+    Update-CLPrePage -Page $prePg
+}
+
+function Invoke-CLPreCopy {
+    # Key C. The result as text on the clipboard.
+    param($Page)
+    $preText = Get-CLPreCopyText -Data $Page -Computer ([string]$env:COMPUTERNAME)
+    $preDid = Invoke-CLQuietCall { Set-CLPreClipboard -Text $preText }
+    if ($preDid.Ok) { Show-CLMessage -Title 'Copied' -Kind Success -Lines @('The result is on the clipboard: paste it anywhere with Ctrl+V.') }
+    else { Show-CLMessage -Title 'Not copied' -Kind Error -Lines @('The result could not be copied to the clipboard.', [string]$preDid.ErrorText) }
+}
+
+function Get-CLPreKeys {
+    # The page's keys. $preData is the page's hashtable where the blocks run. The full-screen form opens a line with Enter;
+    # in the classic form Enter goes back, so the letter O does it there. The key bar of the full-screen form gets short
+    # words: with the longer ones a window of 80 columns has no room for the word beside Enter (the page lists every key
+    # with a whole sentence under ACTIONS).
+    $preKeys = [ordered]@{}
+    $preWords = @('Open a line', 'Wait until quiet')
+    if ($script:CLMode -eq 'tui') { $preWords = @('Open', 'Wait') }
+    $preOpen = @{ Label = $preWords[0]; Action = { [void](Invoke-CLPreOpenFlow -Page $preData); if ($script:RestartRequested) { 'close' } } }
+    if ($script:CLMode -eq 'tui') { $preKeys['Enter'] = $preOpen } else { $preKeys['O'] = $preOpen }
+    $preKeys['W'] = @{ Label = $preWords[1]; Action = { [void](Invoke-CLPreWait -Page $preData) } }
+    $preKeys['C'] = @{ Label = 'Copy'; Action = { [void](Invoke-CLPreCopy -Page $preData) } }
+    $preKeys['R'] = @{ Label = 'Read again'; Action = { Clear-CLTimedCoolOff; [void](Update-CLPrePage -Page $preData) } }
+    return $preKeys
+}
+
+function Show-CLPreScreen {
+    # The page 'Last check before the demo' (menu Security and demo set-up, -Run LastCheck). It reads when it opens.
+    Clear-CLTimedCoolOff
+    $preData = @{ Facts = (New-CLPreFacts); Last = $null; Saved = ''; Wait = $null; Classic = ($script:CLMode -ne 'tui'); NowUtc = $null }
+    Show-CLPanelScreen -Title 'Last check before the demo' -Keys (Get-CLPreKeys) `
+        -Render { param($c, $r) Add-CLPreContent -Canvas $c -Rect $r -Data $preData } `
+        -ClassicLines {
+            if ($script:RestartRequested) { 'You chose to restart this computer: press Enter to leave this page.' }
+            else { Get-CLPreLines -Data $preData }
+        } `
+        -OnOpen { [void](Update-CLPrePage -Page $preData) }
+}
+
+# =============================================================================
+#  src/80-eventwatch.ps1 - CyberLAB Toolbox: Event watch (more ideas, idea 3)
+# -----------------------------------------------------------------------------
+#  "Did Windows record it?" One page that shows what THIS computer wrote to its
+#  event logs in the last 5, 15 or 60 minutes, newest first, one plain line per
+#  event, and that says for every kind of event that Windows does not record now
+#  where that is switched on. Menu Security and demo set-up > 6, -Run EventWatch,
+#  entry Show-CLEvwScreen.
+#
+#  It only reads. It never clears a log, never changes a log's size or any
+#  setting. What Windows records now is read with the readers of "Security
+#  logging for SIEM" (src/69-audit.ps1); its tables are not copied here.
+#
+#  ONE table (Get-CLEvwKindTable) holds every kind of event the page knows: the
+#  log, the event numbers, the words of the line, and the Windows setting that
+#  makes Windows record it. The numbers and fields were measured on real servers,
+#  Server 2022 and 2025 (tests/dev-tools/ps/events.ps1 reads them again); an
+#  event without words of its own shows Windows' own text, never a guess.
+#
+#  Conventions:
+#  - Core half: no screens, no prompts, never throws. "Pure" = made-up data in,
+#    no system call. "Seam" = the one function that makes one kind of system call.
+#  - The event logs are read in a worker with a time limit (Invoke-CLEvwWorker):
+#    the Security log can be large. The functions marked "complete in itself"
+#    run inside that worker, where no other toolbox function exists.
+#  - Items in lists never carry an Ok property.
+#  - Only function definitions at file level; private helpers use the CLEvw noun
+#    prefix, variables the evw prefix.
+# =============================================================================
+
+# ==== CORE (no UI) ====
+
+function Write-CLEvwLog {
+    # Logs through Write-CLLog (src/40-toolbox.ps1) when it is loaded. Never throws. No event text is ever logged.
+    param([string]$Message, [string]$Level = 'INFO')
+    try {
+        if (Test-Path -LiteralPath 'function:Write-CLLog') { Write-CLLog -Message ('Event watch: ' + $Message) -Level $Level }
+    } catch {
+        # logging must never break a page
+    }
+}
+
+function Get-CLEvwLimits {
+    # Pure. Windows: the minutes the time key steps through. RawMax: events read per log at most (the newest). RowsMax:
+    # lines shown at most. LogMs / FactsMs / ReadSec: time for the events of one log, for each of its two ends, and for
+    # the whole read. PollLogMs / PollFactsMs / PollSec: the same for one round of the live follow. SpareMs: how much
+    # earlier than the whole time the worker itself stops asking, so that what it has read still comes back (five
+    # logs that each use all of their own time would need more than the whole time).
+    # ClockSec: from how many seconds on a change of the clock is named.
+    return [pscustomobject]@{
+        Windows = [int[]]@(5, 15, 60); Minutes = 15; RawMax = 1000; RowsMax = 200; LogMs = 8000; FactsMs = 3000; ReadSec = 45; PollLogMs = 1500; PollFactsMs = 500; PollSec = 10; SpareMs = 3000
+        FollowMinutes = 30; ClassicFollowSec = 60; ClockSec = 60; SettingsMs = 15000; RoleSec = 15; FieldMax = 120
+    }
+}
+
+function Get-CLEvwKindTable {
+    # Pure. THE table of the kinds of event this page knows, as ONE array (assign it; @() would nest it).
+    # Row: Key; Name (the kind in words); Log; Ids (empty = every event of that log); Provider (only where a number is
+    # not unique in its log); FailureOnly (only the events Windows marks as a failure);
+    # Need: what makes Windows record it - 'audit' (the audit setting Sub, GUID code Code, group Area, Bit 1 = success,
+    #   2 = failure), 'script' (PowerShell script-block logging), 'channel' (the log itself must be switched on) or
+    #   'always';
+    # Also / AlsoSub / AlsoText: a second audit setting (GUID code, name) that writes the same event number for a part
+    #   of the cases, and that part in words; DcOnly: only a domain controller ever writes this event;
+    # Only: 'Field=Value' - an event of these numbers belongs to the kind only when that field has that value;
+    # Extra: a second condition, in words; Who: the field a filter by name uses; Words: event number -> the line (0 =
+    # any other number). In a line {Field} is a field of the event, {=Name} a value that Get-CLEvwToken works out, and a
+    # part in [ ] is left out when one of its values is empty.
+    # Where a setting is switched on is NOT in this table: Get-CLEvwSwitch works it out from the toolbox's own tables,
+    # so a row cannot name a switch that the toolbox does not have.
+    $evwSec = 'Security'
+    $evwDefs = @(
+        @{ Key = 'signin'; Name = 'A sign-in'; Log = $evwSec; Ids = @(4624); Need = 'audit'; Sub = 'Logon'; Code = '9215'; Area = 'Logon/Logoff'; Bit = 1; Who = 'TargetUserName'
+            Words = @{ 4624 = '{=Target} signed in[ from {=From}][ ({=Kind})]' } },
+        @{ Key = 'failed'; Name = 'A failed sign-in'; Log = $evwSec; Ids = @(4625); Need = 'audit'; Sub = 'Logon'; Code = '9215'; Area = 'Logon/Logoff'; Bit = 2; Who = 'TargetUserName'
+            Also = '9217'; AlsoSub = 'Account Lockout'; AlsoText = 'failed sign-ins to an account that is locked out'
+            Words = @{ 4625 = 'sign-in of {=Target} FAILED[ from {=From}][ ({=Kind})][: {=Why}]' } },
+        @{ Key = 'krbfail'; Name = 'A failed sign-in to the domain (Kerberos)'; Log = $evwSec; Ids = @(4771); Need = 'audit'; Sub = 'Kerberos Authentication Service'; Code = '9242'; Area = 'Account Logon'; Bit = 2; Who = 'TargetUserName'; DcOnly = $true
+            Words = @{ 4771 = 'sign-in of {TargetUserName} to the domain FAILED[ from {=From}][: {=Why}]' } },
+        @{ Key = 'ntlmfail'; Name = 'A failed password check (NTLM)'; Log = $evwSec; Ids = @(4776); FailureOnly = $true; Need = 'audit'; Sub = 'Credential Validation'; Code = '923F'; Area = 'Account Logon'; Bit = 2; Who = 'TargetUserName'
+            Words = @{ 4776 = 'password check of {TargetUserName} FAILED[ from the computer {Workstation}][: {=Why}]' } },
+        @{ Key = 'process'; Name = 'A program started'; Log = $evwSec; Ids = @(4688); Need = 'audit'; Sub = 'Process Creation'; Code = '922B'; Area = 'Detailed Tracking'; Bit = 1; Who = 'SubjectUserName'
+            Words = @{ 4688 = '{=Program} started by {=Subject}' } },
+        @{ Key = 'account'; Name = 'A user account changed'; Log = $evwSec; Ids = @(4720, 4722, 4723, 4724, 4725, 4726, 4738, 4740, 4767, 4781); Need = 'audit'; Sub = 'User Account Management'; Code = '9235'; Area = 'Account Management'; Bit = 1; Who = 'TargetUserName'
+            Words = @{ 4720 = 'new user {=Target} created by {=Subject}'; 4722 = 'user {=Target} switched on by {=Subject}'; 4723 = '{=Subject} tried to change the password of {=Target}'
+                4724 = '{=Subject} tried to set a new password for {=Target}'; 4725 = 'user {=Target} switched off by {=Subject}'; 4726 = 'user {=Target} deleted by {=Subject}'
+                4738 = 'user {=Target} changed by {=Subject}'; 4740 = 'user {TargetUserName} was locked out[ (the sign-in attempts came from the computer {TargetDomainName})]'
+                4767 = 'user {=Target} unlocked by {=Subject}'; 4781 = 'account {OldTargetUserName} renamed to {NewTargetUserName} by {=Subject}' } },
+        @{ Key = 'group'; Name = 'A group changed'; Log = $evwSec; Ids = @(4727, 4728, 4729, 4730, 4731, 4732, 4733, 4734, 4735, 4737, 4754, 4755, 4756, 4757, 4758, 4764); Need = 'audit'; Sub = 'Security Group Management'; Code = '9237'; Area = 'Account Management'; Bit = 1; Who = 'TargetUserName'
+            Words = @{ 4727 = 'new group {=Target} created by {=Subject}'; 4731 = 'new group {=Target} created by {=Subject}'; 4754 = 'new group {=Target} created by {=Subject}'
+                4728 = '{=Member} added to the group {=Target} by {=Subject}'; 4732 = '{=Member} added to the group {=Target} by {=Subject}'; 4756 = '{=Member} added to the group {=Target} by {=Subject}'
+                4729 = '{=Member} removed from the group {=Target} by {=Subject}'; 4733 = '{=Member} removed from the group {=Target} by {=Subject}'; 4757 = '{=Member} removed from the group {=Target} by {=Subject}'
+                4730 = 'group {=Target} deleted by {=Subject}'; 4734 = 'group {=Target} deleted by {=Subject}'; 4758 = 'group {=Target} deleted by {=Subject}'
+                4735 = 'group {=Target} changed by {=Subject}'; 4737 = 'group {=Target} changed by {=Subject}'; 4755 = 'group {=Target} changed by {=Subject}'
+                4764 = 'type of the group {=Target} changed by {=Subject}' } },
+        @{ Key = 'service'; Name = 'A service installed (System log)'; Log = 'System'; Ids = @(7045); Provider = 'Service Control Manager'; Need = 'always'
+            Words = @{ 7045 = 'new service installed[: {ServiceName}]' } },
+        @{ Key = 'servicesec'; Name = 'A service installed (Security log)'; Log = $evwSec; Ids = @(4697); Need = 'audit'; Sub = 'Security System Extension'; Code = '9211'; Area = 'System'; Bit = 1; Who = 'ServiceName'
+            Words = @{ 4697 = 'new service {ServiceName} installed by {=Subject}' } },
+        @{ Key = 'task'; Name = 'A scheduled task made or changed'; Log = $evwSec; Ids = @(4698, 4699, 4700, 4701, 4702); Need = 'audit'; Sub = 'Other Object Access Events'; Code = '9227'; Area = 'Object Access'; Bit = 1; Who = 'TaskName'
+            Words = @{ 4698 = 'scheduled task {TaskName} created by {=Subject}'; 4699 = 'scheduled task {TaskName} deleted by {=Subject}'; 4700 = 'scheduled task {TaskName} switched on by {=Subject}'
+                4701 = 'scheduled task {TaskName} switched off by {=Subject}'; 4702 = 'scheduled task {TaskName} changed by {=Subject}' } },
+        @{ Key = 'firewall'; Name = 'A firewall rule changed (firewall log)'; Log = 'Microsoft-Windows-Windows Firewall With Advanced Security/Firewall'; Ids = @(); Need = 'channel'
+            # Server 2022 writes 2004 to 2006 and 2033; Server 2025 writes 2097, 2099, 2052 and 2059 (it also declares 2071 and 2073)
+            Words = @{ 2004 = 'a firewall rule was added[: {=Rule}]'; 2071 = 'a firewall rule was added[: {=Rule}]'; 2097 = 'a firewall rule was added[: {=Rule}]'
+                2005 = 'a firewall rule was changed[: {=Rule}]'; 2073 = 'a firewall rule was changed[: {=Rule}]'; 2099 = 'a firewall rule was changed[: {=Rule}]'
+                2006 = 'a firewall rule was deleted[: {=Rule}]'; 2052 = 'a firewall rule was deleted[: {=Rule}]'; 2033 = 'all firewall rules were deleted'; 2059 = 'all firewall rules were deleted'
+                0 = '{=Text}' } },
+        @{ Key = 'firewallsec'; Name = 'A firewall rule changed (Security log)'; Log = $evwSec; Ids = @(4946, 4947, 4948); Need = 'audit'; Sub = 'MPSSVC Rule-Level Policy Change'; Code = '9232'; Area = 'Policy Change'; Bit = 1; Who = 'RuleName'
+            Words = @{ 4946 = 'a firewall rule was added[: {=Rule}]'; 4947 = 'a firewall rule was changed[: {=Rule}]'; 4948 = 'a firewall rule was deleted[: {=Rule}]' } },
+        @{ Key = 'share'; Name = 'A shared folder reached'; Log = $evwSec; Ids = @(5140); Need = 'audit'; Sub = 'File Share'; Code = '9224'; Area = 'Object Access'; Bit = 1; Who = 'SubjectUserName'
+            Words = @{ 5140 = '{=Subject} connected to the shared folder {=Share}[ from {=From}]' } },
+        @{ Key = 'sharefile'; Name = 'A file in a shared folder reached (detailed file sharing)'; Log = $evwSec; Ids = @(5145); Need = 'audit'; Sub = 'Detailed File Share'; Code = '9244'; Area = 'Object Access'; Bit = 1; Who = 'SubjectUserName'
+            Words = @{ 5145 = '{=Subject} reached[ {=ShareItem} in] the shared folder {=Share}[ from {=From}]' } },
+        @{ Key = 'file'; Name = 'A file read, changed or deleted'; Log = $evwSec; Ids = @(4663); Need = 'audit'; Sub = 'File System'; Code = '921D'; Area = 'Object Access'; Bit = 1; Who = 'SubjectUserName'
+            Extra = 'Windows records this only for folders that carry an auditing entry'; Only = 'ObjectType=File'
+            Words = @{ 4663 = '{=Subject} {=Access} {ObjectName}[ with {=Tool}]' } },
+        @{ Key = 'defender'; Name = 'Microsoft Defender found or blocked something'; Log = 'Microsoft-Windows-Windows Defender/Operational'; Ids = @(1116, 1117, 5001); Need = 'channel'
+            Words = @{ 1116 = 'Defender found malware or unwanted software[: {Threat Name}]'; 1117 = 'Defender acted on what it found[: {Action Name}][ ({Threat Name})]'
+                5001 = 'Defender real-time protection was switched off' } },
+        @{ Key = 'powershell'; Name = 'A PowerShell command recorded'; Log = 'Microsoft-Windows-PowerShell/Operational'; Ids = @(4104); Need = 'script'
+            Words = @{ 4104 = 'PowerShell recorded {=PsWhat}[ from the script {=ScriptFile}]' } },
+        @{ Key = 'cleared'; Name = 'The Security log cleared'; Log = $evwSec; Ids = @(1102); Need = 'always'
+            Words = @{ 1102 = 'the Security log was CLEARED by {=Subject}' } },
+        @{ Key = 'clock'; Name = 'The clock changed'; Log = $evwSec; Ids = @(4616); Need = 'always'
+            Words = @{ 4616 = 'the clock was changed by {=Subject}[: {=ClockChange}]' } }
+    )
+    $evwOut = [System.Collections.ArrayList]::new()
+    foreach ($evwD in $evwDefs) {
+        $evwRow = [pscustomobject]@{ Key = [string]$evwD.Key; Name = [string]$evwD.Name; Log = [string]$evwD.Log; Ids = [int[]]@($evwD.Ids); Provider = [string]$evwD['Provider']; FailureOnly = [bool]$evwD['FailureOnly']
+            Need = [string]$evwD.Need; Sub = [string]$evwD['Sub']; Code = [string]$evwD['Code']; Area = [string]$evwD['Area']; Bit = [int]$evwD['Bit']; Extra = [string]$evwD['Extra']; Who = [string]$evwD['Who']
+            Also = [string]$evwD['Also']; AlsoSub = [string]$evwD['AlsoSub']; AlsoText = [string]$evwD['AlsoText']; DcOnly = [bool]$evwD['DcOnly']; Only = [string]$evwD['Only']
+            Words = $evwD.Words }
+        [void]$evwOut.Add($evwRow)
+    }
+    return , $evwOut.ToArray()
+}
+
+function Get-CLEvwRow {
+    # Pure. The table row an event belongs to (by its log and number), or $null.
+    param([string]$Log, [int]$Id, $Table)
+    $evwTable = $Table
+    if ($null -eq $evwTable) { $evwTable = Get-CLEvwKindTable }
+    $evwAny = $null
+    foreach ($evwRow in $evwTable) {
+        if ($evwRow.Log -ne $Log) { continue }
+        if ($evwRow.Ids.Count -eq 0) { $evwAny = $evwRow; continue }
+        if ($evwRow.Ids -contains $Id) { return $evwRow }
+    }
+    return $evwAny
+}
+
+function Get-CLEvwFoldTable {
+    # Pure. What the page does not show by default, as one line with a count: fold key -> @(one, many).
+    return @{
+        services  = @('sign-in of a service, of Windows itself, of a computer account or without a name (anonymous)', 'sign-ins of services, of Windows itself, of computer accounts and without a name (anonymous)')
+        system    = @('program started by Windows itself or by a service', 'programs started by Windows itself and by services')
+        computers = @('time a computer account or a connection without a name (anonymous) reached a shared folder', 'times a computer account or a connection without a name (anonymous) reached a shared folder')
+        clock     = @('small correction of the clock', 'small corrections of the clock')
+        firewall  = @('change of a firewall rule by Microsoft Defender or a service of Windows', 'changes of firewall rules by Microsoft Defender and services of Windows')
+        scripts   = @('PowerShell command of Windows itself', 'PowerShell commands of Windows itself')
+    }
+}
+
+# ---- the question to the event log: pure ---------------------------------------------------------------------------
+
+function Get-CLEvwIdTest {
+    # Pure. The XPath test for a list of event numbers; numbers that follow each other become a range, so that a long
+    # list stays a short expression. 4727,4728,4729,4737 -> '(EventID >= 4727 and EventID <= 4729) or EventID=4737'
+    param([int[]]$Ids)
+    $evwSorted = @($Ids | Sort-Object -Unique)
+    $evwParts = [System.Collections.ArrayList]::new()
+    $evwI = 0
+    while ($evwI -lt $evwSorted.Count) {
+        $evwJ = $evwI
+        while ($evwJ + 1 -lt $evwSorted.Count -and $evwSorted[$evwJ + 1] -eq $evwSorted[$evwJ] + 1) { $evwJ++ }
+        if ($evwJ - $evwI -ge 2) { [void]$evwParts.Add(('(EventID >= {0} and EventID <= {1})' -f $evwSorted[$evwI], $evwSorted[$evwJ])) }
+        else { for ($evwK = $evwI; $evwK -le $evwJ; $evwK++) { [void]$evwParts.Add(('EventID={0}' -f $evwSorted[$evwK])) } }
+        $evwI = $evwJ + 1
+    }
+    return ($evwParts -join ' or ')
+}
+
+function Get-CLEvwXPath {
+    # Pure. The XPath of one table row, as Event Viewer and wevtutil accept it. -FromUtc: only events from that moment
+    # on. -AfterId: only records after that record number (the live follow). Neither: every event of the kind.
+    param($Row, $FromUtc, [long]$AfterId = -1)
+    $evwTests = [System.Collections.ArrayList]::new()
+    if ($Row.Provider) { [void]$evwTests.Add(("Provider[@Name='{0}']" -f $Row.Provider)) }
+    if ($Row.Ids.Count -gt 0) { [void]$evwTests.Add('(' + (Get-CLEvwIdTest -Ids $Row.Ids) + ')') }
+    if ($Row.FailureOnly) { [void]$evwTests.Add('band(Keywords,4503599627370496)') }
+    if ($AfterId -ge 0) { [void]$evwTests.Add(('EventRecordID > {0}' -f $AfterId)) }
+    elseif ($null -ne $FromUtc) { [void]$evwTests.Add(("TimeCreated[@SystemTime>='{0}']" -f ([datetime]$FromUtc).ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", [System.Globalization.CultureInfo]::InvariantCulture))) }
+    if ($evwTests.Count -eq 0) { return '*' }
+    return ('*[System[' + ($evwTests -join ' and ') + ']]')
+}
+
+function Get-CLEvwQuery {
+    # Pure. One question for one log, as the structured XML query Windows defines: one Select per kind of event, so
+    # that no single expression gets long (Microsoft asks for this form above 20 expressions).
+    param([string]$Log, $Table, $FromUtc, [long]$AfterId = -1)
+    $evwTable = $Table
+    if ($null -eq $evwTable) { $evwTable = Get-CLEvwKindTable }
+    $evwPath = [System.Security.SecurityElement]::Escape($Log)
+    $evwText = '<QueryList><Query Id="0" Path="' + $evwPath + '">'
+    foreach ($evwRow in $evwTable) {
+        if ($evwRow.Log -ne $Log) { continue }
+        $evwText += '<Select Path="' + $evwPath + '">' + [System.Security.SecurityElement]::Escape((Get-CLEvwXPath -Row $evwRow -FromUtc $FromUtc -AfterId $AfterId)) + '</Select>'
+    }
+    return ($evwText + '</Query></QueryList>')
+}
+
+function Get-CLEvwLogs {
+    # Pure. The logs of the table, each once, in table order.
+    param($Table)
+    $evwTable = $Table
+    if ($null -eq $evwTable) { $evwTable = Get-CLEvwKindTable }
+    $evwSeen = [System.Collections.ArrayList]::new()
+    foreach ($evwRow in $evwTable) { if (-not $evwSeen.Contains($evwRow.Log)) { [void]$evwSeen.Add($evwRow.Log) } }
+    return , ([string[]]$evwSeen.ToArray())
+}
+
+function Get-CLEvwRequest {
+    # Pure. What the worker is asked: every log of the table with its question.
+    # -After: log name -> the record number to go on from (the live follow); a log without one is asked by time.
+    # -TotalMs: the time the worker has for all logs together (0 = no limit of its own); -FactsMs: for one end of a log.
+    param($Table, $FromUtc, [hashtable]$After, [int]$Max, [int]$LogMs, [int]$TotalMs = 0, [int]$FactsMs = 0)
+    $evwTable = $Table
+    if ($null -eq $evwTable) { $evwTable = Get-CLEvwKindTable }
+    $evwAsks = [System.Collections.ArrayList]::new()
+    foreach ($evwLog in (Get-CLEvwLogs -Table $evwTable)) {
+        $evwFrom = [long]-1
+        if ($null -ne $After -and $After.ContainsKey($evwLog)) { $evwFrom = [long]$After[$evwLog] }
+        $evwOwn = @($evwTable | Where-Object { $_.Log -eq $evwLog -and (@($_.Words.Values) -join ' ').Contains('{=Text}') }).Count -gt 0
+        [void]$evwAsks.Add(@{ Log = $evwLog; Query = (Get-CLEvwQuery -Log $evwLog -Table $evwTable -FromUtc $FromUtc -AfterId $evwFrom); WithText = $evwOwn })
+    }
+    return @{ Logs = $evwAsks.ToArray(); Max = $Max; LogMs = $LogMs; TotalMs = $TotalMs; FactsMs = $FactsMs }
+}
+
+# ---- the event log itself: the seams, and the worker they run in ----------------------------------------------------
+
+function ConvertFrom-CLEvwXml {
+    # Pure, and complete in itself. One event as Windows writes it (XML) -> a plain row, or $null when the text is not
+    # an event (no <System>, no event number, no time): @{ Id; Provider; RecordId; TimeUtc; Pid (the process that wrote it); UserSid; Failure (Windows marks it
+    # as a failure); Level; Data (field -> text; fields without a name as '#1', '#2'); Text }.
+    # Fields are read by name, so a newer Windows with more fields reads the same. A name somebody typed can hold any
+    # character: such a character must not make the event disappear. Should Windows hand over a control character as it
+    # is, an XML reader would refuse the whole event: so those become blanks first; the ones written as a reference
+    # (&#x1B;) are let through. Which of the two Windows does is to measure on a real server; both are read.
+    param([string]$Xml)
+    $evwDoc = New-Object -TypeName System.Xml.XmlDocument
+    $evwDoc.XmlResolver = $null
+    $evwRules = New-Object -TypeName System.Xml.XmlReaderSettings
+    $evwRules.CheckCharacters = $false
+    $evwRules.DtdProcessing = [System.Xml.DtdProcessing]::Prohibit
+    $evwReader = $null
+    try {
+        $evwReader = [System.Xml.XmlReader]::Create((New-Object -TypeName System.IO.StringReader -ArgumentList (([string]$Xml) -replace '[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]', ' ')), $evwRules)
+        $evwDoc.Load($evwReader)
+    } catch {
+        return $null
+    } finally {
+        if ($null -ne $evwReader) { $evwReader.Dispose() }
+    }
+    $evwRow = @{ Id = 0; Provider = ''; RecordId = [long]-1; TimeUtc = $null; Pid = 0; UserSid = ''; Failure = $false; Level = 0; Data = @{}; Text = '' }
+    $evwSys = @($evwDoc.GetElementsByTagName('System'))
+    if ($evwSys.Count -eq 0) { return $null }
+    $evwHasId = $false
+    foreach ($evwEl in @($evwSys[0].ChildNodes)) {
+        if ($evwEl -isnot [System.Xml.XmlElement]) { continue }
+        $evwName = [string]$evwEl.LocalName
+        $evwNum = [long]0
+        if ($evwName -eq 'EventID') { if ([long]::TryParse($evwEl.InnerText, [ref]$evwNum)) { $evwRow.Id = [int]$evwNum; $evwHasId = $true } }
+        elseif ($evwName -eq 'Provider') { $evwRow.Provider = [string]$evwEl.GetAttribute('Name') }
+        elseif ($evwName -eq 'EventRecordID') { if ([long]::TryParse($evwEl.InnerText, [ref]$evwNum)) { $evwRow.RecordId = $evwNum } }
+        elseif ($evwName -eq 'Level') { if ([long]::TryParse($evwEl.InnerText, [ref]$evwNum)) { $evwRow.Level = [int]$evwNum } }
+        elseif ($evwName -eq 'Execution') { if ([long]::TryParse($evwEl.GetAttribute('ProcessID'), [ref]$evwNum)) { $evwRow.Pid = [int]$evwNum } }
+        elseif ($evwName -eq 'Security') { $evwRow.UserSid = [string]$evwEl.GetAttribute('UserID') }
+        elseif ($evwName -eq 'Keywords') {
+            # the failure mark is one bit (0x0010000000000000): read from the text, the number does not fit a signed 64-bit value
+            $evwHex = ([string]$evwEl.InnerText).Trim() -replace '^0[xX]', ''
+            if ($evwHex -match '^[0-9A-Fa-f]{1,16}$') { $evwRow.Failure = (([Convert]::ToInt32($evwHex.PadLeft(16, '0').Substring(2, 1), 16) -band 1) -ne 0) }
+        }
+        elseif ($evwName -eq 'TimeCreated') {
+            $evwWhen = [datetime]::MinValue
+            $evwStyle = [System.Globalization.DateTimeStyles]::AdjustToUniversal -bor [System.Globalization.DateTimeStyles]::AssumeUniversal
+            if ([datetime]::TryParse($evwEl.GetAttribute('SystemTime'), [System.Globalization.CultureInfo]::InvariantCulture, $evwStyle, [ref]$evwWhen)) { $evwRow.TimeUtc = $evwWhen }
+        }
+    }
+    if (-not $evwHasId -or $null -eq $evwRow.TimeUtc) { return $null }
+    $evwNo = 0
+    foreach ($evwEl in @($evwDoc.GetElementsByTagName('Data'))) {
+        $evwName = [string]$evwEl.GetAttribute('Name')
+        if (-not $evwName) { $evwNo++; $evwName = '#' + $evwNo }
+        $evwRow.Data[$evwName] = [string]$evwEl.InnerText
+    }
+    # some events (1102) keep their fields in UserData, one element per field
+    foreach ($evwEl in @($evwDoc.GetElementsByTagName('UserData'))) {
+        foreach ($evwLeaf in @($evwEl.GetElementsByTagName('*'))) {
+            if (@($evwLeaf.ChildNodes | Where-Object { $_ -is [System.Xml.XmlElement] }).Count -eq 0) { $evwRow.Data[[string]$evwLeaf.LocalName] = [string]$evwLeaf.InnerText }
+        }
+    }
+    return $evwRow
+}
+
+function Get-CLEvwRawEvents {
+    # Seam (read only), complete in itself. The events of one log that match -Query, the newest first, within a cap and
+    # a time budget. Never throws.
+    # -> @{ State 'ok' | 'denied' | 'missing' | 'error'; Partial 'none' | 'cap' (there are more than -Max) | 'time' (the
+    #       budget ran out); Message (Windows' own words); Items = @{ Xml; Text (Windows' own description, -WithText) } }
+    # EventLogReader and not Get-WinEvent: that one reports "access denied" as "no events were found".
+    param([string]$Log, [string]$Query, [int]$Max = 1000, [int]$BudgetMs = 8000, [bool]$WithText = $false)
+    $evwOut = @{ State = 'error'; Partial = 'none'; Message = ''; Items = @() }
+    $evwItems = New-Object -TypeName System.Collections.ArrayList
+    $evwClock = [System.Diagnostics.Stopwatch]::StartNew()
+    $evwReader = $null
+    try {
+        $evwQuery = New-Object -TypeName System.Diagnostics.Eventing.Reader.EventLogQuery -ArgumentList @($Log, [System.Diagnostics.Eventing.Reader.PathType]::LogName, $Query)
+        $evwQuery.ReverseDirection = $true
+        $evwReader = New-Object -TypeName System.Diagnostics.Eventing.Reader.EventLogReader -ArgumentList $evwQuery
+        while ($true) {
+            $evwLeft = [long]$BudgetMs - $evwClock.ElapsedMilliseconds
+            if ($evwLeft -lt 1) { $evwOut.Partial = 'time'; break }
+            $evwRec = $null
+            try {
+                $evwRec = $evwReader.ReadEvent([TimeSpan]::FromMilliseconds($evwLeft))
+            } catch {
+                # the reader reports its own time-out as an error; any other error is real
+                if ($evwClock.ElapsedMilliseconds + 250 -lt $BudgetMs) { throw }
+                $evwOut.Partial = 'time'
+                break
+            }
+            if ($null -eq $evwRec) { break }
+            try {
+                if ($evwItems.Count -ge $Max) { $evwOut.Partial = 'cap'; break }
+                $evwText = ''
+                if ($WithText) { try { $evwText = [string]$evwRec.FormatDescription() } catch { $evwText = '' } }
+                [void]$evwItems.Add(@{ Xml = [string]$evwRec.ToXml(); Text = $evwText })
+            } finally {
+                $evwRec.Dispose()
+            }
+        }
+        $evwOut.State = 'ok'
+    } catch {
+        $evwEx = $_.Exception
+        while ($null -ne $evwEx) {
+            if ($evwEx -is [System.UnauthorizedAccessException]) { $evwOut.State = 'denied' }
+            if ($evwEx -is [System.Diagnostics.Eventing.Reader.EventLogNotFoundException]) { $evwOut.State = 'missing' }
+            $evwOut.Message = [string]$evwEx.Message
+            $evwEx = $evwEx.InnerException
+        }
+        if ($evwOut.State -eq 'denied') { $evwOut.Message = 'Access is denied.' }
+    } finally {
+        if ($null -ne $evwReader) { $evwReader.Dispose() }
+    }
+    $evwOut.Items = $evwItems.ToArray()
+    return $evwOut
+}
+
+function Get-CLEvwLogFacts {
+    # Seam (read only), complete in itself. What is true of one log now. Never throws.
+    # -> @{ Exists; Enabled ($null = not known); Read (its ends could be read); OldestUtc ($null with Read = the log is
+    #       empty); OldestId, TopId (the oldest and the newest record number, -1 = none); Message }
+    param([string]$Log, [int]$TimeoutMs = 3000)
+    $evwOut = @{ Exists = $true; Enabled = $null; Read = $false; OldestUtc = $null; OldestId = [long]-1; TopId = [long]-1; Message = '' }
+    $evwCfg = $null
+    try {
+        $evwCfg = New-Object -TypeName System.Diagnostics.Eventing.Reader.EventLogConfiguration -ArgumentList $Log
+        $evwOut.Enabled = [bool]$evwCfg.IsEnabled
+    } catch {
+        $evwEx = $_.Exception
+        while ($null -ne $evwEx) {
+            if ($evwEx -is [System.Diagnostics.Eventing.Reader.EventLogNotFoundException]) { $evwOut.Exists = $false }
+            $evwOut.Message = [string]$evwEx.Message
+            $evwEx = $evwEx.InnerException
+        }
+    } finally {
+        if ($null -ne $evwCfg) { $evwCfg.Dispose() }
+    }
+    if (-not $evwOut.Exists) { return $evwOut }
+    $evwEnds = 0
+    foreach ($evwBack in @($false, $true)) {
+        $evwReader = $null
+        try {
+            $evwQuery = New-Object -TypeName System.Diagnostics.Eventing.Reader.EventLogQuery -ArgumentList @($Log, [System.Diagnostics.Eventing.Reader.PathType]::LogName, '*')
+            $evwQuery.ReverseDirection = $evwBack
+            $evwReader = New-Object -TypeName System.Diagnostics.Eventing.Reader.EventLogReader -ArgumentList $evwQuery
+            $evwRec = $evwReader.ReadEvent([TimeSpan]::FromMilliseconds($TimeoutMs))
+            if ($null -ne $evwRec) {
+                try {
+                    if ($evwBack) { if ($null -ne $evwRec.RecordId) { $evwOut.TopId = [long]$evwRec.RecordId } }
+                    else {
+                        if ($null -ne $evwRec.RecordId) { $evwOut.OldestId = [long]$evwRec.RecordId }
+                        if ($null -ne $evwRec.TimeCreated) { $evwOut.OldestUtc = ([datetime]$evwRec.TimeCreated).ToUniversalTime() }
+                    }
+                } finally { $evwRec.Dispose() }
+            }
+            $evwEnds++
+        } catch {
+            $evwEx = $_.Exception
+            while ($null -ne $evwEx) {
+                if ($evwEx -is [System.Diagnostics.Eventing.Reader.EventLogNotFoundException]) { $evwOut.Exists = $false }
+                $evwOut.Message = [string]$evwEx.Message
+                $evwEx = $evwEx.InnerException
+            }
+        } finally {
+            if ($null -ne $evwReader) { $evwReader.Dispose() }
+        }
+    }
+    $evwOut.Read = ($evwEnds -eq 2)
+    return $evwOut
+}
+
+function Get-CLEvwWorkerScript {
+    # The text the worker runs: the three functions it needs (a new runspace has no toolbox functions), then the read.
+    # It takes ONE hashtable (Get-CLEvwRequest) and gives ONE hashtable without an Ok property:
+    # @{ Logs = @{ Log; State; Partial; Message; Facts (Get-CLEvwLogFacts); Rows (ConvertFrom-CLEvwXml); Unread (events
+    #      that came in a form ConvertFrom-CLEvwXml cannot read: counted, never dropped without a word) } }
+    # The request's TotalMs is ONE time limit for all logs: every log gets what is left of it (at most LogMs, and
+    # FactsMs for each of its ends), and a log there is no time left for is answered as 'timeout'. So a slow log
+    # never costs the logs that were read before it - the caller's own limit would throw the whole answer away.
+    $evwBody = @'
+$evwOut = @{ Logs = @() }
+$evwClock = [System.Diagnostics.Stopwatch]::StartNew()
+$evwTotal = [long]0
+if ($null -ne $evwAsk['TotalMs']) { $evwTotal = [long]$evwAsk['TotalMs'] }
+$evwFactsMs = [long]3000
+if ($null -ne $evwAsk['FactsMs'] -and [long]$evwAsk['FactsMs'] -gt 0) { $evwFactsMs = [long]$evwAsk['FactsMs'] }
+foreach ($evwOne in @($evwAsk.Logs)) {
+    $evwLog = @{ Log = [string]$evwOne.Log; State = 'error'; Partial = 'none'; Message = ''; Facts = $null; Rows = @(); Unread = 0 }
+    try {
+        $evwLeft = [long]600000
+        if ($evwTotal -gt 0) { $evwLeft = $evwTotal - $evwClock.ElapsedMilliseconds }
+        if ($evwLeft -lt 300) {
+            $evwLog.State = 'timeout'
+            $evwLog.Message = 'The logs before it took all the time there was'
+        } else {
+            # the facts read both ends of the log, each within the time given: so each gets half of what is left at most
+            $evwLog.Facts = Get-CLEvwLogFacts -Log $evwLog.Log -TimeoutMs ([int][Math]::Max([long]1, [Math]::Min($evwFactsMs, [long]($evwLeft / 2))))
+        }
+        if ($null -eq $evwLog.Facts) {
+            # no time was left: the state is set above
+        } elseif (-not $evwLog.Facts.Exists) {
+            $evwLog.State = 'missing'
+        } else {
+            if ($evwTotal -gt 0) { $evwLeft = $evwTotal - $evwClock.ElapsedMilliseconds }
+            $evwGot = Get-CLEvwRawEvents -Log $evwLog.Log -Query ([string]$evwOne.Query) -Max ([int]$evwAsk.Max) -BudgetMs ([int][Math]::Max([long]1, [Math]::Min([long]$evwAsk.LogMs, $evwLeft))) -WithText ([bool]$evwOne.WithText)
+            $evwLog.State = [string]$evwGot.State
+            $evwLog.Partial = [string]$evwGot.Partial
+            $evwLog.Message = [string]$evwGot.Message
+            $evwRows = New-Object -TypeName System.Collections.ArrayList
+            foreach ($evwItem in @($evwGot.Items)) {
+                $evwRow = ConvertFrom-CLEvwXml -Xml ([string]$evwItem.Xml)
+                if ($null -eq $evwRow) { $evwLog.Unread++; continue }
+                $evwRow.Text = [string]$evwItem.Text
+                [void]$evwRows.Add($evwRow)
+            }
+            $evwLog.Rows = $evwRows.ToArray()
+        }
+    } catch {
+        $evwE = $_.Exception
+        while ($null -ne $evwE.InnerException) { $evwE = $evwE.InnerException }
+        $evwLog.State = 'error'
+        $evwLog.Message = [string]$evwE.Message
+    }
+    $evwOut.Logs += $evwLog
+}
+$evwOut
+'@
+    $evwText = "param(`$evwAsk)`r`n"
+    foreach ($evwFn in @('ConvertFrom-CLEvwXml', 'Get-CLEvwRawEvents', 'Get-CLEvwLogFacts')) { $evwText += ("function {0} {{{1}}}`r`n" -f $evwFn, (Get-Command -Name $evwFn -CommandType Function).Definition) }
+    return ($evwText + $evwBody)
+}
+
+function Invoke-CLEvwWorker {
+    # Seam (runspace pair of 30-system). Reads the logs of -Request in a worker with a time limit. Never throws.
+    # -> @{ Answered; TimedOut; Logs (as Get-CLEvwWorkerScript gives them); Message }
+    param([hashtable]$Request, [int]$TimeoutSec)
+    $evwAns = [pscustomobject]@{ Answered = $false; TimedOut = $false; Logs = @(); Message = '' }
+    try {
+        $evwHandle = Start-CLSysRunspaceCommand -Script (Get-CLEvwWorkerScript) -ArgumentList @($Request) -Name 'evw read'
+        $evwWait = Wait-CLSysRunspaceCommand -Handle $evwHandle -TimeoutMs ($TimeoutSec * 1000)
+        if ($evwWait.TimedOut) {
+            $evwAns.TimedOut = $true
+            $evwAns.Message = ('Windows did not answer within {0} seconds.' -f $TimeoutSec)
+            Write-CLEvwLog -Message ('the event logs did not answer within {0} s' -f $TimeoutSec) -Level 'WARN'
+            return $evwAns
+        }
+        $evwGot = $null
+        foreach ($evwO in @($evwWait.Output)) { if ($evwO -is [System.Collections.IDictionary] -and $evwO.Contains('Logs')) { $evwGot = $evwO } }
+        if ($null -eq $evwGot) {
+            $evwAns.Message = [string]$evwWait.Error
+            if (-not $evwAns.Message) { $evwAns.Message = 'Windows gave no answer.' }
+            return $evwAns
+        }
+        $evwAns.Logs = @($evwGot['Logs'])
+        $evwAns.Answered = $true
+    } catch {
+        $evwAns.Answered = $false
+        $evwAns.Message = [string]$_.Exception.Message
+    }
+    return $evwAns
+}
+
+function Get-CLEvwSelf {
+    # Seam. This PowerShell window as Windows knows it: its process number and when it started (UTC, $null = not known).
+    $evwSelf = [pscustomobject]@{ Pid = [int]$PID; StartUtc = $null }
+    try { $evwSelf.StartUtc = (Get-Process -Id $PID -ErrorAction Stop).StartTime.ToUniversalTime() } catch { $evwSelf.StartUtc = $null }
+    return $evwSelf
+}
+
+function Get-CLEvwSettings {
+    # Seam. What Windows is set to record now, read with the readers of Security logging for SIEM (src/69-audit.ps1) -
+    # auditpol's own answer, so a setting that comes from a domain policy reads as it is in force. Never throws.
+    # -> @{ PolicyRead; PolicyMessage; Values ('{GUID}' -> 0..3); ScriptBlock ($true / $false / $null = not known);
+    #       ScriptBlockOff ($true = switched off by a setting, which is more than "not switched on"); ScriptBlockWhy (why
+    #       it is not known); ByPolicy ($true = a Group Policy sets audit settings here; $null = not known);
+    #       Role 'dc' | 'other' | 'unknown' }
+    $evwSet = [pscustomobject]@{ PolicyRead = $false; PolicyMessage = ''; Values = @{}; ScriptBlock = $null; ScriptBlockOff = $false; ScriptBlockWhy = ''; ByPolicy = $null; Role = 'unknown' }
+    try {
+        if (Test-Path -LiteralPath 'function:Get-CLAuditPolicy') {
+            $evwPol = Get-CLAuditPolicy -TimeoutMs (Get-CLEvwLimits).SettingsMs
+            if ($true -eq (Get-CLSysValue -Object $evwPol -Name 'Ok') -and $evwPol.Values -is [System.Collections.IDictionary]) { $evwSet.PolicyRead = $true; $evwSet.Values = $evwPol.Values }
+            else { $evwSet.PolicyMessage = [string](Get-CLSysValue -Object $evwPol -Name 'Message') }
+        } else { $evwSet.PolicyMessage = 'This build of the toolbox has no reader for the audit settings.' }
+    } catch { $evwSet.PolicyRead = $false; $evwSet.PolicyMessage = [string]$_.Exception.Message }
+    try {
+        if (Test-Path -LiteralPath 'function:Get-CLAuditRegState') {
+            # three answers, not two. The value 1 = on. The value 0 = the policy is disabled, and Microsoft says of that:
+            # "PowerShell script input isn't logged". No value = not set: PowerShell still records what it finds suspicious.
+            $evwSb = (Get-CLAuditRegState).ScriptBlock
+            $evwSet.ScriptBlock = [bool]$evwSb.On
+            if (-not $evwSet.ScriptBlock -and $true -eq (Get-CLSysValue -Object $evwSb -Name 'ValueExisted')) {
+                if ([string](Get-CLSysValue -Object $evwSb -Name 'Kind') -ne 'Other' -and ([string](Get-CLSysValue -Object $evwSb -Name 'Value')).Trim() -eq '0') { $evwSet.ScriptBlockOff = $true }
+                else { $evwSet.ScriptBlock = $null; $evwSet.ScriptBlockWhy = 'The setting for it (EnableScriptBlockLogging) holds a value that is neither 0 nor 1.' }
+            }
+        }
+    } catch { $evwSet.ScriptBlock = $null; $evwSet.ScriptBlockOff = $false }
+    try { if (Test-Path -LiteralPath 'function:Get-CLAuditGpEvidence') { $evwSet.ByPolicy = [bool](Get-CLAuditGpEvidence).AuditByGp } } catch { $evwSet.ByPolicy = $null }
+    try {
+        $evwCim = Get-CLCimItems -ClassName 'Win32_ComputerSystem' -Property @('DomainRole') -TimeoutSec (Get-CLEvwLimits).RoleSec
+        if ($evwCim.Ok -and @($evwCim.Items).Count -eq 1) {
+            $evwRole = Get-CLSysValue -Object @($evwCim.Items)[0] -Name 'DomainRole'
+            if ($null -ne $evwRole) { if (Test-CLDomDcRole -DomainRole $evwRole) { $evwSet.Role = 'dc' } else { $evwSet.Role = 'other' } }
+        }
+    } catch { $evwSet.Role = 'unknown' }
+    return $evwSet
+}
+
+# ---- one event, one line: pure -------------------------------------------------------------------------------------
+
+function ConvertTo-CLEvwClean {
+    # Pure. A field of an event as it may go on the screen: what stands in an event is chosen by whoever caused it, so
+    # control characters become spaces and a long text is cut with '..'. '-' (Windows' word for "none") becomes ''.
+    param($Value, [int]$Max = 0)
+    $evwMax = $Max
+    if ($evwMax -le 0) { $evwMax = (Get-CLEvwLimits).FieldMax }
+    $evwT = (([string]$Value) -replace '[\x00-\x1F\x7F-\x9F\u2028\u2029]', ' ' -replace '\s+', ' ').Trim()
+    if ($evwT -eq '-') { return '' }
+    if ($evwT.Length -gt $evwMax) { $evwT = $evwT.Substring(0, $evwMax - 2) + '..' }
+    return $evwT
+}
+
+function ConvertTo-CLEvwNumber {
+    # Pure. A number as events write it ('0x1a2c', '6700') -> [long], or -1 when it is none.
+    param($Value)
+    $evwT = ([string]$Value).Trim()
+    try {
+        if ($evwT -match '^0[xX]([0-9A-Fa-f]{1,15})$') { return [Convert]::ToInt64($Matches[1], 16) }
+        if ($evwT -match '^[0-9]{1,18}$') { return [Convert]::ToInt64($evwT, 10) }
+    } catch { return [long]-1 }
+    return [long]-1
+}
+
+function Get-CLEvwLeaf {
+    # Pure. The last part of a path ('C:\Windows\notepad.exe' -> 'notepad.exe').
+    param([string]$Path)
+    $evwT = ConvertTo-CLEvwClean -Value $Path -Max 400
+    $evwAt = $evwT.LastIndexOfAny([char[]]@('\', '/'))
+    if ($evwAt -ge 0 -and $evwAt -lt $evwT.Length - 1) { $evwT = $evwT.Substring($evwAt + 1) }
+    return (ConvertTo-CLEvwClean -Value $evwT)
+}
+
+function Get-CLEvwAccount {
+    # Pure. 'LAB\anna' from a domain and a name; the name alone without a domain; '' without a name.
+    param($Domain, $Name)
+    $evwN = ConvertTo-CLEvwClean -Value $Name
+    $evwD = ConvertTo-CLEvwClean -Value $Domain
+    if (-not $evwN) { return '' }
+    if ($evwD) { return ($evwD + '\' + $evwN) }
+    return $evwN
+}
+
+function Get-CLEvwTokenFields {
+    # Pure. The fields of an event that a worked-out value reads (the probe prints exactly these).
+    param([string]$Name)
+    $evwMap = @{
+        Subject = @('SubjectDomainName', 'SubjectUserName'); Target = @('TargetDomainName', 'TargetUserName'); Member = @('MemberName', 'MemberSid'); From = @('IpAddress'); Kind = @('LogonType')
+        Why = @('Status', 'SubStatus'); Program = @('NewProcessName'); Tool = @('ProcessName'); Share = @('ShareName'); ShareItem = @('RelativeTargetName'); Access = @('AccessMask'); ClockChange = @('PreviousTime', 'NewTime')
+        Rule = @('RuleName', 'RuleId'); PsWhat = @('MessageNumber'); ScriptFile = @('Path'); Text = @(); Id = @()
+    }
+    if ($evwMap.ContainsKey($Name)) { return , ([string[]]$evwMap[$Name]) }
+    return , ([string[]]@())
+}
+
+function Get-CLEvwToken {
+    # Pure. One worked-out value of a line ({=Name} in the table), '' when the event does not give it.
+    param([string]$Name, $Item)
+    $evwD = $Item.Data
+    switch ($Name) {
+        'Subject' {
+            $evwT = Get-CLEvwAccount -Domain $evwD['SubjectDomainName'] -Name $evwD['SubjectUserName']
+            if (-not $evwT) { $evwT = 'an account Windows does not name' }
+            return $evwT
+        }
+        'Target' {
+            $evwT = Get-CLEvwAccount -Domain $evwD['TargetDomainName'] -Name $evwD['TargetUserName']
+            if (-not $evwT) { $evwT = 'an account without a name' }
+            return $evwT
+        }
+        'Member' {
+            # the name is a directory path (CN=Anna,OU=...); a local account has only its SID here
+            $evwT = ConvertTo-CLEvwClean -Value $evwD['MemberName'] -Max 400
+            if ($evwT -match '^(?i)CN=((?:\\.|[^,\\])+)') { return (ConvertTo-CLEvwClean -Value ($Matches[1] -replace '\\(.)', '$1')) }
+            if ($evwT) { return (ConvertTo-CLEvwClean -Value $evwT) }
+            $evwT = ConvertTo-CLEvwClean -Value $evwD['MemberSid']
+            if ($evwT) { return ('the account ' + $evwT) }
+            return 'an account'
+        }
+        'From' {
+            $evwT = (ConvertTo-CLEvwClean -Value $evwD['IpAddress']) -replace '^(?i)::ffff:', ''
+            if ($evwT -eq '::1' -or $evwT -eq '127.0.0.1') { return '' }
+            return $evwT
+        }
+        'Kind' {
+            $evwT = ConvertTo-CLEvwClean -Value $evwD['LogonType']
+            if ($evwT -notmatch '^[0-9]{1,3}$') { return '' }
+            if (Test-Path -LiteralPath 'function:Get-CLLogonTypeText') { return [string](Get-CLLogonTypeText -LogonType $evwT) }
+            return ('logon type ' + $evwT)
+        }
+        'Why' {
+            if (Test-Path -LiteralPath 'function:ConvertTo-CLLogonReason') {
+                $evwType = 0
+                [void][int]::TryParse([string]$evwD['LogonType'], [ref]$evwType)
+                try { return (ConvertTo-CLEvwClean -Value (ConvertTo-CLLogonReason -EventId ([int]$Item.Id) -Status $evwD['Status'] -SubStatus $evwD['SubStatus'] -LogonType $evwType -Role '').Short) } catch { return '' }
+            }
+            $evwT = ConvertTo-CLEvwClean -Value $evwD['SubStatus']
+            if (-not $evwT -or $evwT -match '^0x0+$') { $evwT = ConvertTo-CLEvwClean -Value $evwD['Status'] }
+            if ($evwT) { return ('code ' + $evwT) }
+            return ''
+        }
+        'Program' {
+            $evwT = Get-CLEvwLeaf -Path ([string]$evwD['NewProcessName'])
+            if (-not $evwT) { $evwT = 'a program' }
+            return $evwT
+        }
+        'Tool' { return (Get-CLEvwLeaf -Path ([string]$evwD['ProcessName'])) }
+        'Share' {
+            $evwT = (ConvertTo-CLEvwClean -Value $evwD['ShareName']) -replace '^\\\\\*\\', ''
+            if (-not $evwT) { $evwT = '(no name)' }
+            return $evwT
+        }
+        'ShareItem' {
+            # Windows writes '\' when the shared folder itself was meant
+            $evwT = ConvertTo-CLEvwClean -Value $evwD['RelativeTargetName']
+            if ($evwT -eq '\') { return '' }
+            return $evwT
+        }
+        'Access' {
+            $evwMask = ConvertTo-CLEvwNumber -Value $evwD['AccessMask']
+            if ($evwMask -lt 0) { return 'reached' }
+            if (($evwMask -band 0x10000) -ne 0) { return 'deleted' }
+            if (($evwMask -band 0x6) -ne 0) { return 'wrote to' }
+            if (($evwMask -band 0x1) -ne 0) { return 'read' }
+            return 'reached'
+        }
+        'ClockChange' {
+            $evwDelta = Get-CLEvwClockDelta -Item $Item
+            if ($null -eq $evwDelta) { return '' }
+            return ('from {0} to {1}' -f $evwDelta.Old.ToLocalTime().ToString('HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture), $evwDelta.New.ToLocalTime().ToString('HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture))
+        }
+        'Rule' {
+            # the Security log names a built-in rule by its place in a file ('@FirewallAPI.dll,-28550'): its ID says more
+            $evwT = ConvertTo-CLEvwClean -Value $evwD['RuleName']
+            if (-not $evwT.StartsWith('@')) { return $evwT }
+            $evwT = ConvertTo-CLEvwClean -Value $evwD['RuleId']
+            if (-not $evwT -or $evwT.StartsWith('{')) { return 'a built-in rule' }
+            return $evwT
+        }
+        'PsWhat' {
+            if ([int]$Item.Level -eq 3) { return 'a command that it finds suspicious' }
+            return 'a command'
+        }
+        'ScriptFile' { return (Get-CLEvwLeaf -Path ([string]$evwD['Path'])) }
+        'Text' {
+            # Windows' own words for the event (their first line): for a number the table has no words for
+            $evwT = ''
+            foreach ($evwL in @(([string]$Item.Text) -split '\r?\n')) { $evwT = ConvertTo-CLEvwClean -Value $evwL -Max 160; if ($evwT) { break } }
+            if (-not $evwT) { $evwT = ('Windows recorded event {0} in this log (it gave no text for it)' -f [int]$Item.Id) }
+            return $evwT.TrimEnd('.')
+        }
+        'Id' { return [string][int]$Item.Id }
+    }
+    return ''
+}
+
+function Get-CLEvwClockDelta {
+    # Pure. What event 4616 says: @{ Old; New (UTC); Seconds (new minus old) }, or $null when it does not say.
+    param($Item)
+    $evwStyle = [System.Globalization.DateTimeStyles]::AdjustToUniversal -bor [System.Globalization.DateTimeStyles]::AssumeUniversal
+    $evwOld = [datetime]::MinValue
+    $evwNew = [datetime]::MinValue
+    if (-not [datetime]::TryParse([string]$Item.Data['PreviousTime'], [System.Globalization.CultureInfo]::InvariantCulture, $evwStyle, [ref]$evwOld)) { return $null }
+    if (-not [datetime]::TryParse([string]$Item.Data['NewTime'], [System.Globalization.CultureInfo]::InvariantCulture, $evwStyle, [ref]$evwNew)) { return $null }
+    return [pscustomobject]@{ Old = $evwOld; New = $evwNew; Seconds = ($evwNew - $evwOld).TotalSeconds }
+}
+
+function Format-CLEvwPart {
+    # Pure. One piece of a line with the values of one event put in. -> @{ Text; Empty ($true = a value was missing) }
+    # -Must: the piece is not in [ ], so a missing value reads '(not given)'.
+    param([string]$Part, $Item, [bool]$Must)
+    $evwOut = ''
+    $evwAt = 0
+    $evwEmpty = $false
+    foreach ($evwM in [regex]::Matches($Part, '\{(=?)([A-Za-z][A-Za-z0-9 ]*)\}')) {
+        $evwOut += $Part.Substring($evwAt, $evwM.Index - $evwAt)
+        if ($evwM.Groups[1].Value -eq '=') { $evwV = [string](Get-CLEvwToken -Name $evwM.Groups[2].Value -Item $Item) } else { $evwV = ConvertTo-CLEvwClean -Value $Item.Data[$evwM.Groups[2].Value] }
+        if (-not $evwV) { $evwEmpty = $true; if ($Must) { $evwV = '(not given)' } }
+        $evwOut += $evwV
+        $evwAt = $evwM.Index + $evwM.Length
+    }
+    return @{ Text = ($evwOut + $Part.Substring($evwAt)); Empty = $evwEmpty }
+}
+
+function Format-CLEvwTemplate {
+    # Pure. A line of the table with the values of one event put in. A part in [ ] is left out when one of its values
+    # is empty; outside [ ] an empty value reads '(not given)', so a line never claims what the event does not say.
+    param([string]$Template, $Item)
+    $evwOut = ''
+    foreach ($evwBit in [regex]::Matches($Template, '\[([^\]]*)\]|([^\[]+)')) {
+        if ($evwBit.Groups[1].Success) {
+            $evwPart = Format-CLEvwPart -Part $evwBit.Groups[1].Value -Item $Item -Must $false
+            if (-not $evwPart.Empty) { $evwOut += $evwPart.Text }
+        } else { $evwOut += (Format-CLEvwPart -Part $evwBit.Groups[2].Value -Item $Item -Must $true).Text }
+    }
+    return (($evwOut -replace '\s+', ' ').Trim())
+}
+
+function Test-CLEvwSystemSid {
+    # Pure. $true for the accounts of Windows itself: SYSTEM, LOCAL SERVICE, NETWORK SERVICE, and the accounts Windows
+    # makes for the desktop of every session (Window Manager S-1-5-90-..., Font Driver Host S-1-5-96-...).
+    param([string]$Sid)
+    $evwS = $Sid.Trim()
+    return ($evwS -eq 'S-1-5-18' -or $evwS -eq 'S-1-5-19' -or $evwS -eq 'S-1-5-20' -or $evwS -like 'S-1-5-90-*' -or $evwS -like 'S-1-5-96-*')
+}
+
+function Get-CLEvwFold {
+    # Pure. '' when the page shows the event, else the key of the line that only counts it (Get-CLEvwFoldTable).
+    # Folded away is only what a server writes all day by itself. Never folded: a failed sign-in of any kind, a sign-in
+    # at the console, with Remote Desktop or of a person over the network, a program a person started.
+    param([string]$Key, $Item)
+    $evwD = $Item.Data
+    if ($Key -eq 'signin') {
+        $evwType = [string]$evwD['LogonType']
+        $evwSid = [string]$evwD['TargetUserSid']
+        $evwName = [string]$evwD['TargetUserName']
+        if ($evwType -eq '5' -or $evwType -eq '0') { return 'services' }
+        if (Test-CLEvwSystemSid -Sid $evwSid) { return 'services' }
+        if ($evwType -eq '3' -and ($evwName.EndsWith('$') -or $evwSid -eq 'S-1-5-7')) { return 'services' }
+        return ''
+    }
+    if ($Key -eq 'process') {
+        $evwRuns = [string]$evwD['TargetUserSid']
+        if ((Test-CLEvwSystemSid -Sid ([string]$evwD['SubjectUserSid'])) -and (-not $evwRuns -or $evwRuns -eq 'S-1-0-0' -or (Test-CLEvwSystemSid -Sid $evwRuns))) { return 'system' }
+        return ''
+    }
+    if ($Key -eq 'share' -or $Key -eq 'sharefile') {
+        $evwSid = [string]$evwD['SubjectUserSid']
+        if (([string]$evwD['SubjectUserName']).EndsWith('$') -or (Test-CLEvwSystemSid -Sid $evwSid) -or $evwSid -eq 'S-1-5-7') { return 'computers' }
+        return ''
+    }
+    if ($Key -eq 'clock') {
+        $evwDelta = Get-CLEvwClockDelta -Item $Item
+        if ($null -ne $evwDelta -and [Math]::Abs($evwDelta.Seconds) -lt (Get-CLEvwLimits).ClockSec) { return 'clock' }
+        return ''
+    }
+    if ($Key -eq 'powershell') {
+        if (Test-CLEvwSystemSid -Sid ([string]$Item.UserSid)) { return 'scripts' }
+        return ''
+    }
+    if ($Key -eq 'firewall') {
+        # The account in the header is always the firewall service itself; who changed the rule stands in the data. A
+        # service of Windows (S-1-5-80-..., LOCAL and NETWORK SERVICE) and Defender keep rules of their own up to date.
+        # SYSTEM with any other program stays a line: that can be a demo step, or a role that is being installed.
+        $evwBy = ([string]$evwD['ModifyingUser']).Trim()
+        if ($evwBy -like 'S-1-5-80-*' -or $evwBy -eq 'S-1-5-19' -or $evwBy -eq 'S-1-5-20') { return 'firewall' }
+        if ($evwBy -eq 'S-1-5-18' -and (Get-CLEvwLeaf -Path ([string]$evwD['ModifyingApplication'])) -eq 'MsMpEng.exe') { return 'firewall' }
+        return ''
+    }
+    return ''
+}
+
+function Test-CLEvwOwn {
+    # Pure. $true for an event that this PowerShell window caused itself. Exactly these:
+    #   - Security events that name the acting process in the field ProcessId (4688: the program that started another
+    #     one; 4663: the program that touched the file; 4616, 4624, 4625) when that is this window's process;
+    #   - 4688 for the start of this window itself (the field NewProcessId);
+    #   - events of the PowerShell log that this window's process wrote (the commands of the toolbox).
+    # Only from the moment this window started: before that the same process number belonged to another program.
+    # -Self: Get-CLEvwSelf. Without a process number, or without the start time, nothing counts as its own.
+    param($Item, $Self, [string]$Log)
+    if ($null -eq $Self -or [int]$Self.Pid -le 0 -or $null -eq $Self.StartUtc -or $null -eq $Item.TimeUtc) { return $false }
+    if ([datetime]$Item.TimeUtc -lt ([datetime]$Self.StartUtc).AddSeconds(-5)) { return $false }
+    if ($Log -eq 'Security') {
+        if ((ConvertTo-CLEvwNumber -Value $Item.Data['ProcessId']) -eq [long]$Self.Pid) { return $true }
+        if ([int]$Item.Id -eq 4688 -and (ConvertTo-CLEvwNumber -Value $Item.Data['NewProcessId']) -eq [long]$Self.Pid) { return $true }
+        return $false
+    }
+    if ($Log -eq 'Microsoft-Windows-PowerShell/Operational') { return ([int]$Item.Pid -eq [int]$Self.Pid) }
+    return $false
+}
+
+function Update-CLEvwOwnHelpers {
+    # Marks two more kinds of lines as the toolbox's own: the helper Windows starts for a program that this window
+    # started. Measured on Server 2022 and 2025 with "Process Creation" on: every read put "conhost.exe started by ..."
+    # on the page (auditpol.exe is a console program), and every start of the toolbox "cvtres.exe" twice (the compiler
+    # csc.exe behind Add-Type). Nothing else that a program of the toolbox starts is taken off the page, and nothing on
+    # a guess: only these two names, and only when the process number AND the name of the starter are those of a program
+    # this window started at most a minute before. (Process numbers are used again; a name alone says nothing.)
+    param($Events)
+    $evwMine = @{}
+    foreach ($evwE in @($Events)) {
+        if ($null -eq $evwE -or -not $evwE.Own -or $null -eq $evwE.Start -or [long]$evwE.Start.Pid -le 0 -or -not $evwE.Start.Program) { continue }
+        $evwAt = [string]$evwE.Start.Pid
+        if (-not $evwMine.ContainsKey($evwAt)) { $evwMine[$evwAt] = [System.Collections.ArrayList]::new() }
+        [void]$evwMine[$evwAt].Add($evwE)
+    }
+    if ($evwMine.Count -eq 0) { return }
+    foreach ($evwE in @($Events)) {
+        if ($null -eq $evwE -or $evwE.Own -or $null -eq $evwE.Start) { continue }
+        if (@('conhost.exe', 'cvtres.exe') -notcontains $evwE.Start.Program -or -not $evwE.Start.Parent) { continue }
+        foreach ($evwM in @($evwMine[[string]$evwE.Start.By])) {
+            if ($null -eq $evwM -or $evwM.Start.Program -ne $evwE.Start.Parent) { continue }
+            $evwGap = ([datetime]$evwE.TimeUtc - [datetime]$evwM.TimeUtc).TotalSeconds
+            if ($evwGap -ge -1 -and $evwGap -le 60) { $evwE.Own = $true; break }
+        }
+    }
+}
+
+function ConvertTo-CLEvwEvent {
+    # Pure. One row of the worker -> what the page keeps of it, or $null for what is no line of its own (an event the
+    # table does not know, the later parts of one long PowerShell command, an event 4663 for something that is no file).
+    # -> @{ Key; Name; Log; Id; Provider; RecordId; TimeUtc; Line; Fold; Own; WhoField; Who; Clock (seconds, 4616);
+    #       Start (4688 only: @{ Pid; By (the starter's process number); Program; Parent (the starter's file name) }) }
+    param($Raw, [string]$Log, $Table, $Self)
+    if ($null -eq $Raw -or $null -eq $Raw.TimeUtc) { return $null }
+    $evwRow = Get-CLEvwRow -Log $Log -Id ([int]$Raw.Id) -Table $Table
+    if ($null -eq $evwRow) { return $null }
+    if ($evwRow.Key -eq 'powershell') {
+        $evwPart = ConvertTo-CLEvwNumber -Value $Raw.Data['MessageNumber']
+        if ($evwPart -gt 1) { return $null }
+    }
+    if ($evwRow.Only) {
+        # the same number is written for other things too (4663: also registry keys and processes, where the same
+        # access bits mean something else): what says it is another thing is no event of this kind
+        $evwOnly = $evwRow.Only.Split('=')
+        $evwIs = ConvertTo-CLEvwClean -Value $Raw.Data[$evwOnly[0]]
+        if ($evwIs -and $evwIs -ne $evwOnly[1]) { return $null }
+    }
+    $evwWords = [string]$evwRow.Words[[int]$Raw.Id]
+    if (-not $evwWords) { $evwWords = [string]$evwRow.Words[0] }
+    if (-not $evwWords) { $evwWords = '{=Text}' }
+    $evwLine = Format-CLEvwTemplate -Template $evwWords -Item $Raw
+    # Windows writes some of these numbers also for an attempt it refused
+    if ($Raw.Failure -and $evwRow.Bit -eq 1) { $evwLine += ' - Windows REFUSED it' }
+    $evwClock = $null
+    if ($evwRow.Key -eq 'clock') { $evwDelta = Get-CLEvwClockDelta -Item $Raw; if ($null -ne $evwDelta) { $evwClock = [double]$evwDelta.Seconds } }
+    $evwWho = ''
+    if ($evwRow.Who) { $evwWho = [string]$Raw.Data[$evwRow.Who] }
+    $evwStart = $null
+    if ($Log -eq 'Security' -and [int]$Raw.Id -eq 4688) {
+        $evwStart = @{ Pid = (ConvertTo-CLEvwNumber -Value $Raw.Data['NewProcessId']); By = (ConvertTo-CLEvwNumber -Value $Raw.Data['ProcessId'])
+            Program = (Get-CLEvwLeaf -Path ([string]$Raw.Data['NewProcessName'])); Parent = (Get-CLEvwLeaf -Path ([string]$Raw.Data['ParentProcessName'])) }
+    }
+    return [pscustomobject]@{ Key = $evwRow.Key; Name = $evwRow.Name; Log = $Log; Id = [int]$Raw.Id; Provider = (ConvertTo-CLEvwClean -Value $Raw.Provider); RecordId = [long]$Raw.RecordId; TimeUtc = [datetime]$Raw.TimeUtc
+        Line = $evwLine; Fold = (Get-CLEvwFold -Key $evwRow.Key -Item $Raw); Own = (Test-CLEvwOwn -Item $Raw -Self $Self -Log $Log); WhoField = [string]$evwRow.Who; Who = $evwWho; Clock = $evwClock; Start = $evwStart }
+}
+
+# ---- what Windows records now: pure --------------------------------------------------------------------------------
+
+function Get-CLEvwPlace {
+    # The menu words of another page of the toolbox ('Security and demo set-up > Security logging for SIEM'), asked from
+    # the menu table so that they follow a menu move; -Fallback when this build has no such page. Never throws.
+    param([string]$Tag, [string]$Fallback)
+    if (Test-Path -LiteralPath 'function:Get-CLAreaHomeText') {
+        try { $evwT = [string](Get-CLAreaHomeText -Tag $Tag); if ($evwT) { return $evwT } } catch { }
+    }
+    return $Fallback
+}
+
+function Get-CLEvwSwitch {
+    # Pure given the toolbox's own tables. Where a kind of event is switched on. The answer comes from what the
+    # toolbox really has: the profiles of Security logging for SIEM (Get-CLAuditProfileTable: which audit setting, for
+    # success or failure, on which kind of computer), its opt-in for PowerShell, and the two audit settings of "Log who
+    # opens files" (Get-CLFlogSettings). A kind none of them covers gets "The toolbox cannot switch this on" and the
+    # name of the setting in Windows.
+    # -> @{ Can 'yes' | 'dc' (only on a domain controller, and this is none or not known) | 'no'; Tag; Text }
+    param($Row, [string]$Role = 'unknown')
+    $evwOut = [pscustomobject]@{ Can = 'no'; Tag = ''; Text = '' }
+    if ($Row.Need -eq 'script') {
+        if (Test-Path -LiteralPath 'function:Set-CLAuditScriptBlock') {
+            $evwOut.Can = 'yes'; $evwOut.Tag = 'SecurityLogging'
+            $evwOut.Text = ('Switch it on: {0} (its opt-in for PowerShell commands).' -f (Get-CLEvwPlace -Tag 'SecurityLogging' -Fallback 'Security logging for SIEM'))
+        } else { $evwOut.Text = 'The toolbox cannot switch this on. In Windows it is the policy "Turn on PowerShell Script Block Logging".' }
+        return $evwOut
+    }
+    if ($Row.Need -eq 'channel') {
+        $evwOut.Text = ('The toolbox cannot switch this on. In Windows: Event Viewer, the log "{0}", Enable Log.' -f $Row.Log)
+        return $evwOut
+    }
+    if ($Row.Need -ne 'audit') { return $evwOut }
+    $evwGuid = ('{0CCE' + $Row.Code + '-69AE-11D9-BED3-505054503030}')
+    $evwKind = @{ 1 = 'Success'; 2 = 'Failure' }[[int]$Row.Bit]
+    $evwDcOnly = ''
+    if (Test-Path -LiteralPath 'function:Get-CLAuditProfileTable') {
+        foreach ($evwP in (Get-CLAuditProfileTable)) {
+            foreach ($evwW in $evwP.Rows) {
+                if ([string]$evwW.Guid -ne $evwGuid -or ([int]$evwW.Want -band [int]$Row.Bit) -eq 0) { continue }
+                if ($evwP.DcOnly -and $Role -ne 'dc') { if (-not $evwDcOnly) { $evwDcOnly = [string]$evwP.ShortName }; continue }
+                $evwOut.Can = 'yes'; $evwOut.Tag = 'SecurityLogging'
+                $evwOut.Text = ('Switch it on: {0} ({1}).' -f (Get-CLEvwPlace -Tag 'SecurityLogging' -Fallback 'Security logging for SIEM'), $evwP.ShortName)
+                return $evwOut
+            }
+        }
+    }
+    if (Test-Path -LiteralPath 'function:Get-CLFlogSettings') {
+        foreach ($evwF in @(Get-CLFlogSettings)) {
+            if ([string]$evwF.Guid -ne $evwGuid -or ([int]$evwF.Bits -band [int]$Row.Bit) -eq 0) { continue }
+            $evwOut.Can = 'yes'; $evwOut.Tag = 'FileLog'
+            $evwOut.Text = ('Switch it on: {0} (it switches this on for the folder you choose).' -f (Get-CLEvwPlace -Tag 'FileLog' -Fallback 'Shared folders > Log who opens files'))
+            return $evwOut
+        }
+    }
+    $evwWin = ('In Windows it is the audit setting "{0}" ({1}): Local Security Policy > Advanced Audit Policy Configuration > {2}, or the Group Policy that sets it.' -f $Row.Sub, $evwKind, $Row.Area)
+    if ($evwDcOnly) {
+        $evwOut.Can = 'dc'
+        if ($Role -eq 'unknown') { $evwOut.Text = ('On a domain controller {0} can switch it on ({1}); the toolbox could not tell whether this is one. {2}' -f (Get-CLEvwPlace -Tag 'SecurityLogging' -Fallback 'Security logging for SIEM'), $evwDcOnly, $evwWin) }
+        else { $evwOut.Text = ('The toolbox cannot switch this on here: it does that only on a domain controller. {0}' -f $evwWin) }
+        return $evwOut
+    }
+    $evwOut.Text = ('The toolbox cannot switch this on. {0}' -f $evwWin)
+    return $evwOut
+}
+
+function Get-CLEvwRecording {
+    # Pure. Does Windows record one kind of event NOW? From what Windows itself says: the audit settings in force
+    # (-Settings, Get-CLEvwSettings) and the state of the kind's log (-LogInfo, a row of the state's Logs).
+    # -> @{ Key; Name; Numbers; State 'on' (Windows is set to record it) | 'part' (some of it) | 'off' | 'unknown' (could
+    #       not be read) | 'na' (this kind of computer never writes it); Text; Switch }
+    # 'off' is only said when Windows said so; everything that could not be read is 'unknown'.
+    param($Row, $Settings, $LogInfo, [string]$Role = 'unknown')
+    $evwOut = [pscustomobject]@{ Key = $Row.Key; Name = $Row.Name; Numbers = ''; State = 'unknown'; Text = ''; Switch = '' }
+    if ($Row.Ids.Count -eq 1) { $evwOut.Numbers = ('event {0}' -f $Row.Ids[0]) } elseif ($Row.Ids.Count -gt 1) { $evwOut.Numbers = ('events {0}' -f ($Row.Ids -join ', ')) }
+    if ($Row.DcOnly -and $Role -eq 'other') {
+        # neither "not recorded, switch it on" nor "recorded" would be true here
+        $evwOut.State = 'na'
+        $evwOut.Text = 'Only a domain controller records this, and this computer is none. In a domain, look for it on the domain controller.'
+        return $evwOut
+    }
+    $evwLogState = [string](Get-CLSysValue -Object $LogInfo -Name 'State')
+    $evwEnabled = Get-CLSysValue -Object $LogInfo -Name 'Enabled'
+    if ($evwLogState -eq 'missing') {
+        $evwOut.State = 'off'
+        $evwOut.Text = ('This computer has no log "{0}": the part of Windows that writes it is not installed.' -f $Row.Log)
+        return $evwOut
+    }
+    if ($false -eq $evwEnabled) {
+        $evwOut.State = 'off'
+        $evwOut.Text = ('The log "{0}" is switched off, so nothing new is written to it.' -f $Row.Log)
+        $evwOut.Switch = ('The toolbox cannot switch this on. In Windows: Event Viewer, the log "{0}", Enable Log.' -f $Row.Log)
+        return $evwOut
+    }
+    if ($null -eq $evwEnabled -and $Row.Need -ne 'audit') {
+        $evwOut.Text = ('Whether the log "{0}" is switched on could not be read.' -f $Row.Log)
+        return $evwOut
+    }
+    if ($Row.Need -eq 'always' -or $Row.Need -eq 'channel') { $evwOut.State = 'on'; return $evwOut }
+    if ($Row.Need -eq 'script') {
+        $evwSb = Get-CLSysValue -Object $Settings -Name 'ScriptBlock'
+        if ($null -eq $evwSb) {
+            $evwOut.Text = [string](Get-CLSysValue -Object $Settings -Name 'ScriptBlockWhy')
+            if (-not $evwOut.Text) { $evwOut.Text = 'Whether PowerShell records every command (script-block logging) could not be read.' }
+            return $evwOut
+        }
+        if ($evwSb) { $evwOut.State = 'on'; return $evwOut }
+        $evwOut.Switch = (Get-CLEvwSwitch -Row $Row -Role $Role).Text
+        if ($true -eq (Get-CLSysValue -Object $Settings -Name 'ScriptBlockOff')) {
+            $evwOut.State = 'off'
+            $evwOut.Text = 'Script-block logging is switched off by a setting on this computer: PowerShell then records no command at all.'
+            return $evwOut
+        }
+        $evwOut.State = 'part'
+        $evwOut.Text = 'Script-block logging is not switched on for this computer: PowerShell then records only commands that it finds suspicious itself.'
+        return $evwOut
+    }
+    # an audit setting
+    $evwKind = @{ 1 = 'Success'; 2 = 'Failure' }[[int]$Row.Bit]
+    if ($null -eq $Settings -or -not $Settings.PolicyRead) {
+        $evwWhy = ([string](Get-CLSysValue -Object $Settings -Name 'PolicyMessage')).TrimEnd('.')
+        if (-not $evwWhy) { $evwWhy = 'Windows gave no answer' }
+        $evwOut.Text = ('The audit settings could not be read: {0}.' -f $evwWhy)
+        return $evwOut
+    }
+    $evwGuid = ('{0CCE' + $Row.Code + '-69AE-11D9-BED3-505054503030}')
+    if (-not $Settings.Values.ContainsKey($evwGuid)) {
+        $evwOut.Text = ('Windows did not list the audit setting "{0}" on this computer.' -f $Row.Sub)
+        return $evwOut
+    }
+    $evwNow = [int]$Settings.Values[$evwGuid] -band 3
+    if (($evwNow -band [int]$Row.Bit) -ne 0) {
+        $evwOut.State = 'on'
+        if ($Row.Extra) {
+            $evwOut.State = 'part'
+            $evwOut.Text = ('The audit setting "{0}" is on, but {1}.' -f $Row.Sub, $Row.Extra)
+            if ((Get-CLEvwSwitch -Row $Row -Role $Role).Tag -eq 'FileLog') { $evwOut.Switch = ('{0} adds one to the folder you choose.' -f (Get-CLEvwPlace -Tag 'FileLog' -Fallback 'Shared folders > Log who opens files')) }
+        }
+        return $evwOut
+    }
+    $evwOut.State = 'off'
+    if ($evwNow -eq 0) { $evwOut.Text = ('The audit setting "{0}" is off.' -f $Row.Sub) }
+    elseif ($Row.Bit -eq 1) { $evwOut.Text = ('The audit setting "{0}" is on for failures only; this needs it for Success.' -f $Row.Sub) }
+    else { $evwOut.Text = ('The audit setting "{0}" is on for successes only; this needs it for Failure.' -f $Row.Sub) }
+    if ($Row.DcOnly -and $Role -ne 'dc') { $evwOut.Text += ' Only a domain controller records this kind at all, and the toolbox could not tell whether this computer is one.' }
+    $evwOut.Switch = (Get-CLEvwSwitch -Row $Row -Role $Role).Text
+    if ($Row.Also) {
+        # a second audit setting writes the same event number for a part of the cases: "not recorded" would be too much
+        $evwGuid = ('{0CCE' + $Row.Also + '-69AE-11D9-BED3-505054503030}')
+        if (-not $Settings.Values.ContainsKey($evwGuid)) {
+            $evwOut.State = 'unknown'
+            $evwOut.Text = ('Windows did not list the audit setting "{0}" on this computer.' -f $Row.AlsoSub)
+            $evwOut.Switch = ''
+            return $evwOut
+        }
+        if (([int]$Settings.Values[$evwGuid] -band [int]$Row.Bit) -ne 0) {
+            $evwOut.State = 'part'
+            $evwOut.Text += (' The audit setting "{0}" is on for {1}, so Windows still records {2}, and no others.' -f $Row.AlsoSub, $evwKind, $Row.AlsoText)
+        }
+    }
+    if ($true -eq (Get-CLSysValue -Object $Settings -Name 'ByPolicy')) { $evwOut.Switch += ' A Group Policy sets audit settings on this computer: it can switch this off again.' }
+    return $evwOut
+}
+
+# ---- the state of the page -----------------------------------------------------------------------------------------
+
+function ConvertTo-CLEvwLogInfo {
+    # Pure. One log of the worker's answer -> what the page keeps of it.
+    # -> @{ Log; State 'ok' | 'denied' | 'missing' | 'error' | 'timeout'; Partial 'none' | 'cap' | 'time'; Message;
+    #       Enabled ($null = not known); OldestUtc; OldestId; EndsRead; LastId (the record to follow on from, -1 = none);
+    #       Short ($true = the log starts later than the time asked for); Restarted; ByTime ($true = its numbers began
+    #       again: the follow asks for its events by time); Unread (events that came in a form
+    #       the page cannot read); Empty ($true = the log held no event at all: new, or cleared) }
+    param($Answer, [string]$Log, $FromUtc)
+    $evwInfo = [pscustomobject]@{ Log = $Log; State = 'error'; Partial = 'none'; Message = ''; Enabled = $null; OldestUtc = $null; OldestId = [long]-1; EndsRead = $false; LastId = [long]-1; Short = $false; Restarted = $false; ByTime = $false; Unread = 0; Empty = $false }
+    if ($null -eq $Answer) { $evwInfo.Message = 'Windows gave no answer for this log.'; return $evwInfo }
+    if ($null -ne $Answer['Unread']) { $evwInfo.Unread = [int]$Answer['Unread'] }
+    $evwState = [string]$Answer['State']
+    if (@('ok', 'denied', 'missing', 'error', 'timeout') -contains $evwState) { $evwInfo.State = $evwState }
+    $evwPartial = [string]$Answer['Partial']
+    if (@('cap', 'time') -contains $evwPartial) { $evwInfo.Partial = $evwPartial }
+    $evwInfo.Message = ConvertTo-CLEvwClean -Value $Answer['Message'] -Max 200
+    $evwFacts = $Answer['Facts']
+    if ($null -ne $evwFacts) {
+        if ($null -ne $evwFacts['Enabled']) { $evwInfo.Enabled = [bool]$evwFacts['Enabled'] }
+        $evwInfo.EndsRead = [bool]$evwFacts['Read']
+        if ($null -ne $evwFacts['OldestUtc']) { $evwInfo.OldestUtc = [datetime]$evwFacts['OldestUtc'] }
+        if ($null -ne $evwFacts['OldestId']) { $evwInfo.OldestId = [long]$evwFacts['OldestId'] }
+        if ($null -ne $evwFacts['TopId']) { $evwInfo.LastId = [long]$evwFacts['TopId'] }
+        if ($evwInfo.State -eq 'ok' -and $null -ne $evwInfo.OldestUtc -and $null -ne $FromUtc -and $evwInfo.OldestUtc -gt [datetime]$FromUtc) { $evwInfo.Short = $true }
+        # both ends were read and there is no oldest event: the log holds nothing at all. Only a log that is new or
+        # was cleared looks like that, and Windows writes "cleared" into the log itself only for the Security log.
+        if ($evwInfo.State -eq 'ok' -and $evwInfo.EndsRead -and $null -eq $evwInfo.OldestUtc) { $evwInfo.Empty = $true }
+    }
+    return $evwInfo
+}
+
+function Test-CLEvwLogWhole {
+    # Pure. $true only when the page holds EVERY event of its kinds that this log has for the time asked for: the log
+    # was read to its end, within the cap and the time, every event of it could be read, it reaches back far enough
+    # and it held something (an empty log may have been cleared a minute ago). Every "nothing was recorded" on the
+    # page hangs on this.
+    param($LogInfo)
+    if ($null -eq $LogInfo) { return $false }
+    if ($LogInfo.State -eq 'missing') { return $true }            # a log this computer does not have holds nothing
+    if ($LogInfo.State -ne 'ok' -or $LogInfo.Partial -ne 'none') { return $false }
+    if (-not $LogInfo.EndsRead -or $LogInfo.Short -or $LogInfo.Restarted) { return $false }
+    if ([int]$LogInfo.Unread -gt 0 -or $LogInfo.Empty) { return $false }
+    return $true
+}
+
+function Get-CLEvwClock {
+    # Pure. Was the clock of this computer changed inside the time shown? Two signs: event 4616 with a change of a
+    # minute or more, and events of one log whose times do not follow their record numbers.
+    # -> @{ Changes = @{ AtUtc; Seconds }; Disorder }
+    param($Events)
+    $evwLimit = (Get-CLEvwLimits).ClockSec
+    $evwOut = [pscustomobject]@{ Changes = @(); Disorder = $false }
+    $evwAll = @($Events | Where-Object { $null -ne $_ })
+    $evwOut.Changes = @($evwAll | Where-Object { $_.Key -eq 'clock' -and $null -ne $_.Clock -and [Math]::Abs([double]$_.Clock) -ge $evwLimit } | ForEach-Object { [pscustomobject]@{ AtUtc = $_.TimeUtc; Seconds = [double]$_.Clock } })
+    foreach ($evwGroup in @($evwAll | Where-Object { $_.RecordId -ge 0 } | Group-Object -Property Log)) {
+        $evwLatest = $null
+        foreach ($evwE in @($evwGroup.Group | Sort-Object -Property RecordId)) {
+            if ($null -ne $evwLatest -and $evwE.TimeUtc -lt $evwLatest.AddSeconds(-1 * $evwLimit)) { $evwOut.Disorder = $true }
+            if ($null -eq $evwLatest -or $evwE.TimeUtc -gt $evwLatest) { $evwLatest = $evwE.TimeUtc }
+        }
+    }
+    return $evwOut
+}
+
+function Add-CLEvwAnswer {
+    # Puts the worker's answer into the state: the logs, and the events as lines (the newest first, each record once).
+    # -Follow: a round of the live follow - new events are added, and a log only gets worse, never better (what it
+    # missed before stays missed until R reads again). -> the number of new events. Never throws on odd answers.
+    param($State, $Answer, [switch]$Follow)
+    $evwNew = 0
+    $evwByLog = @{}
+    foreach ($evwL in @($Answer.Logs)) { if ($evwL -is [System.Collections.IDictionary]) { $evwByLog[[string]$evwL['Log']] = $evwL } }
+    $evwSeen = @{}
+    $evwList = [System.Collections.ArrayList]::new()
+    foreach ($evwE in @($State.Events)) { if ($null -ne $evwE) { $evwSeen[$evwE.Log + '|' + $evwE.RecordId] = $true; [void]$evwList.Add($evwE) } }
+    $evwInfos = [System.Collections.ArrayList]::new()
+    foreach ($evwLog in (Get-CLEvwLogs -Table $State.Table)) {
+        $evwGot = $evwByLog[$evwLog]
+        if ($null -eq $evwGot -and -not $Answer.Answered) {
+            $evwGot = @{ State = 'error'; Message = [string]$Answer.Message }
+            if ($Answer.TimedOut) { $evwGot.State = 'timeout' }
+        }
+        $evwInfo = ConvertTo-CLEvwLogInfo -Answer $evwGot -Log $evwLog -FromUtc $State.FromUtc
+        $evwOld = $null
+        if ($Follow) { $evwOld = @($State.Logs | Where-Object { $_.Log -eq $evwLog })[0] }
+        $evwTop = [long]$evwInfo.LastId
+        if ($null -ne $evwGot -and $evwInfo.State -eq 'ok') {
+            foreach ($evwRaw in @($evwGot['Rows'])) {
+                $evwEvent = ConvertTo-CLEvwEvent -Raw $evwRaw -Log $evwLog -Table $State.Table -Self $State.Self
+                if ($null -ne $evwRaw -and [long]$evwRaw.RecordId -gt $evwTop) { $evwTop = [long]$evwRaw.RecordId }
+                if ($null -eq $evwEvent -or $evwSeen.ContainsKey($evwLog + '|' + $evwEvent.RecordId)) { continue }
+                $evwSeen[$evwLog + '|' + $evwEvent.RecordId] = $true
+                [void]$evwList.Add($evwEvent)
+                $evwNew++
+            }
+        }
+        $evwInfo.LastId = $evwTop
+        if ($null -ne $evwOld) {
+            # The record numbers of a log go up; a newest record below the one the page has means the log began again.
+            # A log that is cleared goes on counting (measured on Server 2022: the first record after the clearing had the
+            # next number): then its OLDEST record is a newer one than the last the page has. A log that ran over in
+            # between looks the same. What came after the page's last record and before that one is gone.
+            if ($evwInfo.State -eq 'ok' -and $evwTop -ge 0 -and $evwTop -lt [long]$evwOld.LastId) { $evwInfo.Restarted = $true; $evwInfo.ByTime = $true }
+            elseif ($evwInfo.State -eq 'ok' -and [long]$evwOld.LastId -ge 0 -and [long]$evwInfo.OldestId -gt [long]$evwOld.LastId) { $evwInfo.Restarted = $true; $evwInfo.LastId = $evwTop }
+            elseif ($evwInfo.State -eq 'ok') { $evwInfo.LastId = [Math]::Max($evwTop, [long]$evwOld.LastId) }
+            else { $evwInfo.LastId = [long]$evwOld.LastId }
+            if ($evwOld.State -ne 'ok') { $evwInfo.State = $evwOld.State; $evwInfo.Message = $evwOld.Message }
+            if ($evwOld.Partial -ne 'none') { $evwInfo.Partial = $evwOld.Partial }
+            # how far back THIS PAGE reaches is settled by the first read: a log that loses old events while the page
+            # follows takes nothing away from what stands on it
+            if ($evwOld.State -eq 'ok' -and $evwOld.EndsRead) { $evwInfo.Short = [bool]$evwOld.Short; $evwInfo.OldestUtc = $evwOld.OldestUtc }
+            elseif ($evwOld.Short) { $evwInfo.Short = $true }
+            if ($evwOld.Restarted) { $evwInfo.Restarted = $true }
+            if ($evwOld.ByTime) { $evwInfo.ByTime = $true }
+            if ($evwOld.Empty) { $evwInfo.Empty = $true }
+            $evwInfo.Unread = [int]$evwInfo.Unread + [int]$evwOld.Unread
+        }
+        [void]$evwInfos.Add($evwInfo)
+    }
+    Update-CLEvwOwnHelpers -Events $evwList
+    $State.Logs = [object[]]$evwInfos.ToArray()
+    $State.Events = [object[]]@($evwList | Sort-Object -Property @{ Expression = 'TimeUtc'; Descending = $true }, @{ Expression = 'RecordId'; Descending = $true })
+    $State.Clock = Get-CLEvwClock -Events $State.Events
+    return $evwNew
+}
+
+function Get-CLEvwState {
+    # Everything the page shows for the last -Minutes: the settings Windows has now, the events of the table's kinds,
+    # how complete each log is, and for every kind whether it is recorded. Read-only, never throws, no Ok property
+    # (the Ok trap of Invoke-CLQuietCall).
+    # -> @{ Read; Problem; Minutes; FromUtc; ToUtc; Computer; Table; Self; Settings; SettingsUtc (when the settings were
+    #       read: the live follow reads new events, not the settings); Logs (ConvertTo-CLEvwLogInfo);
+    #       Events (ConvertTo-CLEvwEvent, newest first); Kinds (Get-CLEvwRecording); Clock; LiveSinceUtc; LiveStopped }
+    param([int]$Minutes = 15)
+    $evwLim = Get-CLEvwLimits
+    $evwNow = [datetime]::UtcNow
+    $evwState = [pscustomobject]@{ Read = $false; Problem = ''; Minutes = $Minutes; FromUtc = $evwNow.AddMinutes(-1 * $Minutes); ToUtc = $evwNow; Computer = [string]$env:COMPUTERNAME
+        Table = $null; Self = $null; Settings = $null; SettingsUtc = $null; Logs = [object[]]@(); Events = [object[]]@(); Kinds = [object[]]@(); Clock = $null; LiveSinceUtc = $null; LiveStopped = '' }
+    try {
+        $evwState.Table = Get-CLEvwKindTable
+        $evwState.Self = Get-CLEvwSelf
+        $evwState.Settings = Get-CLEvwSettings
+        $evwState.SettingsUtc = [datetime]::UtcNow
+        $evwAnswer = Invoke-CLEvwWorker -Request (Get-CLEvwRequest -Table $evwState.Table -FromUtc $evwState.FromUtc -Max $evwLim.RawMax -LogMs $evwLim.LogMs -TotalMs (($evwLim.ReadSec * 1000) - $evwLim.SpareMs) -FactsMs $evwLim.FactsMs) -TimeoutSec $evwLim.ReadSec
+        $evwState.ToUtc = [datetime]::UtcNow
+        [void](Add-CLEvwAnswer -State $evwState -Answer $evwAnswer)
+        Update-CLEvwKinds -State $evwState
+        $evwState.Read = $true
+        Write-CLEvwLog -Message ('{0} minutes: {1} event(s); logs: {2}' -f $Minutes, $evwState.Events.Count, (@($evwState.Logs | ForEach-Object { ($_.Log -replace '^Microsoft-Windows-', '') + '=' + $_.State + '/' + $_.Partial }) -join ', '))
+    } catch {
+        $evwState.Read = $false
+        $evwState.Problem = [string]$_.Exception.Message
+        Write-CLEvwLog -Message $evwState.Problem -Level 'WARN'
+    }
+    return $evwState
+}
+
+function Update-CLEvwKinds {
+    # Fills the state's Kinds: for every row of the table whether Windows records it now.
+    param($State)
+    $evwRole = [string](Get-CLSysValue -Object $State.Settings -Name 'Role')
+    if (-not $evwRole) { $evwRole = 'unknown' }
+    $State.Kinds = [object[]]@(foreach ($evwRow in $State.Table) {
+            Get-CLEvwRecording -Row $evwRow -Settings $State.Settings -LogInfo (@($State.Logs | Where-Object { $_.Log -eq $evwRow.Log })[0]) -Role $evwRole
+        })
+}
+
+function Add-CLEvwNewEvents {
+    # One round of the live follow: asks every log only for the records after the last one the page has (a log it has
+    # no record of yet is asked by time, from the moment the follow began), and adds them. Nothing is read again.
+    # Never throws. -> @{ New (how many); Problem }
+    param($State)
+    $evwOut = [pscustomobject]@{ New = 0; Problem = '' }
+    try {
+        $evwLim = Get-CLEvwLimits
+        $evwAfter = @{}
+        foreach ($evwL in @($State.Logs)) { if ($evwL.State -eq 'ok' -and -not $evwL.ByTime -and [long]$evwL.LastId -ge 0) { $evwAfter[[string]$evwL.Log] = [long]$evwL.LastId } }
+        $evwSince = $State.LiveSinceUtc
+        if ($null -eq $evwSince) { $evwSince = $State.ToUtc }
+        $evwAnswer = Invoke-CLEvwWorker -Request (Get-CLEvwRequest -Table $State.Table -FromUtc $evwSince -After $evwAfter -Max $evwLim.RawMax -LogMs $evwLim.PollLogMs -TotalMs (($evwLim.PollSec * 1000) - $evwLim.SpareMs) -FactsMs $evwLim.PollFactsMs) -TimeoutSec $evwLim.PollSec
+        if (-not $evwAnswer.Answered) { $evwOut.Problem = [string]$evwAnswer.Message; return $evwOut }
+        # a round that had no time left for one of the logs is a round without an answer: the page stays as it was
+        $evwLate = @($evwAnswer.Logs | Where-Object { $_ -is [System.Collections.IDictionary] -and [string]$_['State'] -eq 'timeout' }).Count
+        if ($evwLate -gt 0) { $evwOut.Problem = ('Windows took too long, and there was no time left for {0} of the logs.' -f $evwLate); return $evwOut }
+        $evwOut.New = [int](Add-CLEvwAnswer -State $State -Answer $evwAnswer -Follow)
+        $State.ToUtc = [datetime]::UtcNow
+        Update-CLEvwKinds -State $State
+    } catch {
+        $evwOut.Problem = [string]$_.Exception.Message
+    }
+    return $evwOut
+}
+
+# ---- what is shown: pure -------------------------------------------------------------------------------------------
+
+function Get-CLEvwView {
+    # Pure. The events of the state as the page shows them with -Filter @{ Text; Kind; All }.
+    # Text: only lines that hold it (or whose kind does). Kind: only that kind. All: also what is folded away by default.
+    # -> @{ Lines (at most the cap); More (matching, beyond the cap); Folded (fold key -> count); FoldedCount;
+    #       Own (left out: this window's own); Unmatched (hidden by the filter); Total (all events read) }
+    param($State, $Filter)
+    $evwView = [pscustomobject]@{ Lines = [object[]]@(); More = 0; Folded = @{}; FoldedCount = 0; Own = 0; Unmatched = 0; Total = 0 }
+    if ($null -eq $State) { return $evwView }
+    $evwText = ([string](Get-CLSysValue -Object $Filter -Name 'Text')).Trim()
+    $evwKind = [string](Get-CLSysValue -Object $Filter -Name 'Kind')
+    $evwAll = [bool](Get-CLSysValue -Object $Filter -Name 'All')
+    $evwKeep = [System.Collections.ArrayList]::new()
+    foreach ($evwE in @($State.Events)) {
+        if ($null -eq $evwE) { continue }
+        $evwView.Total++
+        if ($evwE.Own) { $evwView.Own++; continue }
+        if ($evwE.Fold -and -not $evwAll) {
+            if ($evwView.Folded.ContainsKey($evwE.Fold)) { $evwView.Folded[$evwE.Fold]++ } else { $evwView.Folded[$evwE.Fold] = 1 }
+            $evwView.FoldedCount++
+            continue
+        }
+        if ($evwKind -and $evwE.Key -ne $evwKind) { $evwView.Unmatched++; continue }
+        if ($evwText -and ([string]$evwE.Line).IndexOf($evwText, [System.StringComparison]::OrdinalIgnoreCase) -lt 0 -and ([string]$evwE.Name).IndexOf($evwText, [System.StringComparison]::OrdinalIgnoreCase) -lt 0) { $evwView.Unmatched++; continue }
+        [void]$evwKeep.Add($evwE)
+    }
+    $evwCap = (Get-CLEvwLimits).RowsMax
+    if ($evwKeep.Count -gt $evwCap) { $evwView.More = $evwKeep.Count - $evwCap; $evwView.Lines = [object[]]@($evwKeep.GetRange(0, $evwCap)) }
+    else { $evwView.Lines = [object[]]$evwKeep.ToArray() }
+    return $evwView
+}
+
+function Format-CLEvwTime {
+    # Pure. A moment as the clock of this computer shows it.
+    param($Utc, [string]$Format = 'HH:mm:ss')
+    if ($null -eq $Utc) { return '?' }
+    return ([datetime]$Utc).ToLocalTime().ToString($Format, [System.Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Get-CLEvwLogWord {
+    # Pure. A log's name as the page says it: short for the two everybody knows, in full for the others.
+    param([string]$Log)
+    if ($Log -eq 'Security' -or $Log -eq 'System') { return ('the {0} log' -f $Log) }
+    return ('the log "{0}"' -f $Log)
+}
+
+function Get-CLEvwFilterText {
+    # Pure. The filter in words, '' when there is none.
+    param($Filter, $Table)
+    $evwBits = @()
+    $evwKind = [string](Get-CLSysValue -Object $Filter -Name 'Kind')
+    if ($evwKind) {
+        $evwName = $evwKind
+        foreach ($evwRow in @($Table)) { if ($null -ne $evwRow -and $evwRow.Key -eq $evwKind) { $evwName = $evwRow.Name } }
+        $evwBits += ('only the kind "{0}"' -f $evwName)
+    }
+    $evwText = ([string](Get-CLSysValue -Object $Filter -Name 'Text')).Trim()
+    if ($evwText) { $evwBits += ('only lines with "{0}"' -f (ConvertTo-CLEvwClean -Value $evwText -Max 60)) }
+    if ([bool](Get-CLSysValue -Object $Filter -Name 'All')) { $evwBits += 'with what is normally not shown' }
+    return ($evwBits -join ', ')
+}
+
+function Get-CLEvwSummary {
+    # Pure. The first rows of the page: what time is shown, who may be watching, every limit that applies, and the
+    # result. Every sentence that says "no event" or a number is worded from how complete the logs are: it never
+    # reads as complete when a log could not be read, was cut short, or does not reach back far enough.
+    # -> page rows (Format-CLRdpRow)
+    param($State, $View, $Filter)
+    if ($null -eq $State -or -not $State.Read) {
+        $evwWhy = ''
+        if ($null -ne $State) { $evwWhy = ([string]$State.Problem).TrimEnd('.') }
+        if (-not $evwWhy) { $evwWhy = 'the toolbox got no answer' }
+        Format-CLRdpRow -Tag '??' -Key 'Result' -Text ('The event logs could not be read: {0}. So this page cannot say what Windows recorded. Do not take that for "nothing was recorded". R reads again.' -f $evwWhy)
+        return
+    }
+    $evwLim = Get-CLEvwLimits
+    $evwSpan = ('The last {0} minutes on {1}: {2} to {3}.' -f $State.Minutes, $State.Computer, (Format-CLEvwTime -Utc $State.FromUtc -Format 'HH:mm'), (Format-CLEvwTime -Utc $State.ToUtc))
+    if ($null -ne $State.LiveSinceUtc -and -not $State.LiveStopped) { $evwSpan = ('FOLLOWING LIVE on {0}, from {1} on: new lines appear at the top. Do the demo step now. Any key stops it.' -f $State.Computer, (Format-CLEvwTime -Utc $State.FromUtc -Format 'HH:mm')) }
+    elseif ($null -ne $State.LiveSinceUtc) { $evwSpan = ('{0} to {1} on {2}: the last {3} minutes, then followed live from {4} on. {5}' -f (Format-CLEvwTime -Utc $State.FromUtc -Format 'HH:mm'), (Format-CLEvwTime -Utc $State.ToUtc), $State.Computer, $State.Minutes, (Format-CLEvwTime -Utc $State.LiveSinceUtc), $State.LiveStopped) }
+    Format-CLRdpRow -Tag 'INFO' -Key 'Showing' -Text $evwSpan.Trim()
+    Format-CLRdpRow -Tag 'INFO' -Key 'On screen' -Text 'This page shows who signed in and from where. Everybody who sees your screen can read it.'
+    $evwFilter = Get-CLEvwFilterText -Filter $Filter -Table $State.Table
+    if ($evwFilter) { Format-CLRdpRow -Tag 'INFO' -Key 'Filter' -Text ('{0}. F changes it.' -f ($evwFilter.Substring(0, 1).ToUpperInvariant() + $evwFilter.Substring(1))) }
+    # ---- the limits, each in a line of its own
+    $evwWhole = $true
+    foreach ($evwL in @($State.Logs)) {
+        if (-not (Test-CLEvwLogWhole -LogInfo $evwL)) { $evwWhole = $false }
+        $evwName = Get-CLEvwLogWord -Log $evwL.Log
+        $evwCap = $evwName.Substring(0, 1).ToUpperInvariant() + $evwName.Substring(1)
+        if ($evwL.State -eq 'missing') { continue }                # said once, under "not recorded"
+        if ($evwL.State -ne 'ok') {
+            $evwWhy = ([string]$evwL.Message).TrimEnd('.')
+            if (-not $evwWhy) { $evwWhy = 'Windows gave no reason' }
+            Format-CLRdpRow -Tag '??' -Key 'Not read' -Text ('{0} could not be read: {1}. So this page cannot say what it holds.' -f $evwCap, $evwWhy)
+            continue
+        }
+        if ($evwL.Partial -eq 'cap') { Format-CLRdpRow -Tag 'WARN' -Key 'Not all' -Text ('{0} holds more events of this time than the page reads ({1}). The older ones are not on this page: choose a shorter time (T).' -f $evwCap, $evwLim.RawMax) }
+        if ($evwL.Partial -eq 'time') { Format-CLRdpRow -Tag 'WARN' -Key 'Not all' -Text ('{0} took too long to read. The page shows what was read until then; older events of this time can be missing. R reads again.' -f $evwCap) }
+        if ($evwL.Restarted) { Format-CLRdpRow -Tag 'WARN' -Key 'Not all' -Text ('{0} began again while the page followed it: it was cleared, made new, or ran over. Events can be missing. R reads again and then shows only what the log still holds.' -f $evwCap) }
+        if ([int]$evwL.Unread -gt 0) { Format-CLRdpRow -Tag 'WARN' -Key 'Not all' -Text ('{0} event(s) in {1} came in a form this page cannot read. They are not on this page.' -f [int]$evwL.Unread, $evwName) }
+        if (-not $evwL.EndsRead) { Format-CLRdpRow -Tag '??' -Key 'Not known' -Text ('How far back {0} reaches could not be read. Older events of this time may be gone from it.' -f $evwName) }
+        elseif ($evwL.Empty) { Format-CLRdpRow -Tag 'WARN' -Key 'Empty' -Text ('{0} held no event at all when this page read it: it is new, or it was cleared. If it was cleared in this time, what it held is gone, and this page cannot say what that was.' -f $evwCap) }
+        elseif ($evwL.Short) { Format-CLRdpRow -Tag 'WARN' -Key 'Starts later' -Text ('{0} has no event from before {1}. If something happened earlier in this time, it is not in the log: a log that was full or was cleared loses its oldest events.' -f $evwCap, (Format-CLEvwTime -Utc $evwL.OldestUtc)) }
+    }
+    $evwClock = $State.Clock
+    if ($null -ne $evwClock) {
+        foreach ($evwC in @($evwClock.Changes | Select-Object -First 3)) {
+            $evwBy = [Math]::Round([Math]::Abs([double]$evwC.Seconds) / 60.0, 0)
+            $evwDir = 'forward'
+            if ([double]$evwC.Seconds -lt 0) { $evwDir = 'back' }
+            Format-CLRdpRow -Tag 'WARN' -Key 'Clock' -Text ('The clock of this computer was set {0} by about {1} minute(s) at {2}. What happened before that carries the old time: lines can be missing from this time or stand in the wrong order. Choose 60 minutes (T) to see more.' -f $evwDir, $evwBy, (Format-CLEvwTime -Utc $evwC.AtUtc))
+        }
+        if ($evwClock.Disorder -and @($evwClock.Changes).Count -eq 0) { Format-CLRdpRow -Tag 'WARN' -Key 'Clock' -Text 'The times of the events do not follow the order in which Windows wrote them: the clock of this computer was changed. Lines can be missing from this time or stand in the wrong order.' }
+        if ($evwClock.Disorder -or @($evwClock.Changes).Count -gt 0) { $evwWhole = $false }
+    }
+    # ---- the result
+    $evwShown = @($View.Lines).Count
+    $evwMatch = $evwShown + [int]$View.More
+    $evwHidden = [int]$View.FoldedCount + [int]$View.Own
+    if ($evwMatch -gt 0) {
+        $evwT = ('{0} events' -f $evwMatch)
+        if ($evwMatch -eq 1) { $evwT = '1 event' }
+        if (-not $evwWhole) { $evwT = 'At least ' + $evwT + ': the lines above say what this page may be missing' }
+        if ($evwFilter) { $evwT += ' with this filter' }
+        Format-CLRdpRow -Tag 'INFO' -Key 'Result' -Text ($evwT + '.')
+    } elseif (-not $evwWhole) {
+        Format-CLRdpRow -Tag '??' -Key 'Result' -Text 'No event was found, but this page may be missing some (see the lines above). So it cannot say that Windows recorded nothing.'
+    } elseif ([int]$View.Unmatched -gt 0) {
+        Format-CLRdpRow -Tag 'INFO' -Key 'Result' -Text ('No event fits the filter. {0} other event(s) of this time do not: F changes the filter.' -f [int]$View.Unmatched)
+    } elseif ($evwHidden -gt 0) {
+        Format-CLRdpRow -Tag 'INFO' -Key 'Result' -Text 'No event to show: Windows recorded only what the lines below count.'
+    } else {
+        Format-CLRdpRow -Tag 'INFO' -Key 'Result' -Text 'Windows recorded no event of the kinds this page knows in this time. A kind that is not recorded at all is listed below.'
+    }
+    if ([int]$View.More -gt 0) { Format-CLRdpRow -Tag 'WARN' -Key 'More' -Text ('{0} more are not shown: F narrows it. The page shows the newest {1}.' -f [int]$View.More, $evwShown) }
+    if ([int]$View.FoldedCount -gt 0) {
+        $evwWords = Get-CLEvwFoldTable
+        $evwBits = @(foreach ($evwK in @('services', 'system', 'computers', 'scripts', 'firewall', 'clock')) {
+                if (-not $View.Folded.ContainsKey($evwK)) { continue }
+                $evwN = [int]$View.Folded[$evwK]
+                if ($evwN -eq 1) { '1 ' + $evwWords[$evwK][0] } else { ('{0} ' -f $evwN) + $evwWords[$evwK][1] }
+            })
+        if ([int]$View.FoldedCount -eq 1) { Format-CLRdpRow -Tag 'INFO' -Key 'Not shown' -Text (($evwBits -join '; ') + ' is not shown; F shows it.') }
+        else { Format-CLRdpRow -Tag 'INFO' -Key 'Not shown' -Text (($evwBits -join '; ') + ' are not shown; F shows them.') }
+    }
+    if ([int]$View.Own -gt 0) { Format-CLRdpRow -Tag 'INFO' -Key 'Left out' -Text ('{0} event(s) that this toolbox window caused itself are left out (its own start, the programs it starts, its own PowerShell commands).' -f [int]$View.Own) }
+    # the rows about what is not recorded stand below the list, and the list can be 200 lines long: say here that there are some
+    if ($evwShown -gt 0) {
+        $evwOff = @($State.Kinds | Where-Object { $null -ne $_ -and $_.State -eq 'off' } | ForEach-Object { [string]$_.Name })
+        $evwBlind = @($State.Kinds | Where-Object { $null -ne $_ -and $_.State -eq 'unknown' }).Count
+        # (not "where it is switched on": a kind whose log this computer does not have has no switch)
+        if ($evwOff.Count -eq 1) { Format-CLRdpRow -Tag 'MISS' -Key 'Not recorded' -Text ('1 kind of event is not recorded on this computer now: {0}. It has a row of its own below the events.' -f $evwOff[0]) }
+        elseif ($evwOff.Count -gt 1) { Format-CLRdpRow -Tag 'MISS' -Key 'Not recorded' -Text ('{0} kinds of event are not recorded on this computer now: {1}. Each has a row of its own below the events.' -f $evwOff.Count, ($evwOff -join '; ')) }
+        if ($evwBlind -gt 0) { Format-CLRdpRow -Tag '??' -Key 'Not known' -Text ('For {0} kind(s) of event it could not be read whether Windows records them. They are named below the events.' -f $evwBlind) }
+    }
+}
+
+function Get-CLEvwKindRows {
+    # Pure. The part of the page about what Windows records NOW: a row of its own for every kind that is not recorded,
+    # that could not be read, that is recorded only in part - with where it is switched on - or that this kind of
+    # computer never writes, and then one row that names the kinds Windows is set to record. That row says "is set
+    # to record" and not "records": the setting is what was read (a Defender that is switched off finds nothing).
+    # -> page rows (Format-CLRdpRow)
+    param($State)
+    if ($null -eq $State -or -not $State.Read) { return }
+    foreach ($evwK in @($State.Kinds | Where-Object { $_.State -ne 'on' } | Sort-Object -Property @{ Expression = { @('off', 'unknown', 'part', 'na').IndexOf([string]$_.State) } })) {
+        $evwHead = [string]$evwK.Name
+        if ($evwK.Numbers) { $evwHead += (' ({0})' -f $evwK.Numbers) }
+        if ($evwK.State -eq 'off') { Format-CLRdpRow -Tag 'MISS' -Key 'Not recorded' -Text (('{0}: Windows does not record this now. {1} {2}' -f $evwHead, $evwK.Text, $evwK.Switch).Trim()) }
+        elseif ($evwK.State -eq 'part') { Format-CLRdpRow -Tag 'INFO' -Key 'Only in part' -Text (('{0}: {1} {2}' -f $evwHead, $evwK.Text, $evwK.Switch).Trim()) }
+        elseif ($evwK.State -eq 'na') { Format-CLRdpRow -Tag 'INFO' -Key 'Not here' -Text (('{0}: {1}' -f $evwHead, $evwK.Text).Trim()) }
+        else { Format-CLRdpRow -Tag '??' -Key 'Not known' -Text (('{0}: it could not be read whether Windows records this. {1}' -f $evwHead, $evwK.Text).Trim()) }
+    }
+    $evwOn = @($State.Kinds | Where-Object { $_.State -eq 'on' } | ForEach-Object { $_.Name })
+    if ($evwOn.Count -gt 0) { Format-CLRdpRow -Tag 'OK' -Key 'Switched on' -Text ('Windows is set to record: ' + ($evwOn -join '; ') + '.') }
+}
+
+function Get-CLEvwParts {
+    # Pure. The whole page as rows @{ Text; Index }: Index is the place of an event in the view's Lines (the highlighted
+    # line and H go by it), -1 for every other row. -Data: the page's hashtable.
+    param($Data)
+    $evwS = $Data.State
+    [pscustomobject]@{ Text = 'RESULT'; Index = -1 }
+    if ($null -eq $evwS -and $Data.Reading) { [pscustomobject]@{ Text = (Format-CLRdpRow -Tag 'INFO' -Key 'Result' -Text 'reading the event logs...'); Index = -1 }; return }
+    if ($null -eq $evwS) { $evwS = [pscustomobject]@{ Read = $false; Problem = [string]$Data.Problem } }
+    $evwView = $Data.View
+    if ($null -eq $evwView) { $evwView = Get-CLEvwView -State $null -Filter $null }
+    foreach ($evwT in @(Get-CLEvwSummary -State $evwS -View $evwView -Filter $Data.Filter)) { [pscustomobject]@{ Text = [string]$evwT; Index = -1 } }
+    if (-not $evwS.Read) { return }
+    $evwLines = @($evwView.Lines)
+    if ($evwLines.Count -gt 0) {
+        [pscustomobject]@{ Text = ''; Index = -1 }
+        [pscustomobject]@{ Text = 'WHAT WINDOWS RECORDED, THE NEWEST FIRST'; Index = -1 }
+        for ($evwI = 0; $evwI -lt $evwLines.Count; $evwI++) { [pscustomobject]@{ Text = ('{0}  {1}' -f (Format-CLEvwTime -Utc $evwLines[$evwI].TimeUtc), $evwLines[$evwI].Line); Index = $evwI } }
+    }
+    [pscustomobject]@{ Text = ''; Index = -1 }
+    [pscustomobject]@{ Text = 'WHAT THIS COMPUTER RECORDS NOW'; Index = -1 }
+    foreach ($evwT in @(Get-CLEvwKindRows -State $evwS)) { [pscustomobject]@{ Text = [string]$evwT; Index = -1 } }
+    [pscustomobject]@{ Text = ('  -  This is how Windows was set when the page read it at {0} (R reads again). An event from before a setting was switched on is not there.' -f (Format-CLEvwTime -Utc $evwS.SettingsUtc)); Index = -1 }
+    [pscustomobject]@{ Text = '  -  The page only reads. It shows what THIS computer recorded, not what a SIEM or an agent has collected from it.'; Index = -1 }
+}
+
+function Get-CLEvwLines {
+    # Pure. The page as text lines: classic mode prints them (-Numbered: with a number before every event, for H), C copies them.
+    param($Data, [switch]$Numbered)
+    foreach ($evwP in @(Get-CLEvwParts -Data $Data)) {
+        if ($Numbered -and [int]$evwP.Index -ge 0) { ('{0,3}  {1}' -f ([int]$evwP.Index + 1), [string]$evwP.Text) } else { [string]$evwP.Text }
+    }
+}
+
+function Get-CLEvwQuoted {
+    # Pure. A value as an XPath text: in '...' or, when it holds an apostrophe, in "...". $null when it holds both (XPath
+    # 1.0 has no way to write that) or a control character.
+    param([string]$Value)
+    if ($Value -match '[\x00-\x1F\x7F]') { return $null }
+    if (-not $Value.Contains("'")) { return ("'" + $Value + "'") }
+    if (-not $Value.Contains('"')) { return ('"' + $Value + '"') }
+    return $null
+}
+
+function Get-CLEvwDetailLines {
+    # Pure. H - what somebody needs to find the highlighted event again in a SIEM: only forms that Windows itself
+    # defines (the log's name, the provider, the event number, the XPath that Event Viewer and wevtutil accept). No
+    # query language of any product.
+    param($Item, $State)
+    if ($null -eq $Item) { return }
+    $evwLocal = ([datetime]$Item.TimeUtc).ToLocalTime()
+    $evwOff = [System.TimeZoneInfo]::Local.GetUtcOffset($evwLocal)
+    $evwSign = '+'
+    if ($evwOff -lt [TimeSpan]::Zero) { $evwSign = '-' }
+    ('{0}  {1}' -f (Format-CLEvwTime -Utc $Item.TimeUtc), $Item.Line)
+    ''
+    'THE EVENT'
+    ('  Log name       {0}' -f $Item.Log)
+    ('  Provider       {0}' -f $Item.Provider)
+    ('  Event ID       {0}' -f $Item.Id)
+    ('  Record number  {0}' -f $Item.RecordId)
+    ('  Computer       {0}' -f $State.Computer)
+    ('  Time here      {0} (UTC{1}{2:00}:{3:00})' -f $evwLocal.ToString('yyyy-MM-dd HH:mm:ss', [System.Globalization.CultureInfo]::InvariantCulture), $evwSign, [Math]::Abs($evwOff.Hours), [Math]::Abs($evwOff.Minutes))
+    ('  Time in UTC    {0}' -f ([datetime]$Item.TimeUtc).ToString("yyyy-MM-dd HH:mm:ss'Z'", [System.Globalization.CultureInfo]::InvariantCulture))
+    $evwKind = @($State.Kinds | Where-Object { $_.Key -eq $Item.Key })[0]
+    if ($null -ne $evwKind -and $evwKind.State -ne 'on' -and $evwKind.Text) { ('  Now            {0}' -f $evwKind.Text) }
+    ''
+    'A FILTER FOR THE SIEM'
+    '  These are the forms that Windows itself defines. Your SIEM has its own words for them:'
+    '  look for the log name and the event ID in its search.'
+    $evwTest = ('(EventID={0})' -f $Item.Id)
+    if ($Item.Provider -and (Get-CLEvwQuoted -Value $Item.Provider)) { $evwTest = ('Provider[@Name={0}] and (EventID={1})' -f (Get-CLEvwQuoted -Value $Item.Provider), $Item.Id) }
+    # a kind that is only the failures of its event number (4776) must not hand out a filter that also finds the successes
+    $evwWhich = ''
+    foreach ($evwRow in @($State.Table)) { if ($null -ne $evwRow -and $evwRow.Key -eq $Item.Key -and $evwRow.FailureOnly) { $evwTest += ' and band(Keywords,4503599627370496)'; $evwWhich = ' that Windows marks as a failure' } }
+    ''
+    ('  Every event with this event ID{0} (XPath):' -f $evwWhich)
+    ('    *[System[{0}]]' -f $evwTest)
+    $evwName = Get-CLEvwQuoted -Value ([string]$Item.Who)
+    if ($Item.WhoField -and [string]$Item.Who -and [string]$Item.Who -ne '-') {
+        ''
+        if ($null -ne $evwName) {
+            ('  Only with this {0}:' -f $Item.WhoField)
+            ('    *[System[{0}] and EventData[Data[@Name=''{1}'']={2}]]' -f $evwTest, $Item.WhoField, $evwName)
+        } else { ('  The {0} of this event holds both kinds of quotation mark, or a character XPath cannot hold: no filter by name.' -f $Item.WhoField) }
+    }
+    if ([long]$Item.RecordId -ge 0) {
+        ''
+        '  Exactly this event:'
+        ('    *[System[EventRecordID={0}]]' -f $Item.RecordId)
+    }
+    ''
+    '  Where it goes: Event Viewer > the log > Filter Current Log > XML > Edit query manually,'
+    ('  or: wevtutil qe "{0}" /q:"<the XPath>" /rd:true /c:5 /f:text' -f $Item.Log)
+}
+
+# ==== SCREENS (UI API only) ====
+# One page. The key blocks run inside the page (dynamic scope), so every variable here starts with evw, and the page keeps
+# its data in ONE hashtable: @{ State; View (Get-CLEvwView, made new whenever the state or the filter changes); Reading;
+# Problem; Back; Minutes; Filter (@{ Text; Kind; All }); At (the highlighted event); Top (the first row shown); Follow
+# (keep the highlighted event in view); Above, Below (rows of the highlighted event out of view); Tall; Stamp (goes up
+# whenever what the page shows changes), Rows, RowsKey (the wrapped rows of the last drawing) }.
+# The blocks write nothing to the pipeline.
+
+function Add-CLEvwContent {
+    # Render of the page: the rows of Get-CLEvwParts, wrapped, with the highlighted event in the colours of a chosen
+    # menu line. The page scrolls itself (it never asks the panel for more rows), so that Up and Down can move the
+    # highlight and keep it in view. Writes nothing to the pipeline.
+    param($Canvas, $Rect, $Data)
+    $evwTheme = $script:CLTheme
+    $evwGlyph = $script:CLGlyphs
+    $evwWide = [Math]::Max(1, [Math]::Min(120, [int]$Rect.W - 3))
+    $evwCol = 22
+    if ($evwWide -lt 50) { $evwCol = 7 }
+    # the wrapped rows are kept until the content (Stamp) or the width changes: Up and Down must not wrap 200 lines again
+    $evwKey = ('{0}|{1}|{2}' -f $evwWide, [int]$Data.Stamp, [bool]$Data.Reading)
+    if ($null -eq $Data.Rows -or [string]$Data.RowsKey -ne $evwKey) {
+        $evwRows = [System.Collections.ArrayList]::new()
+        foreach ($evwP in @(Get-CLEvwParts -Data $Data)) {
+            $evwText = [string]$evwP.Text
+            $evwHang = 0
+            if ([int]$evwP.Index -ge 0) { $evwHang = [Math]::Min(10, $evwCol) } elseif ($evwText.StartsWith('[')) { $evwHang = $evwCol } elseif ($evwText.StartsWith('  ')) { $evwHang = 5 }
+            $evwBits = @(Format-CLWrap -Text $evwText -Width $evwWide -HangIndent $evwHang)
+            if ($evwBits.Count -eq 0) { $evwBits = @('') }
+            foreach ($evwBit in $evwBits) { [void]$evwRows.Add(@{ Text = [string]$evwBit; Index = [int]$evwP.Index }) }
+        }
+        $Data.Rows = $evwRows
+        $Data.RowsKey = $evwKey
+    }
+    $evwRows = $Data.Rows
+    $evwH = [Math]::Max(1, [int]$Rect.H)
+    if ($null -ne $Rect.VisibleH -and [int]$Rect.VisibleH -gt 0) { $evwH = [Math]::Min($evwH, [int]$Rect.VisibleH) }
+    $evwTop = [int]$Data.Top
+    $evwFirst = -1
+    $evwLast = -1
+    if ([int]$Data.At -ge 0) { for ($evwI = 0; $evwI -lt $evwRows.Count; $evwI++) { if ($evwRows[$evwI].Index -eq [int]$Data.At) { if ($evwFirst -lt 0) { $evwFirst = $evwI }; $evwLast = $evwI } } }
+    if ($Data.Follow -and $evwFirst -ge 0) {
+        if ($evwLast -ge $evwTop + $evwH) { $evwTop = $evwLast - $evwH + 1 }
+        if ($evwFirst -lt $evwTop) { $evwTop = $evwFirst }
+    }
+    $evwTop = [Math]::Max(0, [Math]::Min($evwTop, $evwRows.Count - $evwH))
+    $Data.Top = $evwTop
+    # for Up and Down (Step-CLEvwLine): in a small window one event can have more rows than fit
+    $Data.Above = 0
+    $Data.Below = 0
+    $Data.Tall = $false
+    if ($evwFirst -ge 0) { $Data.Above = [Math]::Max(0, $evwTop - $evwFirst); $Data.Below = [Math]::Max(0, $evwLast - ($evwTop + $evwH - 1)); $Data.Tall = (($evwLast - $evwFirst + 1) -gt $evwH) }
+    $evwMark = $true
+    for ($evwI = 0; $evwI -lt $evwH -and ($evwTop + $evwI) -lt $evwRows.Count; $evwI++) {
+        $evwRow = $evwRows[$evwTop + $evwI]
+        $evwY = [int]$Rect.Y + $evwI
+        if ($evwRow.Index -ge 0 -and $evwRow.Index -eq [int]$Data.At) {
+            Set-CLFill -Canvas $Canvas -X ([int]$Rect.X) -Y $evwY -Width ([Math]::Min([int]$Rect.W, $evwWide + 3)) -Height 1 -Fg $evwTheme.SelectedFg -Bg $evwTheme.SelectedBg
+            if ($evwMark) { Set-CLText -Canvas $Canvas -X ([int]$Rect.X) -Y $evwY -Text ([string]$evwGlyph.Pointer) -Fg $evwTheme.SelectedFg -Bg $evwTheme.SelectedBg -MaxWidth 1; $evwMark = $false }
+            Set-CLText -Canvas $Canvas -X ([int]$Rect.X + 2) -Y $evwY -Text $evwRow.Text -Fg $evwTheme.SelectedFg -Bg $evwTheme.SelectedBg -MaxWidth $evwWide
+        } else {
+            Set-CLText -Canvas $Canvas -X ([int]$Rect.X + 2) -Y $evwY -Text $evwRow.Text -MaxWidth $evwWide
+            # an event's own text is never coloured as a result tag or a heading: it can hold anything
+            if ($evwRow.Index -lt 0) {
+                Add-CLTextLineColors -Canvas $Canvas -X ([int]$Rect.X + 2) -Y $evwY -Text $evwRow.Text -MaxWidth $evwWide
+                if (([string]$evwRow.Text).StartsWith('[WARN]')) { Set-CLText -Canvas $Canvas -X ([int]$Rect.X + 2) -Y $evwY -Text '[WARN]' -Fg $evwTheme.WarningFg -Bg $evwTheme.WarningBg -MaxWidth $evwWide }
+            }
+        }
+    }
+    # more above or below: an arrow in the last column, as the menus show it
+    $evwEdge = [int]$Rect.X + [int]$Rect.W - 1
+    if ($evwTop -gt 0) { Set-CLText -Canvas $Canvas -X $evwEdge -Y ([int]$Rect.Y) -Text ([string]$evwGlyph.Up).Substring(0, 1) -Fg $evwTheme.AccentFg -MaxWidth 1 }
+    if ($evwTop + $evwH -lt $evwRows.Count) { Set-CLText -Canvas $Canvas -X $evwEdge -Y ([int]$Rect.Y + $evwH - 1) -Text ([string]$evwGlyph.Down).Substring(0, 1) -Fg $evwTheme.AccentFg -MaxWidth 1 }
+}
+
+function Update-CLEvwView {
+    # Makes the list new after the state or the filter changed, and goes to the top of the page with the highlight on
+    # the newest event: that is where a new line appears. -Live: the newest event must be on the screen, so in a
+    # window too small for the rows above the list the page goes down just as far as that needs.
+    param($Page, [switch]$Live)
+    $evwPg = $Page
+    $evwPg.View = Get-CLEvwView -State $evwPg.State -Filter $evwPg.Filter
+    $evwPg.Stamp = [int]$evwPg.Stamp + 1
+    $evwPg.At = -1
+    if (@($evwPg.View.Lines).Count -gt 0) { $evwPg.At = 0 }
+    $evwPg.Top = 0
+    $evwPg.Follow = [bool]$Live
+}
+
+function Update-CLEvwPage {
+    # Reads everything again for the page's minutes and puts it on the page.
+    param($Page)
+    $evwPg = $Page
+    # a menu or a text of a key is still the picture behind the boxes: put this page back first
+    if ($null -eq $evwPg.Back) { $evwPg.Back = $script:CLBackdrop } else { $script:CLBackdrop = $evwPg.Back }
+    $evwPg.State = $null
+    $evwPg.View = $null
+    $evwPg.Reading = $true
+    $evwPg.Stamp = [int]$evwPg.Stamp + 1
+    Update-CLPanelPaint
+    if ($script:CLMode -ne 'tui') { Show-CLBusy -Text ('Reading what Windows recorded in the last {0} minutes...' -f [int]$evwPg.Minutes) }
+    $evwMin = [int]$evwPg.Minutes
+    $evwAsk = Invoke-CLQuietCall { Get-CLEvwState -Minutes $evwMin }
+    $evwGot = $evwAsk.Result
+    if ($null -eq $evwGot -or $evwGot -is [array] -or $evwGot -is [string] -or $null -eq $evwGot.PSObject.Properties['Events']) { $evwGot = $null }
+    $evwPg.State = $evwGot
+    $evwPg.Problem = [string]$evwAsk.ErrorText
+    $evwPg.Reading = $false
+    Update-CLEvwView -Page $evwPg
+    Update-CLPanelPaint
+}
+
+function Step-CLEvwLine {
+    # Up and Down: the highlight goes to the next event; at the first and the last one the page itself moves on, so
+    # that the result above and the settings below can always be reached. An event with more rows than the window
+    # shows moves row by row first.
+    param($Page, [int]$By)
+    $evwPg = $Page
+    if ($evwPg.Tall -and (($By -gt 0 -and [int]$evwPg.Below -gt 0) -or ($By -lt 0 -and [int]$evwPg.Above -gt 0))) {
+        # counted here as well: while keys are waiting, the page is not drawn again between two of them
+        $evwPg.Top = [Math]::Max(0, [int]$evwPg.Top + $By)
+        $evwPg.Below = [int]$evwPg.Below - $By
+        $evwPg.Above = [int]$evwPg.Above + $By
+        $evwPg.Follow = $false
+        return
+    }
+    $evwCount = 0
+    if ($null -ne $evwPg.View) { $evwCount = @($evwPg.View.Lines).Count }
+    $evwTo = [int]$evwPg.At + $By
+    if ($evwCount -gt 0 -and $evwTo -ge 0 -and $evwTo -lt $evwCount) { $evwPg.At = $evwTo; $evwPg.Follow = $true }
+    else { $evwPg.Top = [Math]::Max(0, [int]$evwPg.Top + $By); $evwPg.Follow = $false }
+}
+
+function Copy-CLEvwList {
+    # C - the page as plain text on the clipboard.
+    param($Page)
+    $evwPg = $Page
+    if ($null -eq $evwPg.State) { Show-CLMessage -Title 'Nothing to copy' -Kind Info -Lines @('The event logs are not read yet. Press R to read again.'); return }
+    $evwHead = ('Event watch - {0}, read {1}' -f $env:COMPUTERNAME, (Get-Date).ToString('yyyy-MM-dd HH:mm', [System.Globalization.CultureInfo]::InvariantCulture))
+    $evwText = (@($evwHead, '') + @(Get-CLEvwLines -Data $evwPg)) -join "`r`n"
+    $evwAsk = Invoke-CLQuietCall { Set-Clipboard -Value $evwText -ErrorAction Stop }
+    if ($evwAsk.Ok) { Show-CLMessage -Title 'Copied' -Kind Success -Lines @('The list is on the clipboard. Paste it anywhere with Ctrl+V.', 'It holds the names and addresses that are on this page.') }
+    else { Show-CLMessage -Title 'Not copied' -Kind Warning -Lines @('The clipboard is not available here.', [string]$evwAsk.ErrorText) }
+}
+
+function Switch-CLEvwTime {
+    # T - the next of 5, 15 and 60 minutes, and reads again.
+    param($Page)
+    $evwPg = $Page
+    $evwSteps = @((Get-CLEvwLimits).Windows)
+    $evwAt = [Array]::IndexOf($evwSteps, [int]$evwPg.Minutes)
+    $evwPg.Minutes = [int]$evwSteps[($evwAt + 1) % $evwSteps.Count]
+    Update-CLEvwPage -Page $evwPg
+}
+
+function Invoke-CLEvwFollow {
+    # L - follows the logs live: every second it asks for the records after the last one it has and puts the new lines
+    # on top, until a key is pressed or the time is over. The classic form cannot see a key: it follows for one minute.
+    param($Page)
+    $evwPg = $Page
+    if ($null -eq $evwPg.State -or -not $evwPg.State.Read) { Show-CLMessage -Title 'Event watch' -Kind Info -Lines @('The event logs are not read yet. Press R to read again.'); return }
+    $evwLim = Get-CLEvwLimits
+    $evwSecs = [int]$evwLim.FollowMinutes * 60
+    if ($script:CLMode -ne 'tui') { $evwSecs = [int]$evwLim.ClassicFollowSec; Write-CLClassicText -Text ('  Do the demo step now. The toolbox follows the logs for {0} seconds and then shows what arrived...' -f $evwSecs) }
+    $evwState = $evwPg.State
+    $evwStart = [datetime]::UtcNow
+    if ($null -eq $evwState.LiveSinceUtc) { $evwState.LiveSinceUtc = $evwState.ToUtc }
+    $evwState.LiveStopped = ''
+    $evwPg.Stamp = [int]$evwPg.Stamp + 1
+    $evwWhy = 'Stopped with a key.'
+    $evwByKey = $true
+    Clear-CLKeyBuffer
+    try {
+        Update-CLPanelPaint
+        while ($true) {
+            $evwGot = Invoke-CLQuietCall { Add-CLEvwNewEvents -State $evwState }
+            $evwBad = [string]$evwGot.ErrorText
+            if ($null -ne $evwGot.Result -and $null -ne $evwGot.Result.PSObject.Properties['Problem']) { $evwBad = [string]$evwGot.Result.Problem } elseif (-not $evwBad) { $evwBad = 'no answer' }
+            if ($evwBad) { $evwByKey = $false; $evwWhy = ('It stopped by itself: the logs did not answer ({0}). R reads again.' -f $evwBad.TrimEnd('.')); break }
+            Update-CLEvwView -Page $evwPg -Live
+            Update-CLPanelPaint
+            if (([datetime]::UtcNow - $evwStart).TotalSeconds -ge $evwSecs) { $evwByKey = $false; $evwWhy = ('It stopped by itself after {0} seconds. L follows again.' -f $evwSecs); break }
+            if (Test-CLTestMode) { break }
+            $evwEnd = [datetime]::UtcNow.AddSeconds(1)
+            while ([datetime]::UtcNow -lt $evwEnd -and -not (Test-CLKeyWaiting)) { Start-Sleep -Milliseconds 60 }
+            if (Test-CLKeyWaiting) { break }
+        }
+    } finally {
+        $evwState.LiveStopped = $evwWhy
+        Clear-CLKeyBuffer
+        # stopped with a key: the page stays where the new lines are. Stopped by itself: the top row says why, so the page goes there
+        Update-CLEvwView -Page $evwPg -Live:$evwByKey
+    }
+}
+
+function Invoke-CLEvwFindFlow {
+    # F - narrows the list: a name or a word, one kind of event, or also what is normally not shown.
+    param($Page)
+    $evwPg = $Page
+    if ($null -eq $evwPg.State -or -not $evwPg.State.Read) { Show-CLMessage -Title 'Event watch' -Kind Info -Lines @('The event logs are not read yet. Press R to read again.'); return }
+    $evwFilter = $evwPg.Filter
+    $evwAllText = 'Also show what is normally not shown'
+    if ($evwFilter.All) { $evwAllText = 'Hide again what is normally not shown' }
+    $evwItems = @(
+        @{ Hotkey = '1'; Label = 'A name or a word'; Tag = 'text'; Description = 'Only the lines that hold what you type: a user name, an address, a program.' },
+        @{ Hotkey = '2'; Label = 'One kind of event'; Tag = 'kind'; Description = 'Only sign-ins, only programs that started, and so on.' },
+        @{ Hotkey = '3'; Label = $evwAllText; Tag = 'all'; Description = 'Sign-ins of services and of computer accounts, programs that Windows starts itself, small corrections of the clock.' },
+        @{ Hotkey = '4'; Label = 'Show everything again'; Tag = 'none'; Description = 'Takes the filter away.' }
+    )
+    $evwPick = Show-CLMenu -Title 'Find' -Items $evwItems -Footer 'The filter only changes what this page shows. Nothing is read again.'
+    if ($null -eq $evwPick) { return }
+    if ([string]$evwPick -eq 'text') {
+        $evwWord = Read-CLText -Title 'Find a name or a word' -Label 'Show only lines with' -Default ([string]$evwFilter.Text) -Hint 'For example a user name, an address or a program. Empty shows every line.' -MaxLength 60
+        if ($null -eq $evwWord) { return }
+        $evwFilter.Text = [string]$evwWord
+    } elseif ([string]$evwPick -eq 'kind') {
+        $evwCounts = @{}
+        foreach ($evwE in @($evwPg.State.Events)) { if ($null -ne $evwE -and -not $evwE.Own) { $evwCounts[$evwE.Key] = [int]$evwCounts[$evwE.Key] + 1 } }
+        $evwKinds = @(foreach ($evwRow in $evwPg.State.Table) { @{ Label = (Get-CLShortText -Text ([string]$evwRow.Name) -Max 58); Tag = ('k:' + $evwRow.Key); Description = ('{0} in the time shown' -f [int]$evwCounts[$evwRow.Key]) } })
+        $evwKind = Show-CLMenu -Title 'Which kind of event?' -Items $evwKinds
+        if ($null -eq $evwKind -or [string]$evwKind -notmatch '^k:(.+)$') { return }
+        $evwFilter.Kind = [string]$Matches[1]
+    } elseif ([string]$evwPick -eq 'all') {
+        $evwFilter.All = (-not $evwFilter.All)
+    } elseif ([string]$evwPick -eq 'none') {
+        $evwFilter.Text = ''; $evwFilter.Kind = ''; $evwFilter.All = $false
+    } else { return }
+    Update-CLEvwView -Page $evwPg
+}
+
+function Show-CLEvwDetail {
+    # H - the log name, the event number, the time also in UTC and a filter for the SIEM, for the highlighted event.
+    # -Ask (classic mode, which has no highlight): asks for the number of the line first.
+    param($Page, [switch]$Ask)
+    $evwPg = $Page
+    $evwAll = @()
+    if ($null -ne $evwPg.View) { $evwAll = @($evwPg.View.Lines) }
+    if ($evwAll.Count -eq 0) { Show-CLMessage -Title 'Event watch' -Kind Info -Lines @('There is no event on this page to show the details of.'); return }
+    $evwAt = [int]$evwPg.At
+    if ($Ask -and $evwAll.Count -gt 1) {
+        $evwMax = $evwAll.Count
+        $evwNo = Read-CLText -Title 'Details of which line?' -Label ('The number before the line (1 to {0})' -f $evwMax) -MaxLength 4 -Validate { param($evwV) $evwN = 0; if ([int]::TryParse([string]$evwV, [ref]$evwN) -and $evwN -ge 1 -and $evwN -le $evwMax) { $null } else { ('Type a number from 1 to {0}.' -f $evwMax) } }
+        if ($null -eq $evwNo) { return }
+        $evwAt = [int]$evwNo - 1
+    } elseif ($Ask) { $evwAt = 0 }
+    if ($evwAt -lt 0 -or $evwAt -ge $evwAll.Count) { return }
+    Show-CLText -Title 'For the SIEM' -Lines @(Get-CLEvwDetailLines -Item $evwAll[$evwAt] -State $evwPg.State)
+}
+
+function Get-CLEvwKeys {
+    # The page's keys. $evwData is the page's hashtable where the blocks run. -Classic: classic mode takes single letters
+    # only and has no highlighted line, so H asks for the number of a line; the full-screen page has Up and Down.
+    # The words are short on purpose: the key bar of a window of 80 columns holds every key.
+    param([bool]$Classic)
+    $evwKeys = [ordered]@{}
+    if ($Classic) {
+        $evwKeys['T'] = @{ Label = 'Time (5, 15 or 60 minutes)'; Action = { Switch-CLEvwTime -Page $evwData } }
+        $evwKeys['L'] = @{ Label = 'follow Live'; Action = { [void](Invoke-CLEvwFollow -Page $evwData) } }
+        $evwKeys['F'] = @{ Label = 'Find'; Action = { [void](Invoke-CLEvwFindFlow -Page $evwData) } }
+        $evwKeys['H'] = @{ Label = 'details of a line for the SIEM'; Action = { [void](Show-CLEvwDetail -Page $evwData -Ask) } }
+        $evwKeys['C'] = @{ Label = 'Copy the list'; Action = { [void](Copy-CLEvwList -Page $evwData) } }
+        $evwKeys['R'] = @{ Label = 'Read again'; Action = { Clear-CLTimedCoolOff; Update-CLEvwPage -Page $evwData } }
+        return $evwKeys
+    }
+    $evwKeys['Up'] = @{ Label = ''; Action = { Step-CLEvwLine -Page $evwData -By -1 } }
+    $evwKeys['Down'] = @{ Label = ''; Action = { Step-CLEvwLine -Page $evwData -By 1 } }
+    $evwKeys['T'] = @{ Label = 'Time'; Action = { Switch-CLEvwTime -Page $evwData } }
+    $evwKeys['L'] = @{ Label = 'Live'; Action = { [void](Invoke-CLEvwFollow -Page $evwData) } }
+    $evwKeys['F'] = @{ Label = 'Find'; Action = { [void](Invoke-CLEvwFindFlow -Page $evwData) } }
+    $evwKeys['H'] = @{ Label = 'SIEM'; Action = { [void](Show-CLEvwDetail -Page $evwData) } }
+    $evwKeys['C'] = @{ Label = 'Copy'; Action = { [void](Copy-CLEvwList -Page $evwData) } }
+    $evwKeys['R'] = @{ Label = 'Read'; Action = { Clear-CLTimedCoolOff; Update-CLEvwPage -Page $evwData } }
+    return $evwKeys
+}
+
+function Show-CLEvwScreen {
+    # The page 'Event watch' (menu Security and demo set-up, -Run EventWatch).
+    Clear-CLTimedCoolOff
+    $evwData = @{ State = $null; View = $null; Reading = $true; Problem = ''; Back = $null; Minutes = [int](Get-CLEvwLimits).Minutes; Filter = @{ Text = ''; Kind = ''; All = $false }
+        At = -1; Top = 0; Follow = $false; Above = 0; Below = 0; Tall = $false; Stamp = 0; Rows = $null; RowsKey = '' }
+    Show-CLPanelScreen -Title 'Event watch' -Keys (Get-CLEvwKeys -Classic ($script:CLMode -ne 'tui')) `
+        -Render { param($c, $r) Add-CLEvwContent -Canvas $c -Rect $r -Data $evwData } `
+        -ClassicLines { Get-CLEvwLines -Data $evwData -Numbered } `
+        -OnOpen { Update-CLEvwPage -Page $evwData }
+}
+
 # =========================================================================================================
 # 90-main.ps1 - start-up. Start-CLToolbox is the entry point; the last lines of the file call
 # it unless -LoadOnly is given or the file is dot-sourced. Order:
@@ -68511,9 +72509,13 @@ function Start-CLToolbox {
     $stClassic = [bool](Get-CLStartParam -Params $Params -Name 'Classic')
     $stAscii = [bool](Get-CLStartParam -Params $Params -Name 'Ascii')
     $stNoUpdate = [bool](Get-CLStartParam -Params $Params -Name 'NoUpdateCheck')
+    # "starting, please wait" with a bar, until the first page is there (src/42-start.ps1)
+    $script:CLStartState = $null
+    Show-CLStart -Percent 30
 
     # 1. Windows PowerShell 5.1 only
     if (-not (Test-CLDesktopEdition)) {
+        Stop-CLStart
         Write-CLClassicText -Text 'The CyberLAB Toolbox needs Windows PowerShell 5.1 (powershell.exe). This window runs PowerShell 7 (pwsh), which lacks commands the toolbox uses.' -Color Yellow
         Write-CLClassicText -Text 'Open "Windows PowerShell" as an administrator and start the toolbox there.' -Color Yellow
         Wait-CLClosingWindow
@@ -68522,6 +72524,7 @@ function Start-CLToolbox {
     }
     # 2. an administrator window
     if (-not (Test-CLAdmin)) {
+        Stop-CLStart
         Invoke-CLNotAdminStart -Classic:$stClassic -Ascii:$stAscii
         [System.Threading.Thread]::CurrentThread.CurrentCulture = $stCulture
         return
@@ -68532,6 +72535,7 @@ function Start-CLToolbox {
     $stAction = Resolve-CLStartAction -Params $Params
     try {
         Start-CLTranscript
+        Show-CLStart -Percent 40
         # 4. the background update check
         if ($null -ne $script:CLStatus) { $script:CLStatus.IsAdmin = $true }
         if ($stNoUpdate) {
@@ -68551,6 +72555,7 @@ function Start-CLToolbox {
         if ($null -ne $script:CLDueCheck) { Stop-CLDueCheck }
         if ($stAction.Kind -eq 'menu' -and -not (Test-CLTestMode) -and (Test-CLAreaFunction -Name 'Start-CLDueCheck') -and (Test-CLAreaFunction -Name 'Update-CLDueStatus')) { Start-CLDueCheck }
         # 5. one action (-Run / -option) or the main menu
+        if ($stAction.Kind -eq 'bad' -or $stAction.Kind -eq 'exit') { Stop-CLStart }
         if ($stAction.Kind -eq 'bad') {
             Write-CLClassicText -Text $stAction.Message -Color Yellow
             Write-CLLog -Message ('Start parameters not understood: ' + $stAction.Message) -Level 'WARN'
@@ -68568,7 +72573,8 @@ function Start-CLToolbox {
             $stSizeRaw = Get-CLStartParam -Params $Params -Name 'sizeInMB'
             if ($null -ne $stSizeRaw) { [void][int]::TryParse([string]$stSizeRaw, [ref]$stUsbSize) }
         }
-        if ($stAction.Kind -eq 'legacy' -and $stClassic) { Write-CLClassicText -Text $stAction.Note -Color Gray }
+        if ($stAction.Kind -eq 'legacy' -and $stClassic) { Clear-CLStartLine; Write-CLClassicText -Text $stAction.Note -Color Gray }
+        Show-CLStart -Percent 50
         # W2: in Windows Terminal, Consolas once (main-menu starts only, never in test mode; the note shows there)
         $script:CLStartNote = $null
         if ($stAction.Kind -eq 'menu' -and (Test-CLInteractiveConsole)) {
@@ -68576,7 +72582,10 @@ function Start-CLToolbox {
         }
         # W3: a classic window in Lucida Console gets Consolas for this run (never in test mode); back in finally
         if (Test-CLInteractiveConsole) { [void](Invoke-CLTermClassicStart) }
+        Show-CLStart -Percent 60
         Initialize-CLUi -ForceClassic:$stClassic -Ascii:$stAscii
+        if ($null -ne $script:CLStatus) { $script:CLStatus.DomainText = 'reading...' }
+        Show-CLStartPage -Percent 66
         $stGuard = Invoke-CLGuarded -WaitOnError:([bool]$stInfo.FileRun) -ScriptBlock {
             if ($stAction.Kind -eq 'menu') {
                 Show-CLMainMenu
@@ -68586,6 +72595,7 @@ function Start-CLToolbox {
                 if ($script:CLMode -ne 'tui') { Show-CLBusy -Text "Reading this computer's name and domain..." }
                 Update-CLScreenStatus -State (Get-CLScreenDomainState)
                 Clear-CLTimedCoolOff
+                Stop-CLStart
                 if ($stUsbAction) { Invoke-CLUsbAction -Action $stUsbAction -SizeMB $stUsbSize }
                 else { Invoke-CLToolboxAction -Name ([string]$stAction.Run) -Arguments $stAction['Arguments'] }
             }
@@ -68605,6 +72615,7 @@ function Start-CLToolbox {
         # Plain assignments and .NET calls first: when Ctrl+C stops the pipeline (the network scan allows it),
         # PowerShell refuses every command and function call - also here - but these still run, so the window gets
         # its progress bars, Ctrl+C, cursor and colours back.
+        $script:CLStartState = $null
         if ($null -ne $script:CLSavedProgress) { $global:ProgressPreference = $script:CLSavedProgress.Value }
         if ($null -ne $script:CLSaved -and $script:CLMode -eq 'tui' -and -not ($script:CLKeyQueue -is [System.Collections.Queue])) {
             try { [Console]::TreatControlCAsInput = [bool]$script:CLSaved.CtrlC } catch { }

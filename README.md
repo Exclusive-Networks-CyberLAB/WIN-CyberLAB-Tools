@@ -6,7 +6,7 @@ You steer it with the arrow keys, and it asks before every important change.
 
 ![The main menu of the CyberLAB Toolbox](docs/images/main-menu.png)
 
-**Version 2.3.1** (2026-12-28) | Windows Server 2022 and 2025 | Windows PowerShell 5.1, built into Windows |
+**Version 2.6.0** (2026-12-28) | Windows Server 2022 and 2025 | Windows PowerShell 5.1, built into Windows |
 **[Read the guide](docs/GUIDE.md)**
 
 ## Start it
@@ -15,7 +15,7 @@ On the VM, open **PowerShell as administrator** and paste this line. It download
 Nothing is installed:
 
 ```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; & { $ProgressPreference='SilentlyContinue'; iwr https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1 -UseBasicParsing } | iex
+Set-ExecutionPolicy Bypass -Scope Process -Force; 'CyberLAB Toolbox is starting, please wait...'; & { $ProgressPreference='SilentlyContinue'; iwr https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1 -UseBasicParsing } | iex
 ```
 
 **Security software blocks this line or reports it?** It can look malicious, because malware also downloads a script and runs it
@@ -48,7 +48,7 @@ window starts it, even without internet.
 | [Network and firewall](docs/GUIDE.md#network-and-firewall) | See what the firewall lets in, allow ping, scan the network |
 | [Toolbox](docs/GUIDE.md#toolbox) | Updates, the `cyberlab` command, logs, a support bundle |
 | [Shared folders](docs/GUIDE.md#shared-folders) | Give everyone an S: drive, share a folder with a group, an OU or a few people, share something once, connect to a share, make sample files for a DLP demo, see who opens files |
-| [Security and demo set-up](docs/GUIDE.md#security-and-demo-set-up) | Check security agents and vendor cloud addresses, prepare LDAPS and audit logging, tidy the desktop for a demo |
+| [Security and demo set-up](docs/GUIDE.md#security-and-demo-set-up) | Check security agents and vendor cloud addresses, prepare LDAPS and audit logging, tidy the desktop for a demo, run a [last check before the demo](docs/GUIDE.md#last-check-before-the-demo), see [what Windows just recorded](docs/GUIDE.md#event-watch) |
 
 | System overview | Sign-in check |
 | --- | --- |
@@ -60,6 +60,8 @@ window starts it, even without internet.
   the toolbox never restarts Windows without asking you.
 - **You can go back.** Where a change can be undone, the old setting is saved first, and **Put back** is on the same page or
   in the same menu.
+- **Before you save a template.** **Toolbox > Still switched on** lists every change of the toolbox on this VM that can be
+  put back and has not been, and says which of them make the server more open. See [the guide](docs/GUIDE.md#still-switched-on).
 - **Big domains are fine.** Lists of people start with a search, so 500 users are no problem.
 - **Something went wrong?** The toolbox says what happened in plain words. **Toolbox > Make a support bundle** collects the
   logs in one ZIP file. Passwords you type into the toolbox are never written to its logs.

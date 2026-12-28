@@ -22,7 +22,7 @@ The toolbox is made for lab VMs with Windows Server 2022 or 2025. You need admin
 paste this line. It downloads the newest version from GitHub, starts it and leaves nothing installed:
 
 ```powershell
-Set-ExecutionPolicy Bypass -Scope Process -Force; & { $ProgressPreference='SilentlyContinue'; iwr https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1 -UseBasicParsing } | iex
+Set-ExecutionPolicy Bypass -Scope Process -Force; 'CyberLAB Toolbox is starting, please wait...'; & { $ProgressPreference='SilentlyContinue'; iwr https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1 -UseBasicParsing } | iex
 ```
 
 **From a downloaded copy.** Download `CyberLAB-quickstart.ps1`, open PowerShell in that folder and run:
@@ -107,9 +107,12 @@ for plain frames.
 | connect a firewall, VPN or MFA appliance to Active Directory | [Security and demo set-up > Appliance sign-in](#appliance-sign-in-ldap-and-ldaps) |
 | know whether an EDR agent can reach its cloud | [Security and demo set-up > Security agent readiness](#security-agent-readiness) |
 | have good logs for a SIEM demo | [Security and demo set-up > Security logging for SIEM](#security-logging-for-siem) |
+| see whether Windows recorded what I just did | [Security and demo set-up > Event watch](#event-watch) |
+| see what could interrupt my demo in the next two hours | [Security and demo set-up > Last check before the demo](#last-check-before-the-demo) |
 | have files to show a DLP product | [Shared folders > Sample files for demos](#sample-files-for-demos) |
 | see who opened or deleted a file | [Shared folders > Log who opens files](#log-who-opens-files) |
 | send the CyberLAB team what they need to help me | [Toolbox > Make a support bundle](#make-a-support-bundle) |
+| know what the toolbox left switched on before I save a template | [Toolbox > Still switched on](#still-switched-on) |
 
 ## Domain
 
@@ -384,6 +387,7 @@ lets in, and which programs listen.
 | About | Version, contact, address on GitHub |
 | Windows Terminal font | The toolbox gives Windows Terminal the Consolas font. Here you can put the old font back |
 | Make a support bundle | See below |
+| Still switched on | Every change of the toolbox on this VM that can be put back and has not been. See below |
 
 ### Make a support bundle
 
@@ -396,6 +400,49 @@ that only when the CyberLAB team asks for them.
 ![Make a support bundle](images/support-bundle.png)
 
 **O** opens the folder so you can copy the file, and **D** deletes old bundles.
+
+### Still switched on
+
+You are about to save this VM as a template, or to hand it to somebody else? Open **Toolbox > 9 Still switched on** first, or
+start it with `-Run StillOn`. The page lists every change of the toolbox on this VM that can be put back and has not been,
+from all menus together. It only reads and changes nothing.
+
+![Still switched on: three shared folders make this server more open, two other changes do not](images/still-switched-on.png)
+
+The first line is the answer: either "Nothing is left", or how many changes are not put back and how many of them make the
+server more open. A firewall rule, a shared folder and Remote Desktop with NLA off are examples of "more open". Those lines
+come first.
+
+What the toolbox cannot put back is not on the list: a new computer name, a domain that was built or joined, a new password,
+a bigger C: drive.
+
+Each line says what was changed, since when, by which account, and on which page you put it back. It starts like this:
+
+| The line starts with | It means |
+| --- | --- |
+| Still on | The toolbox asked Windows just now. The firewall rule, the shared folder or the Remote Desktop setting is still there |
+| Ended | It ended by itself, for example a folder that was shared until the restart |
+| Changed since | Somebody removed it or switched it off without the toolbox |
+| Not put back | The toolbox changed this and has not put it back. For most of these lines it does not ask Windows how the setting is now |
+| Not checked | Windows gave no answer. Take it as more open, and press **R** |
+
+Lines with "Ended" and "Changed since" stay on the list until you put them back on their page. That tidies up what is left.
+For a shared folder it can matter: Windows opens its firewall for file sharing when a folder is shared, and does not close it
+again when the share ends or somebody stops it. Such a line stays a warning and says so. Putting it back closes the firewall.
+
+| Key | What it does |
+| --- | --- |
+| Up, Down | Go to another line. In a very small window they first show the rest of a long line |
+| **Enter** | Opens the page where this change is put back. That page asks before it changes anything |
+| **C** | Copies the list as text, for your notes about the template |
+| **R** | Reads everything again |
+
+With `-Classic` there is no highlighted line: type **O** and choose the change by its number.
+
+The page lists what was done from this VM. Changes for the whole domain that were made from another server are listed on that
+server. If the page says that the saved changes could not be read, do not take that for "nothing is left": start the toolbox
+as administrator and look again. If it says that it cannot say that nothing is left, or "At least", a part of the saved
+changes could not be read at all. The list can be too short then.
 
 ## Shared folders
 
@@ -560,6 +607,100 @@ name extensions and hidden files are visible, a folder with the lab tools on the
 
 ![Demo-ready desktop](images/demo-desktop.png)
 
+### Last check before the demo
+
+Open it five minutes before a customer session. Read-only: it changes no setting on the VM.
+
+![Last check before the demo: one planned job is worth a look, everything else is ready](images/last-check.png)
+
+The first line says **READY**, or how many things to look at. Below it is one line for each thing that can get in the way in
+the next two hours:
+
+| Line | What it tells you |
+| --- | --- |
+| Windows | When Windows started on this VM, and whether its clock was set forward since, as happens when a VM stood still and went on later |
+| Restart | Is a restart waiting? Windows can ask for it in the middle of your session |
+| Updates | Are updates set to install by themselves, by a policy or in `sconfig`, and when is the next time? |
+| Defender scan | Is a scan planned in the next two hours? |
+| Timed jobs | Which scheduled tasks start in the next two hours? |
+| Busy now | Is the VM busy at this moment? |
+| Services | Which services should run and do not? Services that Windows only starts when they are needed are left out |
+| Clock | Does the clock agree with the domain? A domain refuses sign-ins when the clocks are too far apart: 5 minutes, unless the domain was set otherwise |
+| Signed in | Is somebody else still signed in? |
+| Screen | When does Windows lock the screen or switch it off? |
+
+Lines marked `[WARN]` or `[FAIL]` are the ones to look at. `[ ?? ]` means that Windows gave no answer for that line: press
+**R**. A line that could not be read never counts as fine, so the page does not say READY then.
+
+| Key | What it does |
+| --- | --- |
+| Enter | Shows the lines as a list. Choose one, and the toolbox opens the page that deals with it, for example [Security agent readiness](#security-agent-readiness) or [Remote Desktop access](#remote-desktop-access), or asks whether to restart or to sync the clock. Where the toolbox has no page, it says what to do in Windows. With `-Classic` the key is **O** |
+| W | Waits until the VM has been quiet for one minute, then beeps, says so and reads everything again. Handy just after the VM started. Any key stops the waiting. With `-Classic` no key stops it, and it gives up after 5 minutes |
+| C | Copies the result, for a chat or a ticket |
+| R | Reads everything again |
+
+"Quiet" means: processor at 20 % or less, at most one request waiting for the disk, and at least 10 % of the memory free.
+
+**What the page cannot see.** It shows what is planned and what is waiting. It cannot promise that nothing will happen:
+
+- Windows gives no start time for its own maintenance. It starts when the VM has been idle for a while.
+- If CloudShare suspends an idle environment, nothing inside the VM shows when. Look at the time left in CloudShare.
+
+The page remembers its last result, so the next check can say "Same as last time" or name what is new. That is the only thing
+it writes: the file `C:\ProgramData\CyberLAB\last-check.json`. You can delete it at any time.
+
+Without the menu: `cyberlab -Run LastCheck`.
+
+### Event watch
+
+You did something in a demo and want to know: did Windows record it? **Security and demo set-up > 6 Event watch** shows what
+this VM wrote to its event logs in the last 15 minutes, one plain line per event, the newest first. Read-only: it changes no
+setting on the VM and never clears a log.
+
+![Event watch: a wrong password, a new user, a group change and a new service in plain words](images/event-watch.png)
+
+It knows sign-ins and failed sign-ins, programs that started, what Microsoft Defender found, changes to accounts and groups,
+new services and scheduled tasks, firewall rule changes, shared folders and files that were opened, PowerShell commands and
+a cleared Security log. Below the events, "What this computer records now" says which of them Windows is not set to record.
+
+The page shows who signed in and from where. Think of your audience before you open it on a shared screen.
+
+| Key | What it does |
+| --- | --- |
+| Up, Down | Go to another line, and past the last line to "What this computer records now". Page Up, Page Down, Home and End do nothing on this page |
+| T | Switches the time: 5, 15 or 60 minutes |
+| L | Follows live: do your demo step and watch its line appear. Any key stops it, and it stops by itself after 30 minutes. With `-Classic` no key stops it: it follows for 60 seconds and then shows what arrived |
+| F | Finds a name or a word, shows one kind of event only, or also shows what the page normally only counts |
+| H | For the highlighted line: the log name, the event ID, the time in UTC and an XPath filter, to find the same event in your SIEM. With `-Classic` you type the number of the line |
+| C | Copies the page as text, with the names and addresses on it |
+| R | Reads everything again |
+
+**Your step is not on the page?** Look for these words:
+
+- **Not recorded**: Windows does not write this kind of event now, so your SIEM cannot get it from the event logs either.
+  The line says why and, where there is a switch, which page has it, for example
+  [Security logging for SIEM](#security-logging-for-siem) or [Log who opens files](#log-who-opens-files). If it says "The
+  toolbox cannot switch this on", it names the setting in Windows. Once it is switched on, do your step again: Windows does
+  not add what happened before.
+- **Only in part**: Windows records some of it, and the line says which part.
+- **Not here**: this kind of computer never writes the event. A failed sign-in to the domain is written by the domain
+  controller only.
+- **Not shown**: a server signs in services and computer accounts, starts programs and changes firewall rules of its own all
+  day. The page only counts those, so that your step stands out. **F** shows them. A person's sign-in, with Remote Desktop or
+  over the network, and every failed sign-in get a line of their own.
+- **Left out**: what the toolbox window caused itself, for example the programs it starts. A wrong password that you test in
+  the toolbox can be left out too, so show a failed sign-in outside it. The page says how many events that is.
+- **could not be read**, **Not all**, **Starts later**, **Empty** or "At least": the page does not have everything, and says
+  why. Do not take that for "nothing happened". For PowerShell commands, start the toolbox before your demo step, because
+  [starting it fills that log](#security-logging-for-siem).
+
+**Switched on** names the kinds that Windows is set to record. It does not say that such an event happened.
+
+The page never shows a command line, the text of a script or the content of a scheduled task: a password can be in them. And
+it shows what this VM recorded, not what arrived in your SIEM.
+
+Without the menu: `cyberlab -Run EventWatch`.
+
 ## Changing your mind: put things back
 
 You find **Put back** on the same page or in the same menu as the change. It shows what was changed and when, and asks first.
@@ -569,6 +710,8 @@ Some things cannot be put back, for example a deleted recovery partition or virt
 did, a changed password, an unlocked account and a signed-out session. So read the question before you say yes.
 
 Putting the Azure Arc set-up back takes about ten minutes on Server 2025. Do it at the VM's desktop, not over SSH.
+
+Not sure what is left? **Toolbox > Still switched on** lists every change that is not put back, with the page for each line.
 
 ## Start one job without the menu
 
@@ -588,8 +731,8 @@ powershell -ExecutionPolicy Bypass -File .\CyberLAB-quickstart.ps1 -Run Country 
 | Country and time zone | `Country`, `TimeZone` |
 | Network and firewall | `NetCheck`, `AllowPing`, `RemovePing`, `Scan` |
 | Shared folders | `ShareDrive`, `ShareFolder`, `ShareOnce`, `ShareConnect`, `SharedNow`, `SampleFiles`, `FileLog`, `DesktopFile`, `ShareUndo` |
-| Security and demo set-up | `AgentCheck`, `Ldap`, `SecurityLogging`, `DemoDesktop` |
-| Toolbox | `Update`, `Install`, `Uninstall`, `SupportBundle`, `CloudShareHelp`, `About` |
+| Security and demo set-up | `AgentCheck`, `Ldap`, `SecurityLogging`, `DemoDesktop`, `LastCheck`, `EventWatch` |
+| Toolbox | `Update`, `Install`, `Uninstall`, `SupportBundle`, `StillOn`, `CloudShareHelp`, `About` |
 
 | Option | What it does |
 | --- | --- |
