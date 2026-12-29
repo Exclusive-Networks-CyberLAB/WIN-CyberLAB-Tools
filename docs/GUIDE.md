@@ -556,7 +556,7 @@ in it by then. The question reminds you.
 
 Fills a new folder with hundreds of realistic files of a made-up company, so that a data-protection (DLP) product has something to
 find: contracts, payslips, invoices, scans, photos, mails, lists and logs in 28 types of files. More than half of them hold personal
-data of made-up people, with 966 kinds of numbers from 129 countries. The rest is ordinary paperwork.
+data of made-up people, with 970 kinds of numbers from 129 countries. The rest is ordinary paperwork.
 
 ![A set of sample files is ready](images/sample-files.png)
 

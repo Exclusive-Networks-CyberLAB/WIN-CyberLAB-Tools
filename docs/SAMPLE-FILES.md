@@ -3,15 +3,15 @@
 Hundreds of realistic files of a made-up company, with personal data from all over the world. Use them to show how a product finds,
 blocks, labels or protects sensitive data (DLP), to fill a file share, or to give a search, a backup or a SIEM something to work with.
 
-![Some files of a set: payslip, school form in French, visitor list, passport copy, screenshot and receipt](images/sample-files-look.png)
+![Some files of a set: payslip, German form, visitor list, passport copy, screenshot and receipt](images/sample-files-look.png)
 
 | At a glance | |
 | --- | --- |
 | Files in one set | About 150, 600 or 2,500, in hundreds of folders |
 | Types of files | 28: Word, Excel, PowerPoint, PDF, scans, photos, mails, contacts, calendars, exports, logs and more |
-| Personal data | 966 kinds of numbers from 129 countries. Every set has all of them, also a small one |
+| Personal data | 970 kinds of numbers from 129 countries. Every set has all of them, also a small one |
 | Languages | English, with forms in German, French, Spanish, Italian, Portuguese, Polish, Japanese and more |
-| How long it takes | Mostly 15 to 25 seconds. A large set takes a minute or more |
+| How long it takes | Mostly 15 to 30 seconds. A large set takes one to two minutes |
 | What it needs | Nothing extra: no internet and no Office |
 
 You find the page in the menus **Shared folders** and **Security and demo set-up**. `cyberlab -Run SampleFiles` opens it directly.
@@ -69,6 +69,9 @@ numbers from everywhere.
 It looks like a file server that people have used for years: old versions, copies like "- Copy" and "_v2_FINAL", forgotten files
 in archive folders, scans that lie crooked, and dates of the last few years.
 
+The papers fit together. A person has the same numbers, birthday, address and case manager in every file: on the passport copy, in the
+form, in the mail to the landlord and on the invoice.
+
 **The types of files**
 
 | | |
@@ -121,7 +124,8 @@ This list lies at the top of every set. It tells you what your product should fi
 | Numbers | How many numbers are in the file |
 | Kinds | Which ones, and how often. `AU.tfn x1, *.visa x2` is one Australian tax file number and two Visa cards |
 
-A code begins with the two letters of the country. A star stands for all countries.
+A code begins with the two letters of the country. A star stands for all countries. `plain` marks numbers that follow no fixed rule in
+their country, such as some driver licence numbers: a product can only find those by the words beside them.
 
 **Kinds** explains every code: the country, what the number is, in how many files it is, and how often.
 
@@ -136,9 +140,7 @@ Some things you can do with it:
 - **Test false alarms.** Filter the column Personal data for "none" and the column Numbers for 0. Files with "none" and numbers are
   about companies, like a payment run with their bank accounts.
 
-Not everything is counted. Names, addresses, birthdays, phone numbers and mail addresses are not. Passwords, keys, SWIFT codes and
-network card addresses are counted only in the lists in `Global Mobility\Registers`. When your product finds them in another file,
-it is right.
+Names, addresses, birthdays, phone numbers and mail addresses are not counted. When your product finds them, it is right.
 
 "READ ME - these files are made up.txt" lies beside the list and tells everybody who finds the folder what it is. Take both files
 out before a demo if you like: the toolbox still knows which files it made. The files themselves also say that they are made up:
@@ -156,7 +158,7 @@ Every set has these folders, and these things are in them. Three things to know 
 
 | To show | Use |
 | --- | --- |
-| Which numbers your product knows: two Excel files, each with all 966 kinds | `Global Mobility\Registers` |
+| Which numbers your product knows: two Excel files, each with all 970 kinds | `Global Mobility\Registers` |
 | Passports and identity cards as photos and scans | `Global Mobility\Cases\...\Documents` |
 | A list of visitors with identity numbers, scanned | `Facilities\Reception` |
 | Payslips | `Human Resources\Payroll` |
@@ -173,6 +175,7 @@ Every set has these folders, and these things are in them. Three things to know 
 | A screenshot of customer data | `IT\Service desk\Screenshots` |
 | Personal data inside a ZIP file | `Archive` |
 | Files with "Confidential" at the bottom of the page | `Human Resources\Employee files` |
+| Everything about one person, as for a data request | Search the set for a case number out of a folder name in `Global Mobility\Cases`, like GM-25-12345. The person is also in reports and database exports, and often in calendars, contacts or bank transfers |
 | Ordinary paperwork: names of colleagues, but no numbers of people | `Human Resources\Policies`, `Management\Minutes` and `Marketing\Press` |
 
 And with other pages of the toolbox:
@@ -188,7 +191,7 @@ the number as well.
 
 ## Which numbers for which country
 
-31 kinds are the same everywhere: the payment cards, the numbers of phones, computers and cars, SWIFT codes, numbers of securities,
+33 kinds are the same everywhere: the payment cards, the numbers of phones, computers and cars, SWIFT codes, numbers of securities,
 companies (LEI) and shipping containers, addresses of crypto wallets, passwords and keys. All others belong to a country. Click a
 region to open its list.
 
@@ -199,7 +202,7 @@ region to open its list.
 
 | Country | Kinds | Numbers of |
 | --- | --- | --- |
-| Australia | 30 | Passport number; Tax file number (TFN); Centrelink customer reference number (CRN); Medicare card number; Medicare card number with individual reference number; Individual healthcare identifier (IHI); Veterans' Affairs file number (DVA card); Participant number of the disability insurance scheme (NDIS); Driver licence number (New South Wales, Victoria, Queensland, Western Australia, South Australia, Tasmania, Australian Capital Territory, Northern Territory); Card number on a driver licence (New South Wales); Bank account (BSB and account number); Visa grant number; Transaction reference number of a visa application (TRN); ImmiCard number; Australian business number (ABN); Australian company number (ACN); Unique student identifier (USI); Director identification number (director ID); Working with children check (New South Wales); Working with children check (Victoria); Blue card, working with children (Queensland); Medicare provider number (doctors); Registration of a health practitioner (AHPRA) |
+| Australia | 31 | Passport number; Tax file number (TFN); Member number of a superannuation fund; Medicare card number; Medicare card number with individual reference number; Individual healthcare identifier (IHI); Veterans' Affairs file number (DVA card); Participant number of the disability insurance scheme (NDIS); Driver licence number (New South Wales, Victoria, Queensland, Western Australia, South Australia, Tasmania, Australian Capital Territory, Northern Territory); Card number on a driver licence (New South Wales); Bank account (BSB and account number); Visa grant number; Transaction reference number of a visa application (TRN); ImmiCard number; Australian business number (ABN); Australian company number (ACN); Unique student identifier (USI); Centrelink customer reference number (CRN); Director identification number (director ID); Working with children check (New South Wales); Working with children check (Victoria); Blue card, working with children (Queensland); Medicare provider number (doctors); Registration of a health practitioner (AHPRA) |
 | Fiji | 4 | Passport number; Tax identification number (TIN); Bank account number; VAT registration number (TIN of a company) |
 | New Zealand | 10 | Passport number; Inland Revenue number (IRD number); National Health Index number (NHI); National Health Index number, new form (NHI); Driver licence number; Bank account; GST number; New Zealand business number (NZBN); Company number (Companies Office); National student number (NSN) |
 | Papua New Guinea | 5 | Passport number; Taxpayer identification number (TIN); Bank account (branch number and account number); GST registration number (TIN of a company); Company registration number (IPA) |
@@ -263,7 +266,7 @@ region to open its list.
 | Spain | 15 | Passport number; National identity document (DNI); Support number of the identity card (IDESP); Tax identification number (NIF); Social security number (NUSS); Health card number (CIP-SNS); Foreigner's identification number (NIE); Support number of the residence card (TIE); Driving licence number; Bank account (IBAN); Bank account code (CCC); Company tax number (CIF); VAT number (NIF-IVA); Cadastral reference of a property; Vehicle registration number |
 | Sweden | 10 | Passport number; Personal identity number (personnummer); Coordination number (samordningsnummer); Tax identification number (personnummer); Driving licence number; Bank account (IBAN); Bankgiro number; Company registration number (organisationsnummer); VAT number (momsregistreringsnummer); Vehicle registration number |
 | Switzerland | 9 | Passport number; Identity card number; Social security number (AHV number); Number of the health insurance card; Driving licence number; Bank account (IBAN); Number of a foreign national (ZEMIS); VAT number; Business identification number (UID) |
-| United Kingdom | 19 | Passport number; National Insurance number (NINO); Unique taxpayer reference (UTR); NHS number; Community Health Index number (Scotland); Health and care number (Northern Ireland); Driving licence number; Driving licence number (Northern Ireland); Bank account (sort code and account number); Bank account (IBAN); Electoral roll number; Biometric residence permit (BRP); Share code for the right to work; VAT number; Company number (Companies House); PAYE reference of an employer; Unique pupil number (UPN); Unique learner number (ULN); DBS certificate number (criminal record check) |
+| United Kingdom | 20 | Passport number; National Insurance number (NINO); Unique taxpayer reference (UTR); NHS number; Community Health Index number (Scotland); Health and care number (Northern Ireland); Driving licence number; Driving licence number (Northern Ireland); Bank account (sort code and account number); Bank account (IBAN); Electoral roll number; Certificate of sponsorship for a work visa (CoS); Share code for the right to work; Biometric residence permit (BRP, cards until the end of 2024); VAT number; Company number (Companies House); PAYE reference of an employer; Unique pupil number (UPN); Unique learner number (ULN); DBS certificate number (criminal record check) |
 
 </details>
 
@@ -348,7 +351,7 @@ region to open its list.
 | Argentina | 5 | Passport number; National identity document (DNI); Tax and labour number of a person (CUIT/CUIL); Bank account (CBU); Tax number of a company (CUIT) |
 | Bolivia | 3 | Passport number; Identity card (cedula de identidad); Tax number of a company (NIT) |
 | Brazil | 10 | Passport number; Tax number of a person (CPF); Identity card (RG); Social security number (PIS/PASEP); Health card of the public health system (CNS, SUS); Driver's licence (CNH); Voter registration (titulo de eleitor); Bank account (IBAN); Tax number of a company (CNPJ); Registration number of a vehicle (RENAVAM) |
-| Canada | 33 | Passport number; Passport number (booklets since May 2023); Social insurance number (SIN); Health card (Ontario, Nova Scotia, Prince Edward Island); Health insurance card, Quebec (RAMQ); Personal health number (British Columbia (PHN), Alberta (PHN), Manitoba (PHIN)); Health services number, Saskatchewan (HSN); Medicare card, New Brunswick; Medical care plan, Newfoundland and Labrador (MCP); Driver's licence (Ontario, Quebec, British Columbia, Alberta, Manitoba, Saskatchewan, Nova Scotia, New Brunswick, Newfoundland and Labrador, Prince Edward Island, Northwest Territories, Nunavut, Yukon); Bank account (transit, institution and account number); Permanent resident card; Client number of the immigration office (UCI); Work permit; Sales tax account of a company (GST/HST); Business number (BN); Trusted traveller number (NEXUS) |
+| Canada | 33 | Passport number; Passport number (booklets since May 2023); Social insurance number (SIN); Health card (Ontario, Nova Scotia, Prince Edward Island); Health insurance card, Quebec (RAMQ); Personal health number (British Columbia (PHN), Alberta (PHN), Manitoba (PHIN)); Health services number, Saskatchewan (HSN); Medicare card, New Brunswick; Medical care plan, Newfoundland and Labrador (MCP); Driver's licence (Ontario, Quebec, British Columbia, Alberta, Manitoba, Saskatchewan, Nova Scotia, New Brunswick, Newfoundland and Labrador, Prince Edward Island, Northwest Territories, Nunavut, Yukon); Bank account (transit, institution and account number); Work permit; Permanent resident card; Client number of the immigration office (UCI); Sales tax account of a company (GST/HST); Business number (BN); Trusted traveller number (NEXUS) |
 | Chile | 3 | Passport number; National identity number (RUN/RUT); Tax number of a company (RUT) |
 | Colombia | 4 | Passport number; Citizenship card (cedula de ciudadania, NUIP); Identity card for foreigners (cedula de extranjeria); Tax number of a company (NIT) |
 | Costa Rica | 5 | Passport number; Identity card (cedula de identidad); Bank account (IBAN); Identity card for foreigners (DIMEX); Tax number of a company (cedula juridica) |
@@ -365,7 +368,7 @@ region to open its list.
 | Paraguay | 3 | Passport number; Identity card (cedula de identidad civil); Tax number of a company (RUC) |
 | Peru | 5 | Passport number; National identity document (DNI); Bank account (CCI); Identity card for foreigners (carne de extranjeria); Tax number of a company (RUC) |
 | Trinidad and Tobago | 3 | Passport number; National identification card; Tax number (BIR file number) |
-| United States | 38 | Passport number; Passport card number; Social security number (SSN); Member number of a health plan; Medicare number (MBI); Medical record number (MRN); Driver's license (California, Texas, Florida, New York, Pennsylvania, Illinois, Ohio, Georgia, North Carolina, Michigan, New Jersey, Virginia, Washington, Arizona, Massachusetts, Tennessee); Bank account (routing and account number); Bank routing number (ABA); Alien registration number (A-number); Green card, receipt number of the immigration office; Record of entry (I-94); Employer identification number (EIN); Number of a member of the armed forces (DoD ID); Number of a foreign student (SEVIS ID); Individual taxpayer identification number (ITIN); Adoption taxpayer identification number (ATIN); Number of a tax preparer (PTIN); National provider identifier of a doctor (NPI); Registration number for controlled medicines (DEA); National drug code of a medicine (NDC); Known traveler number (KTN); Number of a security (CUSIP) |
+| United States | 38 | Passport number; Passport card number; Social Security number (SSN); Member number of a health plan; Medicare number (MBI); Medical record number (MRN); Driver's license (California, Texas, Florida, New York, Pennsylvania, Illinois, Ohio, Georgia, North Carolina, Michigan, New Jersey, Virginia, Washington, Arizona, Massachusetts, Tennessee); Bank account (routing and account number); Bank routing number (ABA); Work visa or green card, receipt number of the immigration office (I-797); Alien registration number (A-number); Record of entry (I-94); Employer identification number (EIN); Number of a member of the armed forces (DoD ID); Number of a foreign student (SEVIS ID); Individual taxpayer identification number (ITIN); Adoption taxpayer identification number (ATIN); Number of a tax preparer (PTIN); National provider identifier of a doctor (NPI); Registration number for controlled medicines (DEA); National drug code of a medicine (NDC); Known traveler number (KTN); Number of a security (CUSIP) |
 | Uruguay | 3 | Passport number; Identity card (cedula de identidad); Tax number of a company (RUT) |
 | Venezuela | 4 | Passport number; Identity card (cedula de identidad); Bank account (20 digits); Tax number of a company (RIF) |
 
