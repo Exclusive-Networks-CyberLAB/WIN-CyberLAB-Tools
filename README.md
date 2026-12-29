@@ -7,7 +7,7 @@ You steer it with the arrow keys, and it asks before every important change.
 ![The main menu of the CyberLAB Toolbox](docs/images/main-menu.png)
 
 **Version 2.7.0** (2026-12-29) | Windows Server 2022 and 2025 | Windows PowerShell 5.1, built into Windows |
-**[Read the guide](docs/GUIDE.md)**
+**[Read the guide](docs/GUIDE.md)** | **[Sample files for demos](docs/SAMPLE-FILES.md)**
 
 ## Start it
 
@@ -47,8 +47,8 @@ window starts it, even without internet.
 | [Country and time zone](docs/GUIDE.md#country-and-time-zone) | Set time zone, date formats and keyboard for a country in one go |
 | [Network and firewall](docs/GUIDE.md#network-and-firewall) | See what the firewall lets in, allow ping, scan the network |
 | [Toolbox](docs/GUIDE.md#toolbox) | Updates, the `cyberlab` command, logs, a support bundle |
-| [Shared folders](docs/GUIDE.md#shared-folders) | Give everyone an S: drive, share a folder with a group, an OU or a few people, share something once, connect to a share, fill a folder with [hundreds of realistic sample files](docs/GUIDE.md#sample-files-for-demos) for a data-protection (DLP) demo, see who opens files |
-| [Security and demo set-up](docs/GUIDE.md#security-and-demo-set-up) | Check security agents and vendor cloud addresses, prepare LDAPS and audit logging, tidy the desktop for a demo, run a [last check before the demo](docs/GUIDE.md#last-check-before-the-demo), see [what Windows just recorded](docs/GUIDE.md#event-watch), make [sample files](docs/GUIDE.md#sample-files-for-demos) for a demo |
+| [Shared folders](docs/GUIDE.md#shared-folders) | Give everyone an S: drive, share a folder with a group, an OU or a few people, share something once, connect to a share, fill a folder with [hundreds of realistic sample files](docs/SAMPLE-FILES.md) for a data-protection (DLP) demo, see who opens files |
+| [Security and demo set-up](docs/GUIDE.md#security-and-demo-set-up) | Check security agents and vendor cloud addresses, prepare LDAPS and audit logging, tidy the desktop for a demo, run a [last check before the demo](docs/GUIDE.md#last-check-before-the-demo), see [what Windows just recorded](docs/GUIDE.md#event-watch), make [sample files](docs/SAMPLE-FILES.md) for a demo |
 
 | System overview | Sign-in check |
 | --- | --- |

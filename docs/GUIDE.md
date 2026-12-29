@@ -10,6 +10,7 @@ How to use every part of the toolbox, one menu at a time. The short version is i
   [Accounts and sign-in](#accounts-and-sign-in) | [Country and time zone](#country-and-time-zone) |
   [Network and firewall](#network-and-firewall) | [Toolbox](#toolbox) | [Shared folders](#shared-folders) |
   [Security and demo set-up](#security-and-demo-set-up)
+- A guide of its own: [Sample files for demos](SAMPLE-FILES.md)
 - [Changing your mind: put things back](#changing-your-mind-put-things-back)
 - [Start one job without the menu](#start-one-job-without-the-menu)
 - [If something goes wrong](#if-something-goes-wrong)
@@ -110,7 +111,7 @@ for plain frames.
 | have good logs for a SIEM demo | [Security and demo set-up > Security logging for SIEM](#security-logging-for-siem) |
 | see whether Windows recorded what I just did | [Security and demo set-up > Event watch](#event-watch) |
 | see what could interrupt my demo in the next two hours | [Security and demo set-up > Last check before the demo](#last-check-before-the-demo) |
-| have files with personal data for a DLP demo | [Shared folders > Sample files for demos](#sample-files-for-demos) |
+| have files with personal data for a DLP demo | [Shared folders > Sample files for demos](#sample-files-for-demos), with [a guide of its own](SAMPLE-FILES.md) |
 | see who opened or deleted a file | [Shared folders > Log who opens files](#log-who-opens-files) |
 | send the CyberLAB team what they need to help me | [Toolbox > Make a support bundle](#make-a-support-bundle) |
 | know what the toolbox left switched on before I save a template | [Toolbox > Still switched on](#still-switched-on) |
@@ -553,64 +554,20 @@ in it by then. The question reminds you.
 
 ### Sample files for demos
 
-Fills a new folder with the files of a made-up company, so that a data-protection (DLP) product has something to find. You find
-the page twice, in the menus **Shared folders** and **Security and demo set-up**.
-
-The company moves the staff of its clients to other countries. Its folders are full of contracts, payslips, invoices, scans,
-mails, lists and logs, in Word, Excel, PowerPoint, PDF, pictures, text and more. A part of the files holds personal data of
-made-up people from all over the world, such as passport, tax, health and bank numbers. The rest is ordinary paperwork.
-
-**Make a set of files**
-
-1. Press **C** and choose the place: a folder that is shared on this server, one of your drive letters, your Documents folder, or
-   **Another folder...** to type one, like `D:\Data` or `\\FILESRV\Data`.
-2. Give the new folder a name. The toolbox suggests "Company files". It is always a new folder: nothing that is there already is
-   touched.
-3. Choose how many files: **Small** (about 150 files), **Normal** (about 600 files) or **Large** (about 2,500 files). The menu
-   says how much space each one needs, and one that does not fit cannot be chosen.
-4. Choose the country of the company. Its offices and most of its staff are there. For a country that is not in the list, choose
-   **Another country...** and type its two letters or its English name.
-5. Read the summary and press **Y**.
-
-A bar shows how far it is. **Esc** stops it, and the files made so far are deleted again. With `-Classic`, Ctrl+C does the same
-and also ends the toolbox.
+Fills a new folder with hundreds of realistic files of a made-up company, so that a data-protection (DLP) product has something to
+find: contracts, payslips, invoices, scans, photos, mails, lists and logs in 28 types of files. More than half of them hold personal
+data of made-up people, with 966 kinds of numbers from 129 countries. The rest is ordinary paperwork.
 
 ![A set of sample files is ready](images/sample-files.png)
 
-**Show it with your product**
+- **C** makes a set. You choose the place, how many files and the country of the company. Mostly it takes 15 to 25 seconds.
+- **D** deletes a set again: only files that the toolbox made and nobody has changed. [Put it back](#put-it-back) does the same.
 
-Scan the folder, or open, copy and send files from it. At the top of the folder lie two files for you:
+You find the page twice, in the menus **Shared folders** and **Security and demo set-up**. Without the menu:
+`cyberlab -Run SampleFiles`.
 
-- "What is in these files.xlsx" lists every file, how many numbers are in it and of which kinds. So you know what your product
-  should find.
-- "READ ME - these files are made up.txt" tells everybody who finds the folder what it is.
-
-Take both out before the demo if you like. The toolbox still knows which files it made.
-
-- Who can open the shared folder can open the new files too.
-- The people are made up. A number can by chance be the same as a real one, but the person beside it is always made up.
-- Use the files in labs only, and do not mix them with real ones.
-- Does a program like OneDrive copy the place to a cloud? Then the new files go there too. The question before the start says so.
-- "Some are missing" at the end? A security product stopped some files while they were written, here or on the file server.
-  The set works without them.
-
-**Delete a set**
-
-Press **D**. The toolbox deletes only files that it made and nobody has changed, and then the folders that are empty. Files that
-somebody changed or added stay, and you see how many there are. [Put it back](#put-it-back) does the same.
-
-Could something not be deleted? Mostly a program has a file or a folder open. Close it, then press **D** again.
-
-Was the window closed or the VM switched off while the files were made? Then the set stands on the page as unfinished, and
-**D** deletes it.
-
-Does the folder have another name or another place now? Give it back its old name and place first, then press **D**. The toolbox
-deletes files only where it made them. Otherwise D only takes the set off the list, and you delete the folder yourself.
-
-Is the server with the files switched off, or a drive not connected? Then D cannot delete them now: try again when it is back.
-Is it gone for good, because the VM was deleted for example? D takes the set off the list, and nothing is deleted.
-
-Without the menu: `cyberlab -Run SampleFiles`.
+**[Sample files for demos: the guide](SAMPLE-FILES.md)** has everything else: what is in a set, how to know what your product should
+find, which files to use for which demo, and which numbers there are for which country.
 
 ### Log who opens files
 
@@ -640,7 +597,8 @@ Other policies are never changed. When nothing uses it any more, it is deleted.
 
 ## Security and demo set-up
 
-This menu also has [Sample files for demos](#sample-files-for-demos), the same page as in the menu Shared folders.
+This menu also has [Sample files for demos](#sample-files-for-demos), the same page as in the menu Shared folders. They have
+[a guide of their own](SAMPLE-FILES.md).
 
 ### Security agent readiness
 
