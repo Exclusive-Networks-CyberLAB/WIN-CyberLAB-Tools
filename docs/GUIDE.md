@@ -99,6 +99,7 @@ for plain frames.
 | share a folder with one team | [Shared folders > Folder for certain people](#folder-for-certain-people) |
 | find out why somebody cannot sign in | [Accounts and sign-in > Sign-in check](#sign-in-check) |
 | get RDP to work, for example the RDP button in CloudShare | [Accounts and sign-in > Force Remote Desktop on](#force-remote-desktop-on) |
+| open a port in CloudShare without shutting all the others | [CloudShare: the list of allowed ports](#cloudshare-the-list-of-allowed-ports) |
 | let everybody use Remote Desktop | [Accounts and sign-in > Remote Desktop access](#remote-desktop-access) |
 | see which passwords run out soon | [Accounts and sign-in > What's about to run out](#whats-about-to-run-out) |
 | use the space after making the disk bigger | [Expand C: drive](#expand-c-drive) |
@@ -323,8 +324,10 @@ Does the page show **WHAT YOU HAVE TO DO**? Those are the things only you can ch
 
 **The page says that nothing is wrong, but RDP still does not open in CloudShare?** Press **F** and force everything, if you have
 not done that yet: some programs cannot get in while NLA is on. Still nothing? The end of the page lists what to check in
-CloudShare. Start with these two:
+CloudShare. Start with these three:
 
+- **The list of allowed ports.** Is any port entered there, for example 445? Then only the ports in that list get in, and
+  **3389** must be in it too. See [CloudShare: the list of allowed ports](#cloudshare-the-list-of-allowed-ports).
 - **The password.** CloudShare signs in with the name and password that are stored there, and gives every new environment a new
   password. Press **T** to test your password, then type the same one in CloudShare under **Edit users & access**.
 - **The address.** The addresses under **Edit Networks** must be the same as on the page, in the line "Network".
@@ -374,6 +377,34 @@ lets in, and which programs listen.
 - **Answer ping** lets other VMs in the same lab network ping this one. **Remove the ping rule** switches that off again.
 - **Network scan** lists the devices that answer on this network. It needs [nmap](https://nmap.org/download); the toolbox
   tells you if it is missing.
+
+### CloudShare: the list of allowed ports
+
+CloudShare has a list of allowed ports for each network adapter of a VM. The toolbox cannot see it, and Windows does not show it
+either. You find it in CloudShare under **Edit Networks** > the adapter > **Advanced Mode** > **More Details**, in the fields
+**Allowed TCP Ports** and **Allowed UDP Ports**.
+
+- **The list is empty:** it shuts nothing.
+- **One port is in the list**, for example 445: from then on **only** the ports in the list get in. All others are shut, also RDP.
+
+So before you add a port there, think of all the others this VM needs, and enter them together, with commas, for example
+`445, 3389`. Then press **Save Changes**. The usual ones:
+
+| Port | What for |
+| --- | --- |
+| 3389 | RDP (Remote Desktop) |
+| 445 | Shared folders |
+| 22 | SSH |
+| 5901 | VNC on a Linux VM |
+| 443, 80 | Web pages |
+| 636, 389 | Sign-in of an appliance (LDAPS, LDAP) |
+
+From the internet, a port also has to be one that CloudShare opens in your region, whatever this list says. CloudShare's help
+page "Inbound Access with Port Filtering" has these ports for each region. When yours is not among them, use another port or ask
+CloudShare's support.
+
+RDP worked before, and stopped after somebody opened another port in CloudShare? This list is the reason: add 3389, or empty the
+list.
 
 ## Toolbox
 
@@ -504,6 +535,10 @@ Gives you a drive letter for a shared folder of another computer. It is only for
 2. If the server asks who you are, type an account of that server, like `SRV01\Administrator`, or of its domain, like
    `LAB\Administrator`.
 3. Pick the folder and a letter, and choose **Until I sign out** or **Every time I sign in**.
+
+**The server does not answer, and you want to open port 445 in CloudShare?** Then enter all the other ports you need too, for
+example 3389 for RDP. As soon as one port is entered there, all others are shut:
+[CloudShare: the list of allowed ports](#cloudshare-the-list-of-allowed-ports).
 
 ### What is shared now
 
@@ -645,6 +680,8 @@ Lines marked `[WARN]` or `[FAIL]` are the ones to look at. `[ ?? ]` means that W
 
 - Windows gives no start time for its own maintenance. It starts when the VM has been idle for a while.
 - If CloudShare suspends an idle environment, nothing inside the VM shows when. Look at the time left in CloudShare.
+- If a port is entered in CloudShare's [list of allowed ports](#cloudshare-the-list-of-allowed-ports), only the ports in that list
+  get in, and nothing inside the VM shows it.
 
 The page remembers its last result, so the next check can say "Same as last time" or name what is new. That is the only thing
 it writes: the file `C:\ProgramData\CyberLAB\last-check.json`. You can delete it at any time.

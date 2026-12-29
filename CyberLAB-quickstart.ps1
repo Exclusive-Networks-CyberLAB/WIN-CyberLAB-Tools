@@ -10,7 +10,7 @@
 #                                                  #
 ####################################################
 #                                                  #
-#  CyberLAB Toolbox v2.6.0 (2026-12-28)            #
+#  CyberLAB Toolbox v2.6.1 (2026-12-29)            #
 #  github.com/Exclusive-Networks-CyberLAB/         #
 #             WIN-CyberLAB-Tools                   #
 #                                                  #
@@ -159,8 +159,8 @@ param(
 #   12 forcing Remote Desktop on
 
 # ---- constants ------------------------------------------------------------------------------------------
-$script:ToolboxVersion = '2.6.0'
-$script:ToolboxDate    = '2026-12-28'
+$script:ToolboxVersion = '2.6.1'
+$script:ToolboxDate    = '2026-12-29'
 $script:CLRepoUrl  = 'https://github.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools'
 $script:CLRawUrl   = 'https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1'
 $script:CLAdLabUrl = 'https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/AD-Demolition/refs/heads/main/'   # Domain > AD Lab-prep: a tool of its own
@@ -37785,7 +37785,7 @@ function Get-CLLdapNextSteps {
         $ldapL.Add(('  - Run the toolbox on {0} to make a lab LDAPS certificate (item 4), or install one from your certificate authority.' -f $ldapNone.Fqdn))
     }
     # a domain controller listens on port 636 with or without a certificate: no answer is about the way to it
-    if ($null -ne $ldapShut) { $ldapL.Add(('  - Port 636 of {0} does not answer: check the firewalls on the way (on the domain controller, item 6 checks Windows Firewall).' -f $ldapShut.Fqdn)) }
+    if ($null -ne $ldapShut) { $ldapL.Add(('  - Port 636 of {0} does not answer: check the firewalls on the way (on the domain controller, item 6 checks Windows Firewall; on CloudShare, 636 must be in "Allowed TCP Ports" when that list is in use).' -f $ldapShut.Fqdn)) }
     $ldapUse = $ldapGood
     if ($null -eq $ldapUse) { $ldapUse = $ldapServes }
     if ($null -ne $ldapUse) {
@@ -50080,6 +50080,7 @@ function Get-CLNfwSections {
         }
         if ($nfwNo -gt 8) { $nfwIn.Add(@{ T = 'note'; V = ('... and {0} more adapters' -f ($nfwNo - 8)); Fg = $nfwFg }) }
         if ($nfwNo -eq 0) { $nfwIn.Add(@{ T = 'note'; V = 'No network adapter with an IPv4 address is up.'; Fg = $nfwFg }) }
+        $nfwIn.Add(@{ T = 'note'; V = 'This is Windows only. CloudShare has a list of its own (Edit Networks, "Allowed TCP Ports"): one port in it shuts all the others.'; Fg = $nfwFg })
     }
 
     $nfwDc = [System.Collections.Generic.List[object]]::new()
@@ -63104,7 +63105,7 @@ function Get-CLMapPortProblem {
     $mapSay = Test-CLDirPort -HostName $Server -Port 445 -TimeoutMs (Get-CLMapLimits).PortMs
     if ($mapSay -eq 'open') { return '' }
     if ($mapSay -eq 'no-address') { return ('This computer does not know a server called {0}. Check the name, or type its address.' -f $Server) }
-    return ('{0} does not answer for shared folders. Check that it is switched on, that it shares a folder, and that its firewall allows port 445.' -f $Server)
+    return ('{0} does not answer for shared folders. Check that it is switched on, that it shares a folder, and that its firewall allows port 445. Careful on CloudShare: as soon as 445 is entered under "Allowed TCP Ports" (Edit Networks), ONLY the ports in that list get in. Then enter all the others you need too, for example 3389 for RDP.' -f $Server)
 }
 
 function Open-CLMapServer {
@@ -68009,7 +68010,7 @@ function Get-CLRdfResultRows {
         if (@($State.Net.Doors | Where-Object { $null -ne $_ -and $_.Verdict -eq 'Allowed' -and $_.Scope -eq 'Some' }).Count -gt 0) { $rdfOnly += 'the addresses in the line "Firewall"' }
         if (@($State.Net.Doors | Where-Object { $null -ne $_ -and @('Allowed', 'DefaultAllow') -contains $_.Verdict -and @($_.Blocks | Where-Object { $null -ne $_ -and (-not $_.Policy -or $_.Here) }).Count -gt 0 }).Count -gt 0) { $rdfOnly += 'addresses that the rule in the line "Firewall" does not keep out' }
         if ($rdfOnly.Count -gt 0) { Format-CLRdpRow -Tag 'INFO' -Key 'But only' -Text ('{0} get in. When yours does not: press F and force everything, then nobody is left out.' -f ($rdfOnly -join ', and only ')) }
-        Format-CLRdpRow -Tag 'INFO' -Key 'Still nothing?' -Text 'Press W and connect again: the page shows whether the connection gets here, and where it stops.'
+        Format-CLRdpRow -Tag 'INFO' -Key 'Still nothing?' -Text 'Press W and connect again: the page shows whether the connection gets here, and where it stops. On CloudShare, look at its list of allowed ports first (at the end of this page).'
     }
     if ($rdfOdd.Count -gt 0) { Format-CLRdpRow -Tag '??' -Key 'Not read' -Text ('Windows did not answer everything ({0}). R reads it again.' -f (@($rdfOdd | ForEach-Object { $_.Key } | Select-Object -Unique) -join ', ')) }
 }
@@ -68078,19 +68079,24 @@ function Get-CLRdfTryRow {
 
 function Get-CLRdfCloudLines {
     # Pure. What to look at in CloudShare: the toolbox cannot see or change it. From CloudShare's own help pages (Editing
-    # Networks, VM Settings, Virtual Machines Tab, Edit Users & Access, Customize Passwords), read on 27 Dec 2026.
+    # Networks, VM Settings, Virtual Machines Tab, Edit Users & Access, Customize Passwords), read on 27 Dec 2026; the list of
+    # allowed ports on 29 Dec 2026 (Inbound Access with Port Filtering).
     param($State)
     'The toolbox cannot see the settings of CloudShare. When its RDP still does not open, look there:'
-    '  1  Edit Networks: address, mask and gateway (there: Internal IP, Subnet, CloudShare Gateway IP) must be the same as in the line "Network" above. When they differ, RDP stops while the console still works.'
+    # (the list comes first: a port for file sharing was added there, and RDP stopped, is what happens most)
+    $rdfPort = 3389
+    if ($null -ne $State -and [int]$State.Port -gt 0) { $rdfPort = [int]$State.Port }
+    ('  1  The list of allowed ports: Edit Networks > the adapter > Advanced Mode > More Details > "Allowed TCP Ports". While it is empty, it shuts nothing. As soon as ONE port is entered there, for example 445 for shared folders, ONLY the ports in the list get in: all others are shut, RDP too. So enter every port you need, with commas (445, {0}), and press Save Changes. From the internet, a port also has to be one that CloudShare opens in your region: its help page "Inbound Access with Port Filtering" lists them.' -f $rdfPort)
+    '  2  Edit Networks: address, mask and gateway (there: Internal IP, Subnet, CloudShare Gateway IP) must be the same as in the line "Network" above. When they differ, RDP stops while the console still works.'
     $rdfDhcp = @()
     if ($null -ne $State) { $rdfDhcp = @($State.Net.Adapters | Where-Object { $null -ne $_ -and $_.Dhcp }) }
     if ($rdfDhcp.Count -gt 0) { '     This computer gets its address by itself (DHCP), and CloudShare has no DHCP: type the address of that page into Windows.' }
-    '  2  Edit Networks: Inbound Access must be "Secure Access" or "Public IP". With "No Access" only the console works. A Remote Desktop program on your own PC needs "Public IP", and then the whole internet can reach this computer.'
-    '  3  Customize Viewer > VM Settings: "Allow RDP" must be on.'
-    '  4  Edit users & access: the name and password there must be the ones of this Windows (in a domain: DOMAIN\name). Test it with T. CloudShare gives every new environment a new password.'
+    '  3  Edit Networks: Inbound Access must be "Secure Access" or "Public IP". With "No Access" only the console works. A Remote Desktop program on your own PC needs "Public IP", and then the whole internet can reach this computer.'
+    '  4  Customize Viewer > VM Settings: "Allow RDP" must be on.'
+    '  5  Edit users & access: the name and password there must be the ones of this Windows (in a domain: DOMAIN\name). Test it with T. CloudShare gives every new environment a new password.'
     if ($null -ne $State -and (Test-CLRdfNla -State $State)) { '     While NLA is on, RDP only opens when both are right. With NLA off (N) you at least get to the sign-in screen of Windows.' }
-    '  5  VM details > Access: switch "Use Secure Connection (TLS)" on.'
-    '  6  Then click RDP in the viewer again. Still nothing: Operations > Refresh Networking.'
+    '  6  VM details > Access: switch "Use Secure Connection (TLS)" on.'
+    '  7  Then click RDP in the viewer again. Still nothing: Operations > Refresh Networking.'
 }
 
 function Get-CLRdfLines {
@@ -68220,7 +68226,7 @@ function Get-CLRdfRunLines {
     if ($rdfBad.Count -eq 0 -and $null -ne $Run.Probe -and $Run.Probe.Result -eq 'ok') {
         ''
         $rdfStop = @($Left | Where-Object { $null -ne $_ })
-        if ($rdfStop.Count -eq 0) { 'Now connect from outside. W on this page shows what arrives here.' }
+        if ($rdfStop.Count -eq 0) { 'Now connect from outside. W on this page shows what arrives here.'; 'Nothing arrives on CloudShare? Then look at its list of allowed ports first: the end of the page says where it is.' }
         else { 'This still stands in the way, so a connection from outside does not get in yet:'; foreach ($rdfL in $rdfStop) { '- {0}: {1}' -f $rdfL.Key, $rdfL.Text } }
     }
 }
@@ -70280,6 +70286,7 @@ function Get-CLPreBlindLines {
     # Pure. What no page can read, said every time - also under READY.
     '  -  Windows publishes no start time for its own maintenance (clean-up, Defender''s background scans, update checks). It starts when the VM has been idle for a while and is put off while somebody works. So this page shows what is planned and what waits; it cannot promise that nothing starts.'
     '  -  If this VM runs on a lab platform such as CloudShare: when the platform suspends an idle environment is decided outside the VM, and nothing in Windows shows it. Look at the time left there.'
+    '  -  On CloudShare: is a port entered under "Allowed TCP Ports" (Edit Networks)? Then ONLY the ports in that list get in, and nothing in Windows shows it. Every port of the demo must be in the list, for example 3389 for RDP.'
 }
 
 function Get-CLPreLines {
