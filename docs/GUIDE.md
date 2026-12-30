@@ -385,24 +385,28 @@ CloudShare has a list of allowed ports for each network adapter of a VM. The too
 either. You find it in CloudShare under **Edit Networks** > the adapter > **Advanced Mode** > **More Details**, in the fields
 **Allowed TCP Ports** and **Allowed UDP Ports**.
 
-- **The list is empty:** it shuts nothing.
-- **One port is in the list**, for example 445: from then on **only** the ports in the list get in. All others are shut, also RDP.
+- **The list is empty (allow all):** it shuts nothing, and you do not have to enter anything, not even port 445 for shared folders
+  between VMs in the same network.
+- **One port is in the list**, for example 445: from then on, connections from outside get in **only** on the ports in the list.
+  RDP stops too, until 3389 is in it.
 
-So before you add a port there, think of all the others this VM needs, and enter them together, with commas, for example
-`445, 3389`. Then press **Save Changes**. The usual ones:
+So leave the list empty, or enter every port that this VM needs, with commas, for example `3389, 443`. Then press
+**Save Changes**. Can the internet reach the VM (**Inbound Access: Public IP**)? Then CloudShare's help recommends the second:
+only the ports you need. The usual ones:
 
 | Port | What for |
 | --- | --- |
 | 3389 | RDP (Remote Desktop) |
-| 445 | Shared folders |
+| 445 | Folders that this VM shares with your other VMs |
 | 22 | SSH |
 | 5901 | VNC on a Linux VM |
 | 443, 80 | Web pages |
 | 636, 389 | Sign-in of an appliance (LDAPS, LDAP) |
 
 From the internet, a port also has to be one that CloudShare opens in your region, whatever this list says. CloudShare's help
-page "Inbound Access with Port Filtering" has these ports for each region. When yours is not among them, use another port or ask
-CloudShare's support.
+page "Inbound Access with Port Filtering" has these ports for each region. When the port you need is not among them, use another
+port or ask CloudShare's support. Port 445 is not open in any region, so a shared folder of a VM cannot be opened from your own
+PC over the internet.
 
 RDP worked before, and stopped after somebody opened another port in CloudShare? This list is the reason: add 3389, or empty the
 list.
@@ -537,8 +541,9 @@ Gives you a drive letter for a shared folder of another computer. It is only for
    `LAB\Administrator`.
 3. Pick the folder and a letter, and choose **Until I sign out** or **Every time I sign in**.
 
-**The server does not answer, and you want to open port 445 in CloudShare?** Then enter all the other ports you need too, for
-example 3389 for RDP. As soon as one port is entered there, all others are shut:
+**The server does not answer?** Check that it is switched on, that it shares a folder, and that its firewall allows port 445. On
+CloudShare, leave the server's list of allowed ports empty: then port 445 gets through between VMs in the same network. Are there
+ports in it already? Then add 445. Never enter 445 alone: RDP to the server then stops, until 3389 is in the list too. See
 [CloudShare: the list of allowed ports](#cloudshare-the-list-of-allowed-ports).
 
 ### What is shared now

@@ -10,7 +10,7 @@
 #                                                  #
 ####################################################
 #                                                  #
-#  CyberLAB Toolbox v2.7.1 (2026-12-30)            #
+#  CyberLAB Toolbox v2.7.2 (2026-12-30)            #
 #  github.com/Exclusive-Networks-CyberLAB/         #
 #             WIN-CyberLAB-Tools                   #
 #                                                  #
@@ -159,7 +159,7 @@ param(
 #   12 forcing Remote Desktop on
 
 # ---- constants ------------------------------------------------------------------------------------------
-$script:ToolboxVersion = '2.7.1'
+$script:ToolboxVersion = '2.7.2'
 $script:ToolboxDate    = '2026-12-30'
 $script:CLRepoUrl  = 'https://github.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools'
 $script:CLRawUrl   = 'https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1'
@@ -63145,7 +63145,7 @@ function Get-CLMapPortProblem {
     $mapSay = Test-CLDirPort -HostName $Server -Port 445 -TimeoutMs (Get-CLMapLimits).PortMs
     if ($mapSay -eq 'open') { return '' }
     if ($mapSay -eq 'no-address') { return ('This computer does not know a server called {0}. Check the name, or type its address.' -f $Server) }
-    return ('{0} does not answer for shared folders. Check that it is switched on, that it shares a folder, and that its firewall allows port 445. Careful on CloudShare: as soon as 445 is entered under "Allowed TCP Ports" (Edit Networks), ONLY the ports in that list get in. Then enter all the others you need too, for example 3389 for RDP.' -f $Server)
+    return ('{0} does not answer for shared folders. Check that it is switched on, that it shares a folder, and that its firewall allows port 445. On CloudShare, leave the server''s list "Allowed TCP Ports" (Edit Networks) empty: then 445 gets through between VMs in the same network. Are there ports in it already? Then add 445. Never enter 445 alone: that shuts all others, RDP too.' -f $Server)
 }
 
 function Open-CLMapServer {
@@ -67393,13 +67393,15 @@ function Get-CLRdfTryRow {
 function Get-CLRdfCloudLines {
     # Pure. What to look at in CloudShare: the toolbox cannot see or change it. From CloudShare's own help pages (Editing
     # Networks, VM Settings, Virtual Machines Tab, Edit Users & Access, Customize Passwords), read on 27 Dec 2026; the list of
-    # allowed ports on 29 Dec 2026 (Inbound Access with Port Filtering).
+    # allowed ports on 29 Dec 2026 (Inbound Access with Port Filtering). 445 needs no entry: with an empty list it gets through
+    # between two VMs (tried on CloudShare on 30 Dec 2026). Whether a list with other ports shuts it there is not known.
     param($State)
     'The toolbox cannot see the settings of CloudShare. When its RDP still does not open, look there:'
     # (the list comes first: a port for file sharing was added there, and RDP stopped, is what happens most)
     $rdfPort = 3389
     if ($null -ne $State -and [int]$State.Port -gt 0) { $rdfPort = [int]$State.Port }
-    ('  1  The list of allowed ports: Edit Networks > the adapter > Advanced Mode > More Details > "Allowed TCP Ports". While it is empty, it shuts nothing. As soon as ONE port is entered there, for example 445 for shared folders, ONLY the ports in the list get in: all others are shut, RDP too. So enter every port you need, with commas (445, {0}), and press Save Changes. From the internet, a port also has to be one that CloudShare opens in your region: its help page "Inbound Access with Port Filtering" lists them.' -f $rdfPort)
+    $rdfOther = 443; if ($rdfPort -eq 443) { $rdfOther = 22 }
+    ('  1  The list of allowed ports: Edit Networks > the adapter > Advanced Mode > More Details > "Allowed TCP Ports". While it is empty, it shuts nothing, and nothing has to be entered, not even 445 for shared folders between VMs in the same network. As soon as ONE port is entered there, ONLY the ports in the list get in from outside: all others are shut, RDP too. So leave it empty, or enter every port you need, with commas ({0}, {1}), and press Save Changes. From the internet, a port also has to be one that CloudShare opens in your region: its help page "Inbound Access with Port Filtering" lists them.' -f $rdfPort, $rdfOther)
     '  2  Edit Networks: address, mask and gateway (there: Internal IP, Subnet, CloudShare Gateway IP) must be the same as in the line "Network" above. When they differ, RDP stops while the console still works.'
     $rdfDhcp = @()
     if ($null -ne $State) { $rdfDhcp = @($State.Net.Adapters | Where-Object { $null -ne $_ -and $_.Dhcp }) }
