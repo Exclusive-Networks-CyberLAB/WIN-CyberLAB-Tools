@@ -6,7 +6,7 @@ You steer it with the arrow keys, and it asks before every important change.
 
 ![The main menu of the CyberLAB Toolbox](docs/images/main-menu.png)
 
-**Version 2.7.2** (2026-12-30) | Windows Server 2022 and 2025 | Windows PowerShell 5.1, built into Windows |
+**Version 2.7.3** (2027-01-01) | Windows Server 2022 and 2025 | Windows PowerShell 5.1, built into Windows |
 **[Read the guide](docs/GUIDE.md)** | **[Sample files for demos](docs/SAMPLE-FILES.md)**
 
 ## Start it

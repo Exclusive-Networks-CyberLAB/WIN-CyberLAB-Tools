@@ -60,6 +60,7 @@ it changes a setting. Only these happen without a yes/no question:
 | 1 to 9, letters | Choose a line straight away |
 | Esc or Left | Go back. Esc also cancels a question |
 | Y / N | Answer a yes/no question. "Y" is enough, no Enter needed |
+| Tab or Down | In a box for typing: go on to the next field, then to **OK** and **Cancel**. Shift+Tab or Up goes back |
 | F1 | Help for the page you are on |
 | Q | Leave the toolbox (in the main menu) |
 
@@ -67,7 +68,8 @@ The bottom line shows the keys of the page you are on. If there is no room for a
 dimmed line in a menu cannot be used at the moment: highlight it and the right side says why. Lines marked "(opt-in)" stay off
 until you switch them on yourself.
 
-In a question, Left and Right only move between the answers. In a box for typing they move the cursor.
+In a question, Left and Right only move between the answers. In a box for typing they move the cursor, and once **OK** or
+**Cancel** is highlighted they switch between the two.
 
 Reports use the same marks everywhere:
 
@@ -396,17 +398,17 @@ only the ports you need. The usual ones:
 
 | Port | What for |
 | --- | --- |
-| 3389 | RDP (Remote Desktop) |
+| 3389 | RDP (Remote Desktop), to a Windows VM or a Linux VM |
 | 445 | Folders that this VM shares with your other VMs |
 | 22 | SSH |
-| 5901 | VNC on a Linux VM |
+| 5901 | VNC on a Linux VM, with a VNC program of your own |
 | 443, 80 | Web pages |
 | 636, 389 | Sign-in of an appliance (LDAPS, LDAP) |
 
 From the internet, a port also has to be one that CloudShare opens in your region, whatever this list says. CloudShare's help
 page "Inbound Access with Port Filtering" has these ports for each region. When the port you need is not among them, use another
 port or ask CloudShare's support. Port 445 is not open in any region, so a shared folder of a VM cannot be opened from your own
-PC over the internet.
+PC over the internet, unless CloudShare's support opens that port for you.
 
 RDP worked before, and stopped after somebody opened another port in CloudShare? This list is the reason: add 3389, or empty the
 list.

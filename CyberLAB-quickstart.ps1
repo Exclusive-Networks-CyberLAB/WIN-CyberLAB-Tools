@@ -10,7 +10,7 @@
 #                                                  #
 ####################################################
 #                                                  #
-#  CyberLAB Toolbox v2.7.2 (2026-12-30)            #
+#  CyberLAB Toolbox v2.7.3 (2027-01-01)            #
 #  github.com/Exclusive-Networks-CyberLAB/         #
 #             WIN-CyberLAB-Tools                   #
 #                                                  #
@@ -159,8 +159,8 @@ param(
 #   12 forcing Remote Desktop on
 
 # ---- constants ------------------------------------------------------------------------------------------
-$script:ToolboxVersion = '2.7.2'
-$script:ToolboxDate    = '2026-12-30'
+$script:ToolboxVersion = '2.7.3'
+$script:ToolboxDate    = '2027-01-01'
 $script:CLRepoUrl  = 'https://github.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools'
 $script:CLRawUrl   = 'https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/WIN-CyberLAB-Tools/refs/heads/main/CyberLAB-quickstart.ps1'
 $script:CLAdLabUrl = 'https://raw.githubusercontent.com/Exclusive-Networks-CyberLAB/AD-Demolition/refs/heads/main/'   # Domain > AD Lab-prep: a tool of its own
@@ -950,12 +950,14 @@ function Add-CLStatusLine {
 }
 
 function Get-CLArrowKeyName {
-    # The key bar's name of a key that a sideways arrow stands for as well: Enter - and Space in a list with ticks - with the
-    # right arrow, Esc with the left one. Without room for it, Get-CLHintFit takes the arrow away again (-Plain: the name
-    # without it).
+    # The key bar's name of a key that an arrow stands for as well: Enter - and Space in a list with ticks - with the right
+    # arrow, Esc with the left one, Tab in a dialog with input fields with the down arrow. Without room for it,
+    # Get-CLHintFit takes the arrow away again (-Plain: the name without it).
     param([string]$Key, [switch]$Plain)
     $g = $script:CLGlyphs
-    $pairs = @(@('Enter', [string]$g.ArrowRight), @('Space', [string]$g.ArrowRight), @('Esc', [string]$g.ArrowLeft))
+    $tabDown = [string]$g.Down
+    if ($g.IsAscii) { $tabDown = 'Dn' }   # the letter v of this set would be read as a key
+    $pairs = @(@('Enter', [string]$g.ArrowRight), @('Space', [string]$g.ArrowRight), @('Esc', [string]$g.ArrowLeft), @('Tab', $tabDown))
     foreach ($p in $pairs) {
         if ($Plain) { if ($Key -eq ($p[0] + '/' + $p[1])) { return $p[0] } }
         elseif ($Key -eq $p[0]) { return ($p[0] + '/' + $p[1]) }
@@ -1745,9 +1747,12 @@ function Add-CLDialog {
     }
     if ($btns.Count -gt 0) {
         $y += $gapBtn
+        # one thing is lit, the one the keys go to: with input fields a button only once the focus is past the last field
+        $lit = [int]$d.Button
+        if ($fields.Count -gt 0) { $lit = [int]$d.Focus - $fields.Count }
         foreach ($brow in $btnLayout) {
             foreach ($bt in $brow) {
-                if ($bt.Index -eq $d.Button) { $bf = $t.ButtonSelFg; $bb = $t.ButtonSelBg } else { $bf = $t.ButtonFg; $bb = $t.ButtonBg }
+                if ($bt.Index -eq $lit) { $bf = $t.ButtonSelFg; $bb = $t.ButtonSelBg } else { $bf = $t.ButtonFg; $bb = $t.ButtonBg }
                 $bx = $dx + 1 + [int]$bt.Offset
                 Set-CLText -Canvas $Canvas -X $bx -Y $y -Text $bt.Text -Fg $bf -Bg $bb -MaxWidth ([Math]::Max(0, $dx + $dw - 1 - $bx))
             }
@@ -1759,7 +1764,8 @@ function Add-CLDialog {
 function Get-CLDialogHints {
     # The key hints under a dialog: its own list, plus a scroll hint FIRST only while its message does not fit
     # (MsgTotal > MsgRows, known once Add-CLDialog has run): Up/Down More, or PgUp/PgDn More in a dialog with fields
-    # (there Up/Down move between the fields). A 'Scroll' hint in the list is left out: it is replaced by this one.
+    # (there Up/Down move between the fields and the buttons). A 'Scroll' hint in the list is left out: it is replaced by
+    # this one. While a button of a dialog with fields is lit, the line says what Enter does there.
     param($Dialog)
     $g = $script:CLGlyphs
     $out = [System.Collections.ArrayList]::new()
@@ -1768,7 +1774,12 @@ function Get-CLDialogHints {
         if (@($Dialog.Fields).Count -gt 0) { $mk = 'PgUp/PgDn' }
         [void]$out.Add(@($mk, 'More'))
     }
-    foreach ($h in @($Dialog.Hints)) {
+    $own = @($Dialog.Hints)
+    $at = [int]$Dialog.Focus - @($Dialog.Fields).Count
+    if (@($Dialog.Fields).Count -gt 0 -and $at -ge 0) {
+        $own = @(@('Enter', [string]$Dialog.Buttons[$at]), @([string]$g.LeftRight, 'Choose'), @((Get-CLArrowKeyName 'Tab'), 'Next'), @('Esc', 'Cancel'))
+    }
+    foreach ($h in $own) {
         if ($null -eq $h) { continue }
         if ([string]$h[1] -eq 'Scroll') { continue }
         [void]$out.Add($h)
@@ -1777,11 +1788,13 @@ function Get-CLDialogHints {
 }
 
 function New-CLDialogState {
+    # -Button: the lit button of a dialog without input fields. With fields, Focus says where the person is: 0 the first
+    # field and so on, then the buttons one after another (Step-CLInputDialog moves it).
     param([string]$Title, [string]$Kind = 'Info', $Lines, $Fields, $Buttons, [int]$Button = 0, $Hints)
     $fl = [System.Collections.ArrayList]::new()
     foreach ($f in @($Fields)) { if ($null -ne $f) { [void]$fl.Add($f) } }
     return @{ Title = $Title; Kind = $Kind; Lines = (ConvertTo-CLTextLines $Lines).ToArray(); Fields = $fl; Focus = 0; Buttons = @($Buttons); Button = $Button
-        Error = $null; Scroll = 0; MsgRows = 0; MsgTotal = 0; Hints = $Hints }
+        Error = $null; Scroll = 0; MsgRows = 0; MsgTotal = 0; Hints = $Hints; SpaceOk = $false }
 }
 
 function New-CLPlainCanvas {
@@ -2672,6 +2685,9 @@ function Read-CLTestKey {
         if ($script:CLKeyPending.Count -gt 0) {
             $tkC = $script:CLKeyPending[0]
             $script:CLKeyPending.RemoveAt(0)
+            # (pasted text: a console hands on its tabs and line ends as these keys)
+            if ([int]$tkC -eq 9) { return New-CLKeyInfo -Key 'Tab' }
+            if ([int]$tkC -eq 13) { return New-CLKeyInfo -Key 'Enter' }
             return New-CLKeyInfo -Key 'Char' -Char $tkC
         }
         if ($script:CLKeyQueue.Count -eq 0) { throw 'CLTEST: key queue empty' }
@@ -2731,6 +2747,12 @@ function Test-CLKeyWaiting {
     # $true when a real key press is already waiting (lets widgets skip a render while keys are queued up).
     if ((Test-CLTestMode) -or $script:CLMode -ne 'tui') { return $false }
     try { return [Console]::KeyAvailable } catch { return $false }
+}
+
+function Test-CLPasteWaiting {
+    # $true when more keys are there already, as behind a key of a pasted text. In test mode: inside of one 'Text:' entry.
+    if (Test-CLTestMode) { return ($null -ne $script:CLKeyPending -and $script:CLKeyPending.Count -gt 0) }
+    return (Test-CLKeyWaiting)
 }
 
 function Clear-CLKeyBuffer {
@@ -3268,6 +3290,41 @@ function Step-CLDialogScroll {
     return $false
 }
 
+function Step-CLInputDialog {
+    # One key in a dialog with input fields and the buttons OK and Cancel. Tab and Down go on, Shift+Tab and Up go back:
+    # the fields, OK, Cancel and round again; what was typed stays. On the buttons Left goes to OK and Right to Cancel, as
+    # they stand, Enter or Space presses the lit one, and nothing else typed there does anything. In a field Left and Right
+    # stay with its text, so a right arrow held too long in the menu before, where it chooses, never ends on Cancel.
+    # OK that was pressed with Space and refused leads back to a field: when Space is pressed twice, or held, the next one
+    # must not get into it (in a password nobody would see that), so it does nothing until another key comes.
+    # -> 'cancel' (Escape, Ctrl+C, or Cancel pressed), 'ok' (OK pressed), 'enter' (Enter in a field), 'edit' (a key for the
+    #    field the person is in), '' (done here, or a key without a use here).
+    param($Dialog, $Key)
+    $k = [string]$Key.Key
+    if ($k -eq 'Escape' -or $k -eq 'CtrlC') { return 'cancel' }
+    $first = $Dialog.Fields.Count   # OK; Cancel is the one after it
+    $all = $first + $Dialog.Buttons.Count
+    $blank = ($k -eq 'Char' -and [string]$Key.Char -eq ' ')
+    if ($Dialog.SpaceOk -and $blank -and $Dialog.Focus -lt $first) { return '' }
+    $Dialog.SpaceOk = $false
+    $step = 0
+    if ($k -eq 'Down' -or ($k -eq 'Tab' -and -not $Key.Shift)) { $step = 1 }
+    elseif ($k -eq 'Up' -or $k -eq 'Tab') { $step = -1 }
+    if ($step -ne 0) { $Dialog.Focus = ($Dialog.Focus + $step + $all) % $all; return '' }
+    if ($Dialog.Focus -lt $first) {
+        if ($k -eq 'Enter') { return 'enter' }
+        return 'edit'
+    }
+    if ($k -eq 'Left') { $Dialog.Focus = $first; return '' }
+    if ($k -eq 'Right') { $Dialog.Focus = $all - 1; return '' }
+    if ($k -eq 'Enter' -or $blank) {
+        if ($Dialog.Focus -ne $first) { return 'cancel' }
+        $Dialog.SpaceOk = $blank
+        return 'ok'
+    }
+    return ''
+}
+
 function ConvertTo-CLSecureString {
     # Char list -> read-only SecureString (no managed string is ever made).
     param($Chars)
@@ -3309,8 +3366,9 @@ function Test-CLSecureIsQuit {
 }
 
 function Read-CLText {
-    # Text input dialog. Returns the (trimmed) text, or $null on Escape (classic: 'q').
-    param([string]$Title, [string]$Label, [string]$Default, [string]$Hint, [scriptblock]$Validate, [int]$MaxLength = 64)
+    # Text input dialog. Returns the (trimmed) text, or $null on Escape or Cancel (classic: 'q'). -Paste: for a list that is
+    # pasted: a Tab with more text behind it stands between two cells of a table, or in front of a line. It is a blank then.
+    param([string]$Title, [string]$Label, [string]$Default, [string]$Hint, [scriptblock]$Validate, [int]$MaxLength = 64, [switch]$Paste)
     if ($script:CLMode -ne 'tui') {
         Write-CLClassicTitle -Title $Title
         if ($Hint) { Write-CLClassicText -Text ('  ' + $Hint) -Color Gray }
@@ -3333,29 +3391,31 @@ function Read-CLText {
         }
     }
     $uiF = New-CLField -Label $Label -Default $Default -Hint $Hint -MaxLength $MaxLength
-    $uiD = New-CLDialogState -Title $Title -Kind 'Info' -Lines @() -Fields @($uiF) -Buttons @('OK', 'Cancel') -Button 0 `
-        -Hints @(@('Enter', 'OK'), @('Esc', 'Cancel'), @('Bksp', 'Delete'))
+    $uiD = New-CLDialogState -Title $Title -Kind 'Info' -Lines @() -Fields @($uiF) -Buttons @('OK', 'Cancel') `
+        -Hints @(@('Enter', 'OK'), @((Get-CLArrowKeyName 'Tab'), 'Next'), @('Esc', 'Cancel'), @('Bksp', 'Delete'))
     $uiDraw = { Write-CLDialogFrame -Dialog $uiD }
     while ($true) {
         if (-not (Test-CLKeyWaiting)) { & $uiDraw }
         $uiK = Read-CLKey -OnResize $uiDraw
-        if ($uiK.Key -eq 'Escape' -or $uiK.Key -eq 'CtrlC') { return $null }
-        if ($uiK.Key -eq 'Enter') {
+        if ($Paste -and $uiK.Key -eq 'Tab' -and $uiD.Focus -eq 0 -and (Test-CLPasteWaiting)) { $uiK = New-CLKeyInfo -Key 'Char' -Char ([char]32) }
+        $uiDo = Step-CLInputDialog -Dialog $uiD -Key $uiK
+        if ($uiDo -eq 'cancel') { return $null }
+        if ($uiDo -eq 'ok' -or $uiDo -eq 'enter') {
             $uiTxt = (Get-CLFieldText -Field $uiF).Trim()
             if ($null -ne $Validate) {
                 $uiErr = $null
                 try { $uiErr = @(& $Validate $uiTxt) | Where-Object { $_ } | Select-Object -First 1 } catch { $uiErr = $_.Exception.Message }
-                if ($uiErr) { $uiD.Error = [string]$uiErr; continue }
+                if ($uiErr) { $uiD.Error = [string]$uiErr; $uiD.Focus = 0; continue }   # back to the field: it is corrected there
             }
             return $uiTxt
         }
-        if (Edit-CLField -Field $uiF -Key $uiK) { $uiD.Error = $null }
+        if ($uiDo -eq 'edit' -and (Edit-CLField -Field $uiF -Key $uiK)) { $uiD.Error = $null }
     }
 }
 
 function Read-CLSecret {
     # Masked input ('*'). -Confirm asks twice and checks both match (case-sensitive) and are not empty
-    # (unless -AllowEmpty). Returns a SecureString, or $null on Escape.
+    # (unless -AllowEmpty). Returns a SecureString, or $null on Escape or Cancel.
     param([string]$Title, [string]$Label, [switch]$Confirm, [switch]$AllowEmpty)
     if ($script:CLMode -ne 'tui') {
         Write-CLClassicTitle -Title $Title
@@ -3376,23 +3436,24 @@ function Read-CLSecret {
     $uiFields = @($uiF1)
     $uiF2 = $null
     if ($Confirm) { $uiF2 = New-CLField -Label 'Type it again' -Secret -MaxLength 256; $uiFields += $uiF2 }
-    $uiD = New-CLDialogState -Title $Title -Kind 'Info' -Lines @() -Fields $uiFields -Buttons @('OK', 'Cancel') -Button 0 `
-        -Hints @(@('Enter', 'OK'), @('Tab', 'Next field'), @('Esc', 'Cancel'))
+    $uiD = New-CLDialogState -Title $Title -Kind 'Info' -Lines @() -Fields $uiFields -Buttons @('OK', 'Cancel') `
+        -Hints @(@('Enter', 'OK'), @((Get-CLArrowKeyName 'Tab'), 'Next'), @('Esc', 'Cancel'))
     $uiDraw = { Write-CLDialogFrame -Dialog $uiD }
     try {
         while ($true) {
             if (-not (Test-CLKeyWaiting)) { & $uiDraw }
             $uiK = Read-CLKey -OnResize $uiDraw
-            $uiKey = $uiK.Key
-            if ($uiKey -eq 'Escape' -or $uiKey -eq 'CtrlC') { return $null }
-            if ($Confirm -and ($uiKey -eq 'Tab' -or $uiKey -eq 'Down' -or $uiKey -eq 'Up')) {
-                if ($uiD.Focus -eq 0) { $uiD.Focus = 1 } else { $uiD.Focus = 0 }
-                continue
-            }
-            if ($uiKey -eq 'Enter') {
-                $uiCur = $uiD.Fields[$uiD.Focus]
-                if ($uiCur.Chars.Count -eq 0 -and -not $AllowEmpty) { $uiD.Error = 'It cannot be empty - type it first.'; continue }
-                if ($Confirm -and $uiD.Focus -eq 0) { $uiD.Focus = 1; $uiD.Error = $null; continue }
+            $uiDo = Step-CLInputDialog -Dialog $uiD -Key $uiK
+            if ($uiDo -eq 'cancel') { return $null }
+            if ($uiDo -eq 'ok' -or $uiDo -eq 'enter') {
+                # Enter in the first of two fields is about that field and goes on to the second; OK, and Enter in the last
+                # field, are about all of them, and the first empty one gets the focus
+                $uiUpTo = $uiFields.Count - 1
+                if ($uiDo -eq 'enter') { $uiUpTo = [int]$uiD.Focus }
+                $uiGap = -1
+                if (-not $AllowEmpty) { for ($uiI = $uiUpTo; $uiI -ge 0; $uiI--) { if ($uiFields[$uiI].Chars.Count -eq 0) { $uiGap = $uiI } } }
+                if ($uiGap -ge 0) { $uiD.Focus = $uiGap; $uiD.Error = 'It cannot be empty - type it first.'; continue }
+                if ($uiUpTo -lt $uiFields.Count - 1) { $uiD.Focus = $uiUpTo + 1; $uiD.Error = $null; continue }
                 if ($Confirm) {
                     $uiSame = ($uiF1.Chars.Count -eq $uiF2.Chars.Count)
                     if ($uiSame) { for ($uiI = 0; $uiI -lt $uiF1.Chars.Count; $uiI++) { if ([int]$uiF1.Chars[$uiI] -ne [int]$uiF2.Chars[$uiI]) { $uiSame = $false; break } } }
@@ -3405,7 +3466,7 @@ function Read-CLSecret {
                 }
                 return (ConvertTo-CLSecureString -Chars $uiF1.Chars)
             }
-            if (Edit-CLField -Field $uiD.Fields[$uiD.Focus] -Key $uiK) { $uiD.Error = $null }
+            if ($uiDo -eq 'edit' -and (Edit-CLField -Field $uiFields[$uiD.Focus] -Key $uiK)) { $uiD.Error = $null }
         }
     } finally {
         Clear-CLField -Field $uiF1
@@ -3466,7 +3527,8 @@ function Read-CLYesNo {
 }
 
 function Read-CLCredential {
-    # User name (pre-filled with -DefaultUser; typing replaces it) + masked password. PSCredential, or $null on Escape.
+    # User name (pre-filled with -DefaultUser; typing replaces it) + masked password. PSCredential, or $null on Escape or
+    # Cancel.
     param([string]$Title, $Message, [string]$DefaultUser)
     if ($script:CLMode -ne 'tui') {
         Write-CLClassicTitle -Title $Title
@@ -3491,25 +3553,24 @@ function Read-CLCredential {
     }
     $uiFu = New-CLField -Label 'User name' -Default $DefaultUser -MaxLength 128
     $uiFp = New-CLField -Label 'Password' -Secret -MaxLength 256
-    $uiD = New-CLDialogState -Title $Title -Kind 'Info' -Lines @($Message) -Fields @($uiFu, $uiFp) -Buttons @('OK', 'Cancel') -Button 0 `
-        -Hints @(@('Enter', 'OK'), @('Tab', 'Next field'), @('Esc', 'Cancel'))
+    $uiD = New-CLDialogState -Title $Title -Kind 'Info' -Lines @($Message) -Fields @($uiFu, $uiFp) -Buttons @('OK', 'Cancel') `
+        -Hints @(@('Enter', 'OK'), @((Get-CLArrowKeyName 'Tab'), 'Next'), @('Esc', 'Cancel'))
     $uiDraw = { Write-CLDialogFrame -Dialog $uiD }
     try {
         while ($true) {
             if (-not (Test-CLKeyWaiting)) { & $uiDraw }
             $uiK = Read-CLKey -OnResize $uiDraw
-            $uiKey = $uiK.Key
-            if ($uiKey -eq 'Escape' -or $uiKey -eq 'CtrlC') { return $null }
-            if ($uiKey -eq 'Tab' -or $uiKey -eq 'Down' -or $uiKey -eq 'Up') { $uiD.Focus = 1 - $uiD.Focus; continue }
-            if ($uiKey -eq 'PageUp' -or $uiKey -eq 'PageDown') { [void](Step-CLDialogScroll -Dialog $uiD -Key $uiK -PageOnly); continue }
-            if ($uiKey -eq 'Enter') {
+            if (Step-CLDialogScroll -Dialog $uiD -Key $uiK -PageOnly) { continue }
+            $uiDo = Step-CLInputDialog -Dialog $uiD -Key $uiK
+            if ($uiDo -eq 'cancel') { return $null }
+            if ($uiDo -eq 'ok' -or $uiDo -eq 'enter') {
                 $uiUser = (Get-CLFieldText -Field $uiFu).Trim()
                 if (-not $uiUser) { $uiD.Focus = 0; $uiD.Error = 'Type a user name, for example LAB\Administrator.'; continue }
-                if ($uiD.Focus -eq 0) { $uiD.Focus = 1; $uiD.Error = $null; continue }
-                if ($uiFp.Chars.Count -eq 0) { $uiD.Error = 'Type the password.'; continue }
+                if ($uiDo -eq 'enter' -and $uiD.Focus -eq 0) { $uiD.Focus = 1; $uiD.Error = $null; continue }
+                if ($uiFp.Chars.Count -eq 0) { $uiD.Focus = 1; $uiD.Error = 'Type the password.'; continue }
                 return (New-Object System.Management.Automation.PSCredential($uiUser, (ConvertTo-CLSecureString -Chars $uiFp.Chars)))
             }
-            if (Edit-CLField -Field $uiD.Fields[$uiD.Focus] -Key $uiK) { $uiD.Error = $null }
+            if ($uiDo -eq 'edit' -and (Edit-CLField -Field $uiD.Fields[$uiD.Focus] -Key $uiK)) { $uiD.Error = $null }
         }
     } finally {
         Clear-CLField -Field $uiFp
@@ -44351,7 +44412,7 @@ function Invoke-CLEdrAddAddressFlow {
     $edrRounds = 0
     $edrCut = $false
     while ($true) {
-        $edrLine = Read-CLText -Title $edrTitle -Label 'Addresses' -Hint $edrHint -MaxLength 400
+        $edrLine = Read-CLText -Title $edrTitle -Label 'Addresses' -Hint $edrHint -MaxLength 400 -Paste
         if ($null -eq $edrLine -or $edrLine -eq '') { break }
         $edrRounds++
         if ($edrLine.Length -ge 400) {
@@ -44361,7 +44422,7 @@ function Invoke-CLEdrAddAddressFlow {
         }
         foreach ($edrItem in @((ConvertFrom-CLEdrAddressText -Text $edrLine).Entries)) { $edrNew.Add($edrItem) }
         $edrTitle = 'Add vendor cloud addresses ({0} added)' -f @((Add-CLEdrAddressEntries -Entries $edrCl.Entries -New $edrNew.ToArray()).Added).Count
-        $edrHint = ''
+        $edrHint = 'An empty line or Cancel ends the list. What was added stays.'
     }
     Clear-CLKeyBuffer
     if ($edrRounds -eq 0) { return }
